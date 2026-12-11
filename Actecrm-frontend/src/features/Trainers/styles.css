@@ -1,0 +1,1300 @@
+.trainers_actionbuttonContainer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.trainers_action_icons {
+  cursor: pointer;
+  transition: all 0.3s ease-in-out;
+}
+.trainers_action_icons:hover {
+  transform: scale(1.1);
+}
+.trainers_pending_button {
+  background: #ffa60221;
+  color: #ffa502;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 11px 12px !important;
+  width: max-content !important;
+  font-weight: 500;
+  font-size: 11px;
+  border-radius: 4px;
+  border: none;
+  height: 0px !important;
+}
+.trainers_pending_button:hover {
+  background: #ffa60221 !important;
+  background-color: #ffa60221 !important;
+  color: #ffa502 !important;
+  opacity: 1 !important;
+  box-shadow: none !important;
+}
+.trainers_verified_button {
+  background: #14b8a524;
+  color: #14b8a6;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 11px 12px !important;
+  width: max-content !important;
+  font-weight: 500;
+  font-size: 11px;
+  border-radius: 4px;
+  border: none;
+  height: 0px !important;
+}
+.trainers_verified_button:hover {
+  background: #14b8a524 !important;
+  background-color: #14b8a524 !important;
+  color: #14b8a6 !important;
+  opacity: 1 !important;
+  box-shadow: none !important;
+}
+.trainers_rejected_button {
+  background: #d32f2f1a;
+  color: #d32f2f;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 11px 12px !important;
+  width: max-content !important;
+  font-weight: 500;
+  font-size: 11px;
+  border-radius: 4px;
+  border: none;
+  height: 0px !important;
+}
+.trainers_rejected_button:hover {
+  background: #d32f2f1a !important;
+  background-color: #d32f2f1a !important;
+  color: #d32f2f !important;
+  opacity: 1 !important;
+  box-shadow: none !important;
+}
+
+.trainer_status_mainContainer {
+  display: flex;
+  gap: 16px;
+}
+
+.trainers_all_container {
+  border: 1px solid #0959d95e;
+  background-color: #0959d911;
+  color: #0959d9c4;
+}
+.trainers_active_all_container {
+  border: 0px solid #0959d9c4;
+  background-color: #0959d9c4;
+  color: #fff;
+}
+.trainers_active_formpending_container {
+  border: 1px solid #fd79a8;
+  background-color: #fd79a8;
+  color: #fff;
+}
+.trainers_active_verifypending_container {
+  border: 1px solid #ffa502;
+  background-color: #ffa502;
+  color: #fff;
+}
+.trainers_active_verifiedtrainers_container {
+  border: 1px solid #3c9111;
+  background-color: #3c9111;
+  color: #fff;
+}
+.trainers_active_rejectedtrainers_container {
+  border: 1px solid #d32f2f;
+  background-color: #d32f2f;
+  color: #fff;
+}
+.trainers_rejected_container {
+  border: 1px solid #d32f2f71;
+  background-color: #d32f2f13;
+  color: #d32f2f;
+}
+
+/* Stage 1 - Blue */
+.trainers_stage1_container {
+  border: 1px solid #0984e37a;
+  background-color: #0985e30e;
+  color: #0984e3;
+}
+.trainers_active_stage1_container {
+  border: 1px solid #0984e3;
+  background-color: #0984e3;
+  color: #fff;
+}
+
+/* Stage 2 - Indigo */
+.trainers_stage2_container {
+  border: 1px solid #6c5ce77a;
+  background-color: #6c5ce70e;
+  color: #6c5ce7;
+}
+.trainers_active_stage2_container {
+  border: 1px solid #6c5ce7;
+  background-color: #6c5ce7;
+  color: #fff;
+}
+
+/* Stage 3 - Teal */
+.trainers_stage3_container {
+  border: 1px solid #00cec97a;
+  background-color: #00cec90e;
+  color: #00cec9;
+}
+.trainers_active_stage3_container {
+  border: 1px solid #00cec9;
+  background-color: #00cec9;
+  color: #fff;
+}
+
+/* Stage 4 - Rose */
+.trainers_stage4_container {
+  border: 1px solid #e843937a;
+  background-color: #e843930e;
+  color: #e84393;
+}
+.trainers_active_stage4_container {
+  border: 1px solid #e84393;
+  background-color: #e84393;
+  color: #fff;
+}
+
+/* OnGoing - Existing - Violet */
+.trainers_ongoing_existing_container {
+  border: 1px solid #8e44ad7a;
+  background-color: #8e44ad0e;
+  color: #8e44ad;
+}
+.trainers_active_ongoing_existing_container {
+  border: 1px solid #8e44ad;
+  background-color: #8e44ad;
+  color: #fff;
+}
+
+/* OnGoing - New - Coral */
+.trainers_ongoing_new_container {
+  border: 1px solid #ff7f507a;
+  background-color: #ff7f500e;
+  color: #ff7f50;
+}
+.trainers_active_ongoing_new_container {
+  border: 1px solid #ff7f50;
+  background-color: #ff7f50;
+  color: #fff;
+}
+
+.trainer_registration_signatureerror {
+  position: absolute;
+  bottom: -22px;
+  font-size: 9px;
+  color: #d32f2f;
+}
+.trainers_addtrainerdrawer .ant-drawer-body {
+  padding: 0px 24px 24px 24px !important;
+}
+.trainer_profilephoto_container {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-bottom: 30px;
+}
+.trainer_profilephoto {
+  margin-top: 6px;
+  width: 100px;
+  height: 100%;
+  border-radius: 6px;
+}
+.trainer_signature_image {
+  width: 100px;
+  height: 100%;
+}
+.trainer_skillslabel {
+  position: absolute;
+  top: -6px;
+  background: #fff;
+  font-size: 11px;
+  color: #000000b6;
+  font-weight: 500;
+  font-family: Poppins, sans-serif;
+  margin-top: -16px;
+}
+.trainer_skillslabel_new {
+  display: flex;
+  margin-bottom: 6px !important;
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.6);
+  font-family: Poppins, sans-serif;
+}
+.trainer_skillslabel_error {
+  display: flex;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: #d32f2f;
+  font-family: Poppins, sans-serif;
+}
+.trainer_skills_error {
+  color: #d32f2f;
+  margin-top: 4px;
+  font-size: 10px;
+}
+.trainer_skills_multiselect .ant-select-selector {
+  min-height: 36px;
+  max-height: 80px;
+  overflow-y: auto;
+  border-radius: 4px !important;
+  scrollbar-width: thin;
+  border-width: 1px !important;
+  border-color: #80808066 !important;
+  box-shadow: none !important;
+  border-top-right-radius: 0px !important;
+  border-bottom-right-radius: 0px !important;
+  border-right: none !important;
+}
+.trainer_skills_multiselect:hover.ant-select:not(.ant-select-disabled):not(
+    .ant-select-customize-input
+  ):not(.ant-pagination-size-changer)
+  .ant-select-selector {
+  border-color: rgba(128, 128, 128, 0.705) !important;
+  box-shadow: none !important;
+}
+.trainer_skills_multiselect.ant-select-focused.ant-select:not(
+    .ant-select-disabled
+  ):not(.ant-select-customize-input):not(.ant-pagination-size-changer)
+  .ant-select-selector,
+.trainer_skills_multiselect.ant-select-open.ant-select:not(
+    .ant-select-disabled
+  ):not(.ant-select-customize-input):not(.ant-pagination-size-changer)
+  .ant-select-selector {
+  border-color: #5b69ca !important;
+  box-shadow: none !important;
+}
+.trainer_skills_multiselect .ant-select-selection-placeholder,
+.trainer_skills_multiselect_two .ant-select-selection-placeholder,
+.trainer_skills_multiselect_error .ant-select-selection-placeholder,
+.trainer_certificate_field .ant-select-selection-placeholder,
+.trainer_certificate_multiselect_two .ant-select-selection-placeholder,
+.trainer_certificate_field_error .ant-select-selection-placeholder {
+  color: gray !important;
+  font-size: 12px;
+  margin-top: 1.3px !important;
+  font-family: "Poppins", sans-serif;
+  opacity: 1;
+}
+.trainer_skills_multiselect_two .ant-select-selector {
+  min-height: 36px;
+  max-height: 80px;
+  overflow-y: auto;
+  border-radius: 4px !important;
+  scrollbar-width: thin;
+  border-width: 1px !important;
+  border-color: #80808066 !important;
+  box-shadow: none !important;
+  border-top-right-radius: 0px !important;
+  border-bottom-right-radius: 0px !important;
+}
+.trainer_skills_multiselect_two:hover.ant-select:not(.ant-select-disabled):not(
+    .ant-select-customize-input
+  ):not(.ant-pagination-size-changer)
+  .ant-select-selector {
+  border-color: rgba(128, 128, 128, 0.705) !important;
+  box-shadow: none !important;
+}
+.trainer_skills_multiselect_two.ant-select-focused.ant-select:not(
+    .ant-select-disabled
+  ):not(.ant-select-customize-input):not(.ant-pagination-size-changer)
+  .ant-select-selector,
+.trainer_skills_multiselect_two.ant-select-open.ant-select:not(
+    .ant-select-disabled
+  ):not(.ant-select-customize-input):not(.ant-pagination-size-changer)
+  .ant-select-selector {
+  border-color: #5b69ca !important;
+  box-shadow: none !important;
+}
+/* skill error field */
+.trainer_skills_multiselect_error .ant-select-selector {
+  min-height: 36px;
+  max-height: 80px;
+  overflow-y: auto;
+  border-radius: 4px !important;
+  scrollbar-width: thin;
+  border-width: 1px !important;
+  border-color: rgba(128, 128, 128, 0.56) !important;
+  box-shadow: none !important;
+  border-right: none !important;
+  border-top-right-radius: 0px !important;
+  border-bottom-right-radius: 0px !important;
+}
+.trainer_skills_multiselect_error .ant-select-selector:focus {
+  box-shadow: none !important;
+}
+.trainer_skills_multiselect_error:hover.ant-select:not(
+    .ant-select-disabled
+  ):not(.ant-select-customize-input):not(.ant-pagination-size-changer)
+  .ant-select-selector {
+  border-color: #d32f2f !important;
+  box-shadow: none !important;
+}
+.trainer_bankdetails_title_names {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.trainer_certificate_field .ant-select-selector {
+  min-height: 36px;
+  max-height: 80px;
+  overflow-y: auto;
+  border-radius: 4px !important;
+  scrollbar-width: thin;
+  border-width: 1px !important;
+  border-color: #80808066 !important;
+  box-shadow: none !important;
+}
+.trainer_certificate_field.ant-select-multiple
+  .ant-select-selection-placeholder {
+  font-size: 12px !important;
+  top: 54% !important;
+}
+.trainer_certificate_field:hover.ant-select:not(.ant-select-disabled):not(
+    .ant-select-customize-input
+  ):not(.ant-pagination-size-changer)
+  .ant-select-selector {
+  border-color: rgba(128, 128, 128, 0.705) !important;
+  box-shadow: none !important;
+}
+.trainer_certificate_field.ant-select-focused.ant-select:not(
+    .ant-select-disabled
+  ):not(.ant-select-customize-input):not(.ant-pagination-size-changer)
+  .ant-select-selector,
+.trainer_certificate_field.ant-select-open.ant-select:not(
+    .ant-select-disabled
+  ):not(.ant-select-customize-input):not(.ant-pagination-size-changer)
+  .ant-select-selector {
+  border-color: #5b69ca !important;
+  box-shadow: none !important;
+}
+.trainer_certificate_multiselect_two .ant-select-selector {
+  min-height: 41px;
+  max-height: 80px;
+  overflow-y: auto;
+  border-radius: 4px !important;
+  scrollbar-width: thin;
+  border-width: 1px !important;
+  border-color: #80808066 !important;
+  box-shadow: none !important;
+}
+.trainer_certificate_multiselect_two:hover.ant-select:not(
+    .ant-select-disabled
+  ):not(.ant-select-customize-input):not(.ant-pagination-size-changer)
+  .ant-select-selector {
+  border-color: rgba(128, 128, 128, 0.705) !important;
+  box-shadow: none !important;
+}
+
+.trainer_certificate_field_error .ant-select-selector {
+  min-height: 36px;
+  max-height: 80px;
+  overflow-y: auto;
+  border-radius: 4px !important;
+  scrollbar-width: thin;
+  border-width: 1px !important;
+  border-color: rgba(128, 128, 128, 0.56) !important;
+  box-shadow: none !important;
+}
+.trainer_certificate_field_error .ant-select-selector:focus {
+  box-shadow: none !important;
+}
+.trainer_certificate_field_error:hover.ant-select:not(.ant-select-disabled):not(
+    .ant-select-customize-input
+  ):not(.ant-pagination-size-changer)
+  .ant-select-selector {
+  border-color: #d32f2f !important;
+  box-shadow: none !important;
+}
+.addtrainer_trainertype_label {
+  display: flex;
+  color: rgba(0, 0, 0, 0.6);
+  font-size: 12px;
+  margin-bottom: 4px !important;
+  font-family: Poppins, sans-serif;
+}
+.small-radio-group .ant-radio {
+  transform: scale(0.9); /* Reduce circle size */
+}
+
+.small-radio-group .ant-radio-wrapper {
+  font-size: 13px;
+  align-items: center;
+}
+/* trainer registration form styles */
+.logincard_innerContainer {
+  padding: 0px 35px 0px 35px !important;
+}
+.trainer_registration_headings {
+  font-weight: 600;
+  font-size: 13.5px;
+  color: #333;
+  margin-bottom: 12px !important;
+}
+.trainer_registration_dividers {
+  margin: 30px 0px 18px 0px !important;
+  border-block-start: 1px solid rgb(5 5 5 / 14%) !important;
+}
+@media (min-width: 260px) and (max-width: 1023px) {
+  .trainer_registration_primarydetails_col_container {
+    margin-top: 16px;
+  }
+}
+.trainer_registration_signaturelabel {
+  color: #333;
+  font-weight: 500;
+  font-size: 12px;
+  position: absolute;
+  top: -15px;
+}
+.trainer_registration_signature_createbutton {
+  border: 0px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: 6px;
+  color: #5b69ca;
+  font-size: 13px;
+  box-shadow: none !important;
+  padding: 0px;
+  gap: 1px;
+  background-color: transparent;
+  margin-left: 12px;
+}
+.trainer_registration_signature_createbutton:active {
+  box-shadow: none !important;
+}
+.trainer_registration_signature_createbutton:hover {
+  color: #5b69ca !important;
+}
+.trainer_registration_nextbuttonContainer {
+  display: flex;
+  justify-content: flex-end;
+  margin-right: 32px;
+  margin-top: 20px;
+}
+.trainer_registration_submitbuttonContainer {
+  position: absolute;
+  bottom: 2px;
+  right: 32px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.trainer_registration_submitbutton {
+  background-color: #5b69ca;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 #5805ff0f;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  height: 33px;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 110px;
+  margin-bottom: 20px;
+}
+.trainer_registration_loadingsubmitbutton {
+  background-color: #5b69ca;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 #5805ff0f;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  height: 33px;
+  cursor: not-allowed;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 110px;
+  margin-bottom: 20px;
+  opacity: 0.7;
+}
+.trainer_registration_logoContainer {
+  display: flex;
+  justify-content: space-between;
+}
+.trainer_registration_tabs.ant-tabs > .ant-tabs-nav {
+  padding: 0px 35px !important;
+}
+.trainer_registration_heading {
+  color: #333;
+  font-size: 14px;
+  margin-top: 14px;
+  font-weight: 600;
+}
+.trainer_registration_logo {
+  width: 110px;
+}
+.trainer_registration_logotext {
+  color: #1b538c !important;
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+
+/* success page styles */
+.freetrial_maincontainer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow-x: hidden;
+  background-color: #fbfcfd;
+  min-height: 100vh;
+  flex-direction: column;
+}
+.success_logoContainer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.success_actelogo {
+  width: 110px;
+  text-align: center;
+}
+.congrats_card {
+  border: 1px solid rgba(26, 26, 26, 0.1);
+  box-shadow: 0px 2px 30px #ccc6;
+  background-color: #ffffff;
+  border-radius: 8px;
+  width: 90%;
+  max-width: 550px;
+  padding: 30px 20px;
+  margin: 20px auto 60px auto;
+  position: relative;
+  box-sizing: border-box;
+}
+
+@media (min-width: 768px) {
+  .congrats_card {
+    padding: 35px 60px;
+  }
+}
+.congrats_text {
+  color: gray;
+  font-size: 13px;
+  text-align: center;
+  margin-top: 4px;
+}
+.congrats_submitbutton {
+  color: #fff;
+  background-color: #25a17d;
+  box-shadow: 0 2px 0 rgba(88, 5, 255, 0.06);
+  width: 100%;
+  font-weight: 600;
+  border-radius: 6px;
+  margin-top: 22px;
+  padding: 7px 0px;
+  display: flex;
+  justify-content: center;
+}
+.congrats_submitbutton:hover {
+  background-color: #009737;
+}
+.congrats_submitbutton:active {
+  transform: translateY(2px);
+}
+.congrats_imageContainer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 16px;
+  position: relative;
+}
+.congrats_image {
+  width: 360px;
+  text-align: center;
+}
+.success_headingtext {
+  font-weight: 600;
+  font-size: 18px;
+  color: #333;
+  text-align: center;
+}
+.success_descriptiontext {
+  color: gray;
+  margin-top: 12px;
+  font-size: 12px;
+  text-align: center;
+}
+/* .trainer_picture_circle.ant-upload-wrapper.ant-upload-picture-circle-wrapper
+  .ant-upload-list.ant-upload-list-picture-circle
+  .ant-upload-list-item {
+  height: 18% !important;
+} */
+.managetable_checkbox_container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 2px;
+  color: #333;
+}
+
+/* add trainer payment request styles */
+.trainerpaymentrequest_addrequestdrawer_rowcontainer {
+  padding: 0px 24px 0px 24px;
+}
+.trainerpaymentrequest_addrequestdrawer_deletebutton {
+  background-color: #d32f2f13;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 #5805ff0f;
+  color: #d32f2f;
+  border-color: #d32f2f13;
+  font-size: 13px;
+  font-weight: 500;
+  /* padding: 6px 22px; */
+  height: 34px;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.trainerpaymentrequest_addrequestdrawer_deletebutton:hover {
+  background-color: #d32f2f !important;
+  border-color: #d32f2f !important;
+  color: #fff !important;
+  opacity: 1 !important;
+}
+.trainerpaymentrequest_addrequest_badge_maincotainer {
+  margin: 0px 24px 0px 24px;
+  position: relative;
+}
+.trainerpaymentrequest_addrequest_badge_sub_view_cotainer {
+  /* display: flex; */
+  border-radius: 4px;
+  border: 1px solid rgba(128, 128, 128, 0.363);
+  padding: 4px 12px;
+  margin-top: 16px;
+  gap: 3px;
+  width: 100%;
+  position: absolute;
+
+  transform: translateX(0);
+  opacity: 1;
+
+  transition:
+    transform 0.4s ease-in-out,
+    opacity 0.4s ease-in-out;
+}
+.trainerpaymentrequest_addrequest_badge_sub_hide_cotainer {
+  border-radius: 4px;
+  border: 1px solid rgba(128, 128, 128, 0.363);
+  padding: 4px 12px;
+  margin-top: 16px;
+  gap: 3px;
+  width: 100%;
+  position: absolute;
+
+  transform: translateX(-100px);
+  opacity: 0;
+
+  transition:
+    transform 0.4s ease-in-out,
+    opacity 0.4s ease-in-out;
+}
+.customer_trainer_badge_mainconatiner {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+}
+.customer_trainer_onboardcount_badgecount_container {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border: 1px solid #a29bfe82;
+  background-color: #a29bfe15;
+  color: #a29bfe;
+  border-radius: 5px;
+}
+.customer_trainer_onboardcount_badgecount {
+  font-size: 12px !important;
+}
+.customer_trainer_ongoingcount_badgecount_container {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border: 1px solid #00cecb5e;
+  background-color: #00cecb10;
+  color: #00cec9;
+  border-radius: 5px;
+}
+
+/* ========================================================
+   Trainer Details Modal - Compact & Neat Class Counts Badges
+   ======================================================== */
+
+.trainer_compact_metrics_container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 10px 0 14px 0;
+  flex-wrap: wrap;
+}
+
+.trainer_compact_badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  font-family:
+    "Poppins",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+/* Class Taken badge */
+.trainer_compact_badge_taken {
+  background-color: #f5f3ff;
+  border: 1px solid #ddd6fe;
+  color: #5b21b6;
+}
+
+.trainer_compact_badge_taken:hover {
+  background-color: #ede9fe;
+  border-color: #c4b5fd;
+}
+
+/* Class Going badge */
+.trainer_compact_badge_going {
+  background-color: #f0fdfa;
+  border: 1px solid #ccfbf1;
+  color: #0f766e;
+}
+
+.trainer_compact_badge_going:hover {
+  background-color: #ccfbf1;
+  border-color: #99f6e4;
+}
+
+.trainer_compact_label {
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: 0.1px;
+}
+
+/* Count chip */
+.trainer_compact_count_chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 2px 7px;
+  border-radius: 9px;
+  background-color: #ffffff;
+  min-width: 22px;
+}
+
+.trainer_compact_count_chip_taken {
+  color: #6d28d9;
+  border: 1px solid #ddd6fe;
+  box-shadow: 0 1px 2px rgba(109, 40, 217, 0.06);
+}
+
+.trainer_compact_count_chip_going {
+  color: #0d9488;
+  border: 1px solid #99f6e4;
+  box-shadow: 0 1px 2px rgba(13, 148, 136, 0.06);
+}
+
+.trainer_compact_unit {
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+/* Subtle live pulse indicator for ongoing class */
+.trainer_compact_pulse_dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #0d9488;
+  display: inline-block;
+  box-shadow: 0 0 0 0 rgba(13, 148, 136, 0.6);
+  animation: trainerCompactPulse 2s infinite;
+}
+
+@keyframes trainerCompactPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(13, 148, 136, 0.6);
+  }
+  70% {
+    box-shadow: 0 0 0 5px rgba(13, 148, 136, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(13, 148, 136, 0);
+  }
+}
+
+.trainerpaymentrequest_balanceamount_badge {
+  border-radius: 50%;
+  width: 4px;
+  height: 4px;
+  background-color: #d32f2f;
+}
+.trainerpaymentrequest_classpercentage_badge {
+  border-radius: 50%;
+  width: 4px;
+  height: 4px;
+  background-color: #00cec9;
+}
+.trainerpaymentrequest_google_badge {
+  border-radius: 50%;
+  width: 4px;
+  height: 4px;
+  background-color: #27bf3e;
+}
+.trainerpaymentrequest_linkedin_badge {
+  border-radius: 50%;
+  width: 4px;
+  height: 4px;
+  background-color: #0a66c2;
+}
+.trainerpaymentrequest_certificate_badge {
+  border-radius: 50%;
+  width: 4px;
+  height: 4px;
+  background-color: #5b69ca;
+}
+.trainerpaymentrequest_trainerfulldetails_modal.ant-modal .ant-modal-content {
+  padding: 20px 0px !important;
+}
+.trainerpaymentrequest_traineraccountdetails_text {
+  font-weight: 600;
+  font-size: 16px;
+  padding: 0px 24px;
+}
+.trainerpaymentrequest_viewdrawer_customerbadge_container {
+  border: 1px solid rgba(128, 128, 128, 0.363);
+  padding: 4px 12px;
+  margin-top: 12px;
+  border-radius: 4px;
+  margin-bottom: 4px;
+}
+.trainerpaymentrequest_scorecard_headings {
+  font-weight: 600;
+  font-size: 13px;
+}
+.trainerpaymentrequest_scorecard_text {
+  font-weight: 400;
+  font-size: 13px;
+  padding: 0px 28px;
+}
+.trainerpaymentrequest_editrequest_customername_label {
+  font-weight: 500;
+  font-size: 13px;
+}
+.trainerpaymentrequest_editrequest_customername {
+  color: gray;
+  font-size: 13px;
+}
+.trainerpaymentrequest_editrequest_customername_container {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+  align-items: center;
+}
+
+/* customer popover styles */
+.customer-popover-container::-webkit-scrollbar {
+  width: 5px;
+}
+.customer-popover-container::-webkit-scrollbar-track {
+  background: transparent;
+}
+.customer-popover-container::-webkit-scrollbar-thumb {
+  background: #d9d9d9;
+  border-radius: 10px;
+}
+.customer-popover-container::-webkit-scrollbar-thumb:hover {
+  background: #bfbfbf;
+}
+.customer-popover-header {
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f0f0f0;
+  font-weight: 600;
+  font-size: 14px;
+  color: #1f1f1f;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.customer-item-wrapper {
+  padding: 10px 0px;
+  border-radius: 10px;
+  /* cursor: pointer; */
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: transparent;
+}
+.customer-item-wrapper:hover {
+  /* background: #f0f7ff; */
+  transform: translateX(4px);
+}
+.customer-info-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.customer-info-name {
+  font-weight: 600;
+  color: #1a1a1a;
+  font-size: 13px;
+  line-height: 1.2;
+}
+.customer-info-detail {
+  font-size: 11px;
+  color: #8c8c8c;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.trainerregistrationform_submitbuttom_container {
+  display: flex;
+  justify-content: flex-end;
+  margin-right: 32px;
+  margin-top: 16px;
+  margin-bottom: 6px;
+}
+/* payment requestform styles */
+.trainer_paymentrequestform_headings {
+  font-weight: 600;
+  font-size: 13px;
+  color: #333;
+}
+.trainer_paymentrequestform_add_button {
+  background-color: #5b69ca;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 #5805ff0f;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 0px;
+  width: 65px;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.trainer_paymentrequestform_remove_button {
+  background-color: #d32f2f;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 #d32f2f0a;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 0px;
+  width: 80px;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.trainer_paymentrequestform_dynamic_section {
+  background-color: #fdfdfd;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 24px;
+  padding-top: 16px;
+  margin-bottom: 20px;
+  /* box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05); */
+}
+
+@media (min-width: 992px) {
+  .trainer_paymentrequestform_five_col {
+    flex: 0 0 20% !important;
+    max-width: 20% !important;
+  }
+}
+
+/* --- Trainer Payment Page Layout --- */
+.trainer_payment_page_container {
+  min-height: 100vh;
+  background-color: #f4f7fa; /* Clean modern background */
+  padding: 40px 20px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  font-family: "Poppins", sans-serif;
+}
+
+.trainer_payment_page_card {
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.04);
+  width: 100%;
+  max-width: 1200px; /* Limits width on ultra-wide screens */
+  padding: 40px 48px 0px 48px;
+  box-sizing: border-box;
+}
+
+.trainer_payment_page_header {
+  margin-bottom: 24px;
+}
+
+.trainer_payment_page_logo {
+  width: 120px;
+  margin-bottom: 8px;
+}
+
+.trainer_payment_page_logotext {
+  color: #1b538c;
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0;
+  letter-spacing: 1px;
+}
+
+.trainer_payment_page_logosubtext {
+  color: #1b538c;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0;
+  letter-spacing: 0.5px;
+}
+
+.trainer_payment_page_heading {
+  color: #2c3e50;
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0;
+  text-align: center;
+}
+
+.trainer_payment_page_divider {
+  height: 1px;
+  background-color: #eaeaea;
+  margin-bottom: 32px;
+  width: 100%;
+}
+
+@media (max-width: 768px) {
+  .trainer_payment_page_container {
+    padding: 20px 10px;
+  }
+
+  .trainer_payment_page_card {
+    padding: 24px 20px;
+    border-radius: 8px;
+  }
+
+  .trainer_payment_page_heading {
+    font-size: 20px;
+    margin-top: 20px;
+    margin-bottom: 10px;
+    text-align: left;
+  }
+}
+
+/* Acknowledgement Class Completion Buttons */
+.ack_buttons_container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  justify-content: center;
+  align-items: center;
+  margin: 30px 0 10px 0;
+}
+
+@media (min-width: 576px) {
+  .ack_buttons_container {
+    flex-direction: row;
+  }
+}
+
+.ack_btn {
+  padding: 9px 20px;
+  font-size: 13px;
+  font-weight: 600;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  width: 100%;
+  max-width: 260px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.ack_btn:active {
+  transform: translateY(2px);
+}
+
+.ack_btn_success {
+  background-color: #28a745;
+  color: #ffffff;
+}
+.ack_btn_success:hover {
+  background-color: #218838;
+  box-shadow: 0 4px 8px rgba(40, 167, 69, 0.2);
+}
+
+.ack_btn_danger {
+  background-color: #dc3545;
+  color: #ffffff;
+}
+.ack_btn_danger:hover {
+  background-color: #c82333;
+  box-shadow: 0 4px 8px rgba(220, 53, 69, 0.2);
+}
+
+/* Custom Flight-Style Search Bar for Trainers */
+.trainers-search-pill-container {
+  display: flex;
+  align-items: center;
+  border: 1px solid #e5e7eb;
+  border-radius: 50px;
+  padding: 4px 8px 4px 24px;
+  background-color: #fff;
+  width: 100%;
+}
+
+.trainers-search-input {
+  border: none;
+  outline: none;
+  font-size: 13px;
+  color: #333;
+  font-family: inherit;
+  flex: 1;
+  min-width: 50px;
+  text-overflow: ellipsis;
+}
+
+.trainers-search-input-keyword {
+  flex: 1.5;
+}
+
+.trainers-search-input-location {
+  flex: 1;
+}
+
+.trainers-search-select {
+  flex: 1;
+  min-width: 110px;
+}
+
+.trainers-search-divider {
+  width: 1px;
+  height: 20px;
+  background-color: #e5e7eb;
+  margin: 0 12px;
+}
+
+.trainers-search-button {
+  font-size: 12px !important;
+  border-radius: 40px !important;
+  padding: 0 16px !important;
+  height: 30px !important;
+  margin-left: 8px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font-weight: 500 !important;
+  background-color: #5b69ca !important;
+  border: none !important;
+  flex-shrink: 0;
+}
+
+.trainers-search-clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 4px;
+  margin-left: 8px;
+  color: #8c94a3;
+  border-radius: 50%;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.trainers-search-clear:hover {
+  background-color: #f3f4f6;
+  color: #333;
+}
+
+@media (max-width: 768px) {
+  .trainers-search-pill-container {
+    border-radius: 8px;
+    flex-direction: column;
+    padding: 12px;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .trainers-search-divider {
+    display: none;
+  }
+  .trainers-search-button {
+    margin-left: 0 !important;
+    justify-content: center;
+  }
+  .trainers-search-clear {
+    align-self: flex-end;
+    margin-top: -30px;
+    margin-right: 8px;
+  }
+}
+
+/* Salary Expectation styles */
+.salary_expectation_input .ant-input-affix-wrapper > input.ant-input {
+  font-size: 13px !important;
+}
+.salary_expectation_input input::placeholder {
+  font-size: 12px !important;
+  color: gray !important;
+  opacity: 1 !important;
+}
+.salary_expectation_input .ant-input-outlined:hover {
+  border-color: #5b69ca !important;
+}
+
+.salary_type_select .ant-select-selection-item {
+  font-size: 11px !important;
+}
+
+.salary_type_select_dropdown .ant-select-item-option-content {
+  font-size: 11px !important;
+}
+.trainer_payslips_container {
+  /* margin: 12px 0px 0px; */
+  margin-top: 12px;
+  padding: 24px;
+  background: #ffffff;
+  border-radius: 16px;
+  border: 1px solid #f0f0f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 24px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.04);
+  margin-bottom: 40px;
+}

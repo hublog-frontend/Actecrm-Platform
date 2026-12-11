@@ -1,0 +1,3007 @@
+/* ==========================================================================
+   Management Summary & Pre-Sales Report Dashboard Styles
+   ========================================================================== */
+
+.presales_report_wrapper {
+  padding: 10px 4px 40px;
+  color: #1e293b;
+  font-family: inherit;
+}
+
+/* --------------------------------------------------------------------------
+   Management Summary Overview Cards (Initial View)
+   -------------------------------------------------------------------------- */
+.mgmt_summary_wrapper {
+  padding: 10px 4px 40px;
+  color: #1e293b;
+}
+
+.mgmt_header_card {
+  background: #ffffff;
+  border-radius: 14px;
+  border: 1px solid #edf2f7;
+  padding: 20px 24px;
+  margin-bottom: 24px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+}
+
+.mgmt_header_left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.mgmt_header_icon_box {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+}
+
+.mgmt_header_title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+  letter-spacing: -0.3px;
+}
+
+.mgmt_header_subtitle {
+  font-size: 12px;
+  color: #64748b;
+  margin: 3px 0 0;
+  font-weight: 400;
+}
+
+/* Management Summary Cards (Report Navigation Portal) */
+.mgmt_card {
+  background: #ffffff;
+  border-radius: 14px;
+  border: 1px solid #e8eef5;
+  padding: 16px 16px 11px 16px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+  transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+/* Subtle top gradient accent indicator */
+.mgmt_card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.mgmt_card_clickable {
+  cursor: pointer;
+}
+
+/* Top Horizontal Row: Circular Icon + Content */
+.mgmt_card_top_row {
+  display: flex;
+  gap: 14px;
+}
+
+/* Left Circular Icon Badge */
+.mgmt_card_icon_circle {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  transition: transform 0.22s ease;
+  flex-shrink: 0;
+}
+
+/* Right Content Info */
+.mgmt_card_content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  gap: 2px;
+}
+
+.mgmt_card_title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.25;
+  letter-spacing: -0.2px;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.2s ease;
+}
+
+.mgmt_card_count_row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.mgmt_card_count {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  margin: 0;
+  white-space: nowrap;
+  margin-top: 0px;
+}
+
+.mgmt_card_subtext {
+  font-size: 12px;
+  font-weight: 500;
+  color: #64748b;
+  white-space: nowrap;
+  margin-top: 2px !important;
+}
+
+/* Bottom Footer (View Report Button) */
+.mgmt_card_footer {
+  padding-top: 9px;
+  border-top: 1px solid #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-top: 10px;
+}
+
+.mgmt_card_action_hint {
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.2s ease;
+}
+
+.mgmt_card_action_arrow {
+  font-size: 13px;
+  transition: transform 0.25s ease;
+}
+
+.mgmt_card_clickable:hover .mgmt_card_action_arrow {
+  transform: translateX(4px);
+}
+
+/* Card Themes */
+/* 1. Leads / Pre-Sales Theme (Indigo) */
+.mgmt_theme_leads .mgmt_card_icon_circle {
+  background: #e0e7ff;
+  color: #4338ca;
+}
+.mgmt_theme_leads .mgmt_card_count,
+.mgmt_theme_leads .mgmt_card_action_hint {
+  color: #4f46e5;
+}
+.mgmt_theme_leads::after {
+  background: linear-gradient(90deg, #6366f1 0%, #4f46e5 100%);
+}
+.mgmt_theme_leads:hover {
+  transform: translateY(-2px);
+  border-color: #c7d2fe;
+  box-shadow: 0 8px 18px -4px rgba(79, 70, 229, 0.12);
+}
+.mgmt_theme_leads:hover::after {
+  opacity: 1;
+}
+.mgmt_theme_leads:hover .mgmt_card_icon_circle {
+  transform: scale(1.06);
+}
+
+/* 2. Admissions Theme (Emerald) */
+.mgmt_theme_admissions .mgmt_card_icon_circle {
+  background: #d1fae5;
+  color: #047857;
+}
+.mgmt_theme_admissions .mgmt_card_count,
+.mgmt_theme_admissions .mgmt_card_action_hint {
+  color: #059669;
+}
+.mgmt_theme_admissions::after {
+  background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+}
+.mgmt_theme_admissions:hover {
+  transform: translateY(-2px);
+  border-color: #a7f3d0;
+  box-shadow: 0 8px 18px -4px rgba(5, 150, 105, 0.12);
+}
+.mgmt_theme_admissions:hover::after {
+  opacity: 1;
+}
+.mgmt_theme_admissions:hover .mgmt_card_icon_circle {
+  transform: scale(1.06);
+}
+
+/* 3. Accounts / Revenue Theme (Violet) */
+.mgmt_theme_accounts .mgmt_card_icon_circle,
+.mgmt_theme_revenue .mgmt_card_icon_circle {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+.mgmt_theme_accounts .mgmt_card_count,
+.mgmt_theme_accounts .mgmt_card_action_hint,
+.mgmt_theme_revenue .mgmt_card_count,
+.mgmt_theme_revenue .mgmt_card_action_hint {
+  color: #7c3aed;
+}
+.mgmt_theme_accounts::after,
+.mgmt_theme_revenue::after {
+  background: linear-gradient(90deg, #8b5cf6 0%, #7c3aed 100%);
+}
+.mgmt_theme_accounts:hover,
+.mgmt_theme_revenue:hover {
+  transform: translateY(-2px);
+  border-color: #ddd6fe;
+  box-shadow: 0 8px 18px -4px rgba(124, 58, 237, 0.12);
+}
+.mgmt_theme_accounts:hover::after,
+.mgmt_theme_revenue:hover::after {
+  opacity: 1;
+}
+.mgmt_theme_accounts:hover .mgmt_card_icon_circle,
+.mgmt_theme_revenue:hover .mgmt_card_icon_circle {
+  transform: scale(1.06);
+}
+
+/* 4. Attention Theme (Rose) */
+.mgmt_theme_attention .mgmt_card_icon_circle {
+  background: #ffe4e6;
+  color: #be123c;
+}
+.mgmt_theme_attention .mgmt_card_count,
+.mgmt_theme_attention .mgmt_card_action_hint {
+  color: #e11d48;
+}
+.mgmt_theme_attention::after {
+  background: linear-gradient(90deg, #f43f5e 0%, #e11d48 100%);
+}
+.mgmt_theme_attention:hover {
+  transform: translateY(-2px);
+  border-color: #fecdd3;
+  box-shadow: 0 8px 18px -4px rgba(225, 29, 72, 0.12);
+}
+.mgmt_theme_attention:hover::after {
+  opacity: 1;
+}
+.mgmt_theme_attention:hover .mgmt_card_icon_circle {
+  transform: scale(1.06);
+}
+
+/* 5. Post-Sales Theme (Amber/Orange) */
+.mgmt_theme_postsales .mgmt_card_icon_circle {
+  background: #fff7ed;
+  color: #ea580c;
+}
+.mgmt_theme_postsales .mgmt_card_count,
+.mgmt_theme_postsales .mgmt_card_action_hint {
+  color: #ea580c;
+}
+.mgmt_theme_postsales::after {
+  background: linear-gradient(90deg, #f97316 0%, #ea580c 100%);
+}
+.mgmt_theme_postsales:hover {
+  transform: translateY(-2px);
+  border-color: #fed7aa;
+  box-shadow: 0 8px 18px -4px rgba(234, 88, 12, 0.12);
+}
+.mgmt_theme_postsales:hover::after {
+  opacity: 1;
+}
+.mgmt_theme_postsales:hover .mgmt_card_icon_circle {
+  transform: scale(1.06);
+}
+
+/* 6. Trainer Payments Theme (Vibrant Sky / Royal Azure Blue) */
+.mgmt_theme_trainer_payments .mgmt_card_icon_circle {
+  background: #e0f2fe;
+  color: #0284c7;
+}
+.mgmt_theme_trainer_payments .mgmt_card_count,
+.mgmt_theme_trainer_payments .mgmt_card_action_hint {
+  color: #0284c7;
+}
+.mgmt_theme_trainer_payments::after {
+  background: linear-gradient(90deg, #38bdf8 0%, #0284c7 100%);
+}
+.mgmt_theme_trainer_payments:hover {
+  transform: translateY(-2px);
+  border-color: #bae6fd;
+  box-shadow: 0 8px 18px -4px rgba(2, 132, 199, 0.16);
+}
+.mgmt_theme_trainer_payments:hover::after {
+  opacity: 1;
+}
+.mgmt_theme_trainer_payments:hover .mgmt_card_icon_circle {
+  transform: scale(1.06);
+}
+
+/* 7. Server Report Theme (Modern Indigo / Cloud Blue) */
+.mgmt_theme_server .mgmt_card_icon_circle {
+  background: #eef2ff;
+  color: #6366f1;
+}
+.mgmt_theme_server .mgmt_card_count,
+.mgmt_theme_server .mgmt_card_action_hint {
+  color: #6366f1;
+}
+.mgmt_theme_server::after {
+  background: linear-gradient(90deg, #818cf8 0%, #6366f1 100%);
+}
+.mgmt_theme_server:hover {
+  transform: translateY(-2px);
+  border-color: #c7d2fe;
+  box-shadow: 0 8px 18px -4px rgba(99, 102, 241, 0.16);
+}
+.mgmt_theme_server:hover::after {
+  opacity: 1;
+}
+.mgmt_theme_server:hover .mgmt_card_icon_circle {
+  transform: scale(1.06);
+}
+
+.server_header_icon_box {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: 12px;
+  background: #eef2ff;
+  color: #6366f1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.15);
+}
+
+/* 8. Tickets Report Theme (Crisp Rose / Crimson) */
+.mgmt_theme_tickets .mgmt_card_icon_circle {
+  background: #ffe4e6;
+  color: #e11d48;
+}
+.mgmt_theme_tickets .mgmt_card_count,
+.mgmt_theme_tickets .mgmt_card_action_hint {
+  color: #e11d48;
+}
+.mgmt_theme_tickets::after {
+  background: linear-gradient(90deg, #fb7185 0%, #e11d48 100%);
+}
+.mgmt_theme_tickets:hover {
+  transform: translateY(-2px);
+  border-color: #fecdd3;
+  box-shadow: 0 8px 18px -4px rgba(225, 29, 72, 0.14);
+}
+.mgmt_theme_tickets:hover::after {
+  opacity: 1;
+}
+.mgmt_theme_tickets:hover .mgmt_card_icon_circle {
+  transform: scale(1.06);
+}
+
+.tickets_header_icon_box {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: 12px;
+  background: #ffe4e6;
+  color: #e11d48;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 21px;
+  box-shadow: 0 4px 12px rgba(225, 29, 72, 0.14);
+}
+
+.trainer_payments_header_icon_box {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: 12px;
+  background: #e0f2fe;
+  color: #0284c7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.15);
+}
+
+.presales_theme_teal .presales_stat_icon_wrapper {
+  background: #f0fdfa;
+  color: #0d9488;
+}
+.presales_theme_teal .presales_badge {
+  background: #f0fdfa;
+  color: #0d9488;
+}
+
+/* Card Badge */
+.mgmt_card_badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.2px;
+  display: inline-flex;
+  align-items: center;
+  line-height: 1.3;
+}
+
+.mgmt_badge_coming_soon {
+  background: #fff7ed;
+  color: #ea580c;
+  border: 1px solid #ffedd5;
+}
+
+/* --------------------------------------------------------------------------
+   Header & Action Bar (Pre-Sales View)
+   -------------------------------------------------------------------------- */
+.presales_header_card {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 16px 0px 12px 0px;
+  margin-bottom: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.presales_header_left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.presales_header_icon_box {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+}
+
+.presales_header_title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+  letter-spacing: -0.3px;
+}
+
+.presales_header_subtitle {
+  font-size: 12px;
+  color: #64748b;
+  margin: 3px 0 0;
+  font-weight: 400;
+}
+
+.presales_header_actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.presales_preset_tabs {
+  display: inline-flex;
+  align-items: center;
+  background: #f1f5f9;
+  padding: 3px;
+  border-radius: 9px;
+  gap: 3px;
+}
+
+.presales_preset_tab {
+  padding: 5px 12px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #64748b;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  outline: none;
+}
+
+.presales_preset_tab:hover {
+  color: #0f172a;
+}
+
+.presales_preset_tab.active {
+  background: #ffffff;
+  color: #5b69ca;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.presales_icon_button,
+.newreports_refresh_button {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  border-radius: 8px !important;
+  border: 1px solid #d9d9d9 !important;
+  background: #ffffff !important;
+  color: #5b69ca !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+  font-size: 16px !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  margin-top: -2px !important;
+}
+
+.presales_icon_button:hover,
+.newreports_refresh_button:hover,
+.wcd-back-btn:hover {
+  background: #f0f3ff !important;
+  border-color: #5b69ca !important;
+  color: #5b69ca !important;
+}
+
+.newreports_refresh_button .refresh_icon,
+.newreports_refresh_button .anticon,
+.presales_icon_button svg,
+.wcd-back-btn svg {
+  font-size: 16px !important;
+  width: 16px !important;
+  height: 16px !important;
+  color: #5b69ca !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* --------------------------------------------------------------------------
+   Section Titles
+   -------------------------------------------------------------------------- */
+.presales_section_header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 26px 0 14px;
+}
+
+.presales_section_title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #1e293b;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.presales_section_title_badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 12px;
+  border-radius: 20px;
+  background: #eef2ff;
+  color: #4f46e5;
+  letter-spacing: 0.5px;
+}
+
+/* --------------------------------------------------------------------------
+   Stat KPI Cards
+   -------------------------------------------------------------------------- */
+.presales_stat_card {
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid #edf2f7;
+  padding: 16px 18px;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.presales_stat_card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
+  border-color: #e2e8f0;
+}
+
+.presales_card_top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.presales_stat_label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #64748b;
+  margin: 0 0 4px;
+  letter-spacing: 0.1px;
+}
+
+.presales_stat_value {
+  font-size: 22px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.45;
+  letter-spacing: -0.5px;
+  margin: 0;
+  margin-top: 8px !important;
+}
+
+.presales_stat_icon_wrapper {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.presales_stat_card:hover .presales_stat_icon_wrapper {
+  transform: scale(1.08);
+}
+
+.presales_card_bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #f1f5f9;
+  margin-top: 8px;
+  font-size: 12px;
+  min-height: 32px;
+}
+
+.presales_badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2.5px 8.5px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.presales_avg_badge {
+  gap: 5px;
+}
+
+.presales_avg_label {
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+.presales_avg_val {
+  font-weight: 700;
+  font-size: 11.5px;
+}
+
+.presales_stat_subtext {
+  font-size: 11px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+  flex-shrink: 1;
+}
+
+/* Assigned Leads Card Title Row with Mini Avg Pill */
+.presales_card_title_row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.presales_card_mini_avg {
+  display: inline-flex;
+  align-items: center;
+  gap: 3.5px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1.5px 6.5px;
+  border-radius: 12px;
+  background: #f0f9ff;
+  color: #0284c7;
+  border: 1px solid #bae6fd;
+  white-space: nowrap;
+  letter-spacing: 0.1px;
+  cursor: default;
+}
+
+/* Assigned Leads Bottom Pills */
+.presales_assign_card_bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.presales_badge_consigned {
+  background: #eff6ff !important;
+  color: #1d4ed8 !important;
+  border: 1px solid #bfdbfe !important;
+  padding: 2.5px 8.5px !important;
+  font-size: 11px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  border-radius: 20px !important;
+  transition: all 0.2s ease !important;
+  cursor: default !important;
+}
+
+.presales_badge_consigned:hover {
+  background: #dbeafe !important;
+  border-color: #93c5fd !important;
+}
+
+.presales_badge_awaiting {
+  background: #fff7ed !important;
+  color: #c2410c !important;
+  border: 1px solid #fed7aa !important;
+  padding: 2.5px 8.5px !important;
+  font-size: 11px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  border-radius: 20px !important;
+  transition: all 0.2s ease !important;
+  cursor: default !important;
+}
+
+.presales_badge_awaiting:hover {
+  background: #ffedd5 !important;
+  border-color: #fdba74 !important;
+}
+
+.presales_assign_dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.dot_consigned {
+  background: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18);
+}
+
+.dot_awaiting {
+  background: #ea580c;
+  box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.18);
+}
+
+.presales_assign_lbl {
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+.presales_assign_val {
+  font-weight: 700;
+  font-size: 11.5px;
+}
+
+/* Card Themes */
+.presales_theme_indigo .presales_stat_icon_wrapper {
+  background: #eef2ff;
+  color: #4f46e5;
+}
+.presales_theme_indigo .presales_badge {
+  background: #eef2ff;
+  color: #4f46e5;
+}
+
+.presales_theme_emerald .presales_stat_icon_wrapper {
+  background: #ecfdf5;
+  color: #059669;
+}
+.presales_theme_emerald .presales_badge {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.presales_theme_sky .presales_stat_icon_wrapper {
+  background: #f0f9ff;
+  color: #0284c7;
+}
+.presales_theme_sky .presales_badge {
+  background: #f0f9ff;
+  color: #0284c7;
+}
+
+.presales_theme_amber .presales_stat_icon_wrapper {
+  background: #fffbeb;
+  color: #d97706;
+}
+.presales_theme_amber .presales_badge {
+  background: #fffbeb;
+  color: #d97706;
+}
+
+.presales_theme_blue .presales_stat_icon_wrapper {
+  background: #eff6ff;
+  color: #2563eb;
+}
+.presales_theme_blue .presales_badge {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.presales_theme_violet .presales_stat_icon_wrapper {
+  background: #f5f3ff;
+  color: #7c3aed;
+}
+.presales_theme_violet .presales_badge {
+  background: #f5f3ff;
+  color: #7c3aed;
+}
+
+.presales_theme_rose .presales_stat_icon_wrapper {
+  background: #fff1f2;
+  color: #e11d48;
+}
+.presales_theme_rose .presales_badge {
+  background: #fff1f2;
+  color: #e11d48;
+}
+
+.presales_theme_orange .presales_stat_icon_wrapper {
+  background: #fff7ed;
+  color: #ea580c;
+}
+.presales_theme_orange .presales_badge {
+  background: #fff7ed;
+  color: #ea580c;
+}
+
+/* Hero Highlight Card: Joining Count */
+.presales_stat_card_hero {
+  background: linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%);
+  border: 1.5px solid #a7f3d0;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.08);
+  position: relative;
+}
+
+.presales_stat_card_hero:hover {
+  border-color: #6ee7b7;
+  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.16);
+}
+
+.presales_stat_card_hero::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+}
+
+.presales_hero_icon {
+  background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+  color: #ffffff !important;
+  box-shadow: 0 4px 10px rgba(16, 185, 129, 0.35);
+}
+
+.presales_hero_value {
+  color: #047857 !important;
+  font-size: 28px !important;
+}
+
+/* --------------------------------------------------------------------------
+   Funnel Progression Bar
+   -------------------------------------------------------------------------- */
+.presales_funnel_container {
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid #edf2f7;
+  padding: 16px 16px;
+  margin-bottom: 24px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  overflow: hidden;
+}
+
+.presales_funnel_steps {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+  padding: 4px 0;
+  gap: 6px;
+  width: 100%;
+}
+
+.presales_funnel_step {
+  flex: 1 1 0;
+  min-width: 0;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start; /* Subcategories stick to top under header, extra space goes to the bottom */
+  transition: all 0.22s ease;
+  position: relative;
+}
+
+.presales_funnel_step:hover {
+  background: #ffffff;
+  border-color: #5b69ca;
+  box-shadow: 0 4px 14px rgba(91, 105, 202, 0.12);
+  transform: translateY(-2px);
+}
+
+.presales_funnel_step.hero_step {
+  background: #f0fdf4;
+  border-color: #a7f3d0;
+}
+
+.presales_funnel_step.hero_step:hover {
+  border-color: #34d399;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.14);
+}
+
+.presales_funnel_step_header {
+  margin-bottom: 4px;
+}
+
+.presales_funnel_step_label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #64748b;
+  margin: 0 0 4px 0;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.presales_funnel_count_row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.presales_funnel_step_count {
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.1;
+  margin: 0;
+  letter-spacing: -0.5px;
+}
+
+.presales_funnel_step_rate {
+  font-size: 10px;
+  font-weight: 600;
+  color: #10b981;
+  white-space: nowrap;
+}
+
+.presales_funnel_arrow {
+  font-size: 13px;
+  color: #cbd5e1;
+  align-self: center;
+  flex-shrink: 0;
+}
+
+/* Subcategories Section inside each Funnel Step */
+.presales_funnel_subitems {
+  border-top: 1px solid #eef2f6;
+  padding-top: 8px;
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+.presales_funnel_subitem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #edf2f7;
+  font-size: 10.5px;
+  transition: all 0.18s ease;
+  min-width: 0;
+  gap: 6px;
+  cursor: default;
+}
+
+.presales_funnel_step:hover .presales_funnel_subitem {
+  border-color: #e2e8f0;
+}
+
+.presales_funnel_subitem:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.presales_funnel_subitem_name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #475569;
+  font-weight: 500;
+  font-size: 10.5px;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.presales_subitem_dot {
+  width: 5.5px;
+  height: 5.5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.presales_subitem_text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  min-width: 0;
+  flex: 1;
+}
+
+.presales_funnel_subitem_count {
+  font-weight: 700;
+  color: #0f172a;
+  font-size: 10.5px;
+  margin-left: 4px;
+  flex-shrink: 0;
+}
+
+/* Hero step outcome box (Joining Count) */
+.presales_funnel_hero_box {
+  border-top: 1px solid #d1fae5;
+  padding-top: 8px;
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.presales_funnel_hero_tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2.5px 6px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #a7f3d0;
+  color: #047857;
+  font-size: 10px;
+  font-weight: 600;
+  width: fit-content;
+}
+
+.presales_funnel_hero_stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #d1fae5;
+  font-size: 10.5px;
+  gap: 8px;
+}
+
+.presales_funnel_hero_stat_label {
+  color: #047857;
+  font-weight: 500;
+  font-size: 10.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+
+.presales_funnel_hero_stat_val {
+  color: #047857;
+  font-weight: 700;
+  font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Responsive Breakpoints for Funnel */
+@media (max-width: 991px) {
+  .presales_funnel_steps {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .presales_funnel_step {
+    flex: 1 1 calc(50% - 10px);
+    min-width: calc(50% - 10px);
+  }
+  .presales_funnel_arrow {
+    display: none;
+  }
+}
+
+@media (max-width: 576px) {
+  .presales_funnel_step {
+    flex: 1 1 100%;
+    min-width: 100%;
+  }
+}
+
+.presales_funnel_arrow {
+  color: #94a3b8;
+  font-size: 16px;
+  flex-shrink: 0;
+  align-self: center;
+}
+
+/* --------------------------------------------------------------------------
+   Follow-up Activity & Execution Cards
+   -------------------------------------------------------------------------- */
+.presales_followup_progress_box {
+  margin: 4px 0 10px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.presales_followup_progress_track {
+  height: 6px;
+  background: #f1f5f9;
+  border-radius: 999px;
+  overflow: hidden;
+  display: flex;
+  width: 100%;
+}
+
+.presales_followup_progress_fill {
+  height: 100%;
+  transition: width 0.4s ease;
+}
+
+.presales_followup_progress_fill.handled {
+  background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+}
+
+.presales_followup_progress_fill.unhandled {
+  background: linear-gradient(90deg, #fb7185 0%, #e11d48 100%);
+}
+
+.presales_followup_progress_fill.total {
+  background: linear-gradient(90deg, #38bdf8 0%, #0284c7 100%);
+}
+
+.presales_followup_progress_labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 500;
+  color: #64748b;
+}
+
+/* --------------------------------------------------------------------------
+   Source & Sub-Source Breakdown Panels
+   -------------------------------------------------------------------------- */
+.presales_panel_card {
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid #edf2f7;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  overflow: hidden;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.presales_panel_header {
+  padding: 16px 20px;
+  border-bottom: 1px solid #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #fafbfc;
+}
+
+.presales_panel_title_box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.presales_panel_title_icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+}
+
+.presales_panel_title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+  margin: 0;
+}
+
+.presales_panel_subtitle {
+  font-size: 11.5px;
+  color: #64748b;
+  margin: 1px 0 0;
+}
+
+.presales_panel_total_badge {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #eef2ff;
+  color: #4f46e5;
+  border: 1px solid #e0e7ff;
+}
+
+.presales_panel_body {
+  padding: 16px 20px;
+  flex: 1;
+  overflow-y: auto;
+  max-height: 420px;
+}
+
+.presales_source_item {
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #f8fafc;
+}
+
+.presales_source_item:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.presales_source_meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.presales_source_name {
+  font-size: 13px;
+  font-weight: 500;
+  color: #334155;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.presales_source_dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.presales_source_stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.presales_source_count {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.presales_source_pct {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #64748b;
+  min-width: 42px;
+  text-align: right;
+}
+
+.presales_source_bar_bg {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  overflow: hidden;
+}
+
+.presales_source_bar_fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Sub-source chip cloud */
+.presales_subsource_grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.presales_subsource_row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #f1f5f9;
+  transition: all 0.2s ease;
+}
+
+.presales_subsource_row:hover {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+
+.presales_subsource_name_box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #334155;
+}
+
+.presales_subsource_parent_tag {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #e2e8f0;
+  color: #475569;
+  font-weight: 500;
+}
+
+.presales_subsource_count_pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 20px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+}
+
+/* --------------------------------------------------------------------------
+   Responsive Design
+   -------------------------------------------------------------------------- */
+@media (max-width: 992px) {
+  .presales_header_card,
+  .mgmt_header_card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .presales_header_actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .presales_funnel_steps {
+    flex-wrap: wrap;
+  }
+  .presales_funnel_arrow {
+    display: none;
+  }
+  .mgmt_banner_card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 576px) {
+  .presales_stat_value,
+  .mgmt_card_value {
+    font-size: 24px;
+  }
+  .presales_preset_tabs {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Export / PDF & CSV Styling
+   -------------------------------------------------------------------------- */
+.presales_pdf_export_banner {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 18px 22px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.presales_pdf_banner_top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #edf2f7;
+  gap: 20px;
+}
+
+.presales_pdf_banner_title {
+  font-size: 20px;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0;
+  letter-spacing: -0.4px;
+}
+
+.presales_pdf_banner_subtitle {
+  font-size: 11.5px;
+  color: #64748b;
+  margin: 4px 0 0;
+}
+
+.presales_pdf_banner_meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  color: #475569;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.presales_pdf_banner_kpis {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.presales_pdf_kpi_card {
+  flex: 1;
+  min-width: 140px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.presales_pdf_kpi_lbl {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.presales_pdf_kpi_val {
+  font-size: 16px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+/* Printable content overrides during PDF export to guarantee crisp layout */
+.presales_printable_content.is_exporting_pdf {
+  width: 1240px !important;
+  max-width: 1240px !important;
+  min-width: 1240px !important;
+  background-color: #ffffff !important;
+  padding: 20px !important;
+  box-sizing: border-box !important;
+  margin: 0 auto !important;
+}
+
+/* When exporting Admissions Report PDF, expand funnel cards and user list to show ALL users without scrolling */
+.presales_printable_content.is_exporting_pdf .presales_funnel_step {
+  height: auto !important;
+  min-height: 310px !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+.presales_printable_content.is_exporting_pdf .admission_subitems_scroll,
+.presales_printable_content.is_exporting_pdf .presales_funnel_subitems {
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+  overflow-y: visible !important;
+  flex: none !important;
+}
+
+.presales_printable_content.is_exporting_pdf .admission_show_more_btn {
+  display: none !important;
+}
+
+/* Spin animation for export button */
+.presales_icon_button.is_exporting {
+  cursor: wait;
+  opacity: 0.8;
+  background: #f1f5f9;
+}
+
+.presales_export_menu_item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 2px;
+}
+
+.presales_export_icon_box {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.presales_export_icon_pdf {
+  background: #fee2e2;
+  color: #e11d48;
+}
+
+.presales_export_icon_csv {
+  background: #dcfce7;
+  color: #16a34a;
+}
+
+.presales_export_text_box {
+  display: flex;
+  flex-direction: column;
+}
+
+.presales_export_title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1e293b;
+  line-height: 1.3;
+}
+
+.presales_export_desc {
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 1px;
+}
+
+/* --------------------------------------------------------------------------
+   Admission Report Specific Styles
+   -------------------------------------------------------------------------- */
+.admission_header_icon_box {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+}
+
+.admission_theme_emerald .presales_stat_icon_wrapper {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.admission_theme_emerald .presales_badge {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+/* Top 10 Best-Selling Courses Leaderboard */
+.admission_course_card {
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+  height: 100%;
+}
+
+.admission_course_card:hover {
+  transform: translateY(-2px);
+  border-color: #cbd5e1;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.05);
+}
+
+.admission_course_card.top_1 {
+  border-color: #fde68a;
+  background: linear-gradient(135deg, #ffffff 0%, #fffbeb 100%);
+}
+
+.admission_course_card.top_1:hover {
+  border-color: #f59e0b;
+  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.12);
+}
+
+.admission_course_card.top_2 {
+  border-color: #fed7aa;
+  background: linear-gradient(135deg, #ffffff 0%, #fff7ed 100%);
+}
+
+.admission_course_card.top_2:hover {
+  border-color: #f97316;
+  box-shadow: 0 6px 20px rgba(249, 115, 22, 0.12);
+}
+
+.admission_course_card.top_3 {
+  border-color: #fed7aa;
+  background: linear-gradient(135deg, #ffffff 0%, #fff7ed 100%);
+}
+
+.admission_course_card.top_3:hover {
+  border-color: #ea580c;
+  box-shadow: 0 6px 20px rgba(234, 88, 12, 0.12);
+}
+
+.admission_course_top_row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.admission_course_left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.admission_rank_badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.rank_1 {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(245, 158, 11, 0.35);
+}
+
+.rank_2 {
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(234, 88, 12, 0.3);
+}
+
+.rank_3 {
+  background: linear-gradient(135deg, #fb923c 0%, #ea580c 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(234, 88, 12, 0.3);
+}
+
+.rank_standard {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #d2d7df;
+}
+
+.admission_course_info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.admission_course_title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admission_course_category {
+  font-size: 10.5px;
+  color: #64748b;
+  font-weight: 500;
+  margin-top: 1px;
+}
+
+.admission_course_count_box {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.admission_course_count {
+  font-size: 16px;
+  font-weight: 700;
+  color: #059669;
+  letter-spacing: -0.3px;
+}
+
+.admission_course_count_lbl {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.admission_course_progress_track {
+  height: 5px;
+  background: #f1f5f9;
+  border-radius: 999px;
+  overflow: hidden;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.admission_course_progress_fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+  transition: width 0.5s ease;
+}
+
+.admission_course_footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #64748b;
+  padding-top: 4px;
+}
+
+.admission_course_share_pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1.5px 7px;
+  border-radius: 12px;
+  background: #ecfdf5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
+}
+
+.admission_demand_pill {
+  font-size: 10px;
+  font-weight: 600;
+  color: #64748b;
+  background: #f8fafc;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid #e2e8f0;
+}
+
+.admission_show_more_btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 22px;
+  border-radius: 20px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #047857;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  outline: none;
+  box-shadow: 0 1px 3px rgba(16, 185, 129, 0.1);
+}
+
+.admission_show_more_btn:hover {
+  background: #d1fae5;
+  border-color: #6ee7b7;
+  color: #065f46;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.18);
+}
+
+/* ==========================================================================
+   POST-SALES REPORT DASHBOARD STYLING
+   ========================================================================== */
+
+.postsales_header_icon_box {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #eb7231 0%, #ea580c 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  box-shadow: 0 4px 12px #ea5a0c5e;
+  flex-shrink: 0;
+}
+
+.postsales_filter_container {
+  margin-top: 0px;
+}
+
+.postsales_datetype_box {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.postsales_datetype_box:hover {
+  border-color: #94a3b8;
+}
+
+.postsales_datetype_lbl {
+  font-size: 11px;
+  font-weight: 500;
+  color: #64748b;
+  white-space: nowrap;
+  margin-right: 6px;
+  user-select: none;
+}
+
+.postsales_datetype_toggle {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  background: #f1f5f9;
+  border-radius: 6px;
+  padding: 6px 6px;
+  gap: 2px;
+  flex-shrink: 0;
+  width: 100%;
+}
+
+.postsales_toggle_btn {
+  border: none;
+  background: transparent;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  white-space: nowrap;
+  outline: none;
+  line-height: 1.2;
+}
+
+.postsales_toggle_btn:hover {
+  color: #0f172a;
+}
+
+.postsales_toggle_btn.active {
+  background: #ffffff;
+  color: #4f46e5;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  font-weight: 700;
+}
+
+/* Post-Sales Funnel Step Custom Backgrounds */
+.presales_funnel_step.completion_step {
+  background: #f0fdf4 !important;
+  border-color: #a7f3d0 !important;
+}
+
+.presales_funnel_step.completion_step:hover {
+  border-color: #34d399 !important;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.14) !important;
+}
+
+.presales_funnel_step.retention_step {
+  background: #fff5f5 !important;
+  border-color: #fecdd3 !important;
+}
+
+.presales_funnel_step.retention_step:hover {
+  border-color: #fda4af !important;
+  box-shadow: 0 4px 14px rgba(225, 29, 72, 0.12) !important;
+}
+
+/* Post-Sales Responsive Pipeline Grid Arrows */
+.postsales_pipeline_col {
+  position: relative;
+}
+
+.postsales_pipeline_arrow {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translate(50%, -50%);
+  color: #94a3b8;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+  pointer-events: none;
+}
+
+@media (min-width: 992px) {
+  .postsales_pipeline_col:nth-child(4n) .postsales_pipeline_arrow,
+  .postsales_pipeline_col:last-child .postsales_pipeline_arrow {
+    display: none;
+  }
+}
+
+@media (min-width: 576px) and (max-width: 991px) {
+  .postsales_pipeline_col:nth-child(2n) .postsales_pipeline_arrow,
+  .postsales_pipeline_col:last-child .postsales_pipeline_arrow {
+    display: none;
+  }
+}
+
+@media (max-width: 575px) {
+  .postsales_pipeline_arrow {
+    display: none;
+  }
+}
+
+.postsales_card_border_indigo {
+  border-top: 3px solid #6366f1 !important;
+}
+.postsales_card_border_emerald {
+  border-top: 3px solid #10b981 !important;
+}
+.postsales_card_border_amber {
+  border-top: 3px solid #f59e0b !important;
+}
+.postsales_card_border_sky {
+  border-top: 3px solid #0ea5e9 !important;
+}
+.postsales_card_border_rose {
+  border-top: 3px solid #f43f5e !important;
+}
+
+.postsales_icon_box {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.postsales_icon_indigo {
+  background: #eef2ff;
+  color: #4f46e5;
+}
+.postsales_icon_emerald {
+  background: #ecfdf5;
+  color: #059669;
+}
+.postsales_icon_amber {
+  background: #fffbeb;
+  color: #d97706;
+}
+.postsales_icon_sky {
+  background: #f0f9ff;
+  color: #0284c7;
+}
+.postsales_icon_rose {
+  background: #fff1f2;
+  color: #e11d48;
+}
+
+.postsales_pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+.postsales_pill_indigo {
+  background: #eef2ff;
+  color: #4f46e5;
+  border: 1px solid #c7d2fe;
+}
+.postsales_pill_emerald {
+  background: #ecfdf5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
+}
+.postsales_pill_amber {
+  background: #fffbeb;
+  color: #d97706;
+  border: 1px solid #fde68a;
+}
+.postsales_pill_sky {
+  background: #f0f9ff;
+  color: #0284c7;
+  border: 1px solid #bae6fd;
+}
+.postsales_pill_rose {
+  background: #fff1f2;
+  color: #e11d48;
+  border: 1px solid #fecdd3;
+}
+
+.postsales_card_subtext {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.postsales_panel_icon_circle {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.postsales_badge_outline {
+  font-size: 11px;
+  font-weight: 600;
+  color: #4f46e5;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  padding: 3px 10px;
+  border-radius: 12px;
+}
+
+.postsales_badge_danger {
+  font-size: 11px;
+  font-weight: 600;
+  color: #e11d48;
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  padding: 3px 10px;
+  border-radius: 12px;
+}
+
+.postsales_distribution_list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.postsales_dist_row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  transition: background 0.15s ease;
+}
+
+.postsales_dist_row:hover {
+  background: #f8fafc;
+}
+
+.postsales_dist_info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.postsales_dist_label_box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.postsales_dist_dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.postsales_dist_name {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1e293b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.postsales_dist_status_tag {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #64748b;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.postsales_dist_count_box {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.postsales_dist_count {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.postsales_dist_share {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.postsales_progress_track {
+  height: 5px;
+  background: #f1f5f9;
+  border-radius: 999px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.postsales_progress_fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.5s ease;
+}
+
+.postsales_risk_list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.postsales_risk_card_item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  background: #f8fafc;
+  border: 1px solid #f1f5f9;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+}
+
+.postsales_risk_card_item:hover {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+
+.postsales_risk_left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.postsales_risk_title_row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.postsales_risk_title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1e293b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.postsales_risk_subtext {
+  font-size: 10.5px;
+  color: #64748b;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.postsales_risk_tag {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  letter-spacing: 0.3px;
+  flex-shrink: 0;
+}
+
+.tag_danger {
+  background: #fff1f2;
+  color: #e11d48;
+  border: 1px solid #fecdd3;
+}
+
+.tag_warning {
+  background: #fffbeb;
+  color: #d97706;
+  border: 1px solid #fde68a;
+}
+
+.tag_orange {
+  background: #fff7ed;
+  color: #ea580c;
+  border: 1px solid #fed7aa;
+}
+
+.tag_neutral {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+
+.postsales_risk_right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  flex-shrink: 0;
+}
+
+.postsales_risk_count {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.postsales_risk_share {
+  font-size: 10.5px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+/* ==========================================================================
+   Accounts Report Specific Styles
+   ========================================================================== */
+.accounts_header_icon_box {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #945ef1 0%, #7c3aed 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  box-shadow: 0 4px 12px #7c3aed5e;
+}
+.accounts_health_card {
+  background: #ffffff;
+  border: 1px solid #eef2f6;
+  border-radius: 12px;
+  padding: 16px 18px;
+  transition: all 0.25s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+}
+
+.accounts_health_card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
+  border-color: #cbd5e1;
+}
+
+.accounts_health_top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.accounts_health_title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+  margin: 0;
+}
+
+.accounts_health_value {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 2px 0 10px 0;
+  letter-spacing: -0.3px;
+}
+
+.accounts_health_bar_bg {
+  width: 100%;
+  height: 7px;
+  background: #f1f5f9;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.accounts_health_bar_fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.accounts_health_footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #94a3b8;
+  margin-top: 4px;
+}
+
+/* Accounts Report - Sale Volume Breakup & Metrics Progress */
+.accounts_sale_volume_breakup {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #f8fafc;
+  border-radius: 8px;
+  border: 1px dashed #cbd5e1;
+  margin: 10px 0 12px 0;
+}
+
+.accounts_breakup_col {
+  min-width: 0;
+  flex: 1;
+}
+
+.accounts_breakup_header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.accounts_breakup_dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.accounts_breakup_title {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.accounts_breakup_amount {
+  margin: 2px 0 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.accounts_breakup_divider {
+  width: 1px;
+  height: 28px;
+  background: #e2e8f0;
+  flex-shrink: 0;
+}
+
+.accounts_breakup_pct {
+  font-size: 10px;
+  font-weight: 600;
+  color: #94a3b8;
+  margin-left: 4px;
+}
+
+.accounts_metric_progress_wrap {
+  margin: 12px 0 12px 0;
+}
+
+.accounts_metric_progress_bar {
+  width: 100%;
+  height: 6px;
+  background: #f1f5f9;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.accounts_metric_progress_fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.accounts_metric_progress_lbls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  margin-top: 5px;
+}
+
+/* --------------------------------------------------------------------------
+   Admission Regional & User Summary Cards
+   -------------------------------------------------------------------------- */
+.admission_user_card {
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid #edf2f7;
+  padding: 16px 18px;
+  min-width: 0;
+  height: 380px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.admission_user_card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
+  border-color: #e2e8f0;
+}
+
+.admission_user_card_top {
+  flex-shrink: 0;
+  margin-bottom: 8px;
+}
+
+.admission_user_list_scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.admission_user_list_scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.admission_user_list_scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.admission_user_list_scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+.admission_user_list_scroll::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.admission_user_row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border-radius: 6px;
+  transition: background 0.15s ease;
+  margin-bottom: 2px;
+}
+
+.admission_user_row:hover {
+  background: #f8fafc;
+}
+
+.admission_user_card_footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  margin-top: 8px;
+  border-top: 1px solid #f1f5f9;
+  font-size: 11px;
+  color: #64748b;
+}
+
+/* Scrollbar for Funnel Step Subitems */
+.admission_subitems_scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.admission_subitems_scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.admission_subitems_scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.admission_subitems_scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+.admission_subitems_scroll::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* ==========================================================================
+   Accounts Report Main Tabs (Summary | Detailed)
+   ========================================================================== */
+.accounts_main_tabs_bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: #f1f5f9;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  margin: 0 0 18px 0;
+}
+
+.accounts_main_tab_btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 16px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  outline: none;
+}
+
+.accounts_main_tab_btn:hover {
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.accounts_main_tab_btn.active {
+  background: #ffffff;
+  color: #5b69ca;
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+}
+
+/* ==========================================================================
+   Accounts Details Report - Audit & Tax Strip + Ledger UI
+   ========================================================================== */
+.accounts_details_table .ant-table-pagination .ant-pagination-total-text {
+  font-size: 12px !important;
+}
+.accounts_details_audit_strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 12px 18px;
+  background: #ffffff;
+  border: 1px solid #edf2f7;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+}
+
+.accounts_audit_item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 100px;
+}
+
+.accounts_audit_dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.accounts_audit_label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  line-height: 1.2;
+}
+
+.accounts_audit_val {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.3;
+  margin-top: 5px;
+}
+
+.accounts_audit_divider {
+  width: 1px;
+  height: 28px;
+  background: #e2e8f0;
+}
+
+.accounts_details_ledger_card {
+  margin-top: 18px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+  overflow: visible;
+}
+
+.accounts_details_toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid #f1f5f9;
+  background: #fafbfc;
+  border-radius: 14px 14px 0 0;
+}
+
+.accounts_details_subtabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #eef2f6;
+  padding: 4px;
+  border-radius: 9px;
+}
+
+.accounts_details_subtab_btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.accounts_details_subtab_btn:hover {
+  color: #0f172a;
+}
+
+.accounts_details_subtab_btn.active {
+  background: #ffffff;
+  color: #4f46e5;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+.accounts_details_count_pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+}
+
+.accounts_details_subtab_btn.active .accounts_details_count_pill {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+.accounts_details_toolbar_right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.accounts_active_only_btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.accounts_active_only_btn:hover {
+  border-color: #6366f1;
+  color: #4f46e5;
+}
+
+.accounts_active_only_btn.active {
+  background: #eef2ff;
+  border-color: #6366f1;
+  color: #4338ca;
+}
+
+.accounts_details_table,
+.accounts_details_table .ant-table-wrapper,
+.accounts_details_table .ant-spin-nested-loading,
+.accounts_details_table .ant-spin-container,
+.accounts_details_table .ant-table,
+.accounts_details_table .ant-table-container,
+.accounts_details_table .ant-table-content,
+.accounts_details_table .ant-table-header,
+.accounts_details_table .ant-table-sticky-holder,
+.accounts_details_table .ant-table-body,
+.accounts_details_table table,
+.accounts_details_table .ant-table-thead {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+}
+
+.accounts_details_table .ant-table-sticky-holder {
+  z-index: 5 !important;
+  background: #f8fafc !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+
+.accounts_details_table .ant-table-thead > tr > th,
+.accounts_details_table .ant-table-thead > tr > th .ant-table-column-title {
+  white-space: nowrap !important;
+}
+
+.accounts_details_table .ant-table-thead > tr > th {
+  background: #f8fafc !important;
+  color: #334155 !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  border-bottom: 1.5px solid #e2e8f0 !important;
+  padding: 11px 12px !important;
+  white-space: nowrap !important;
+  box-shadow: none !important;
+}
+
+.accounts_details_table .ant-table-tbody > tr.ant-table-measure-row,
+.accounts_details_table .ant-table-tbody > tr.ant-table-measure-row > td,
+.accounts_details_table
+  .ant-table-tbody
+  > tr.ant-table-measure-row
+  > td.ant-table-cell,
+.accounts_nested_table .ant-table-tbody > tr.ant-table-measure-row,
+.accounts_nested_table .ant-table-tbody > tr.ant-table-measure-row > td,
+.accounts_nested_table
+  .ant-table-tbody
+  > tr.ant-table-measure-row
+  > td.ant-table-cell {
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  max-height: 0 !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  background: transparent !important;
+  overflow: hidden !important;
+}
+
+.accounts_details_table .ant-table-tbody > tr:not(.ant-table-measure-row) > td {
+  padding: 10px 12px !important;
+  font-size: 12.5px !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+  vertical-align: middle;
+}
+
+.accounts_details_table .ant-table-tbody > tr.ant-table-expanded-row > td {
+  background: #f8fafc !important;
+  padding: 12px 16px !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+.accounts_details_table .ant-table-expanded-row-fixed {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+
+.accounts_nested_table .ant-table-thead > tr > th {
+  background: #f1f5f9 !important;
+  padding: 8px 10px !important;
+  font-size: 11px !important;
+  box-shadow: none !important;
+}
+
+.accounts_nested_table .ant-table-tbody > tr:not(.ant-table-measure-row) > td {
+  padding: 7px 10px !important;
+  font-size: 12px !important;
+}
+
+.accounts_details_table
+  .ant-table-tbody
+  > tr:not(.ant-table-measure-row):hover
+  > td {
+  background: #f8faff !important;
+}
+
+.accounts_table_stage {
+  transition: opacity 0.16s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.accounts_table_stage.is-pending {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.accounts_table_fade_in {
+  animation: accountsTableFadeIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes accountsTableFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.accounts_matrix_cell {
+  cursor: pointer;
+  padding: 3px 6px;
+  margin: -3px -6px;
+  border-radius: 6px;
+  transition: background-color 0.14s ease;
+}
+
+.accounts_matrix_cell:hover {
+  background-color: #eef2ff;
+}
+
+.accounts_matrix_tooltip {
+  animation: accountsTooltipFadeIn 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes accountsTooltipFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.accounts_details_table .ant-table-summary > tr > td {
+  background: #f8fafc !important;
+  font-weight: 800 !important;
+  border-top: 2px solid #cbd5e1 !important;
+  padding: 11px 12px !important;
+  font-size: 12.5px !important;
+}
+
+.accounts_details_table .ant-pagination {
+  margin: 14px 18px !important;
+}
+
+.trainer_coverage_strip_scroll {
+  scrollbar-width: thin;
+}
+
+.accounts_details_table .ant-table-column-sorters {
+  gap: 6px;
+}
+
+.accounts_details_table .ant-table-tbody > tr > td.ant-table-cell-fix-right,
+.accounts_details_table .ant-table-tbody > tr > td.ant-table-cell-fix-left {
+  background: #ffffff !important;
+  z-index: 2;
+}
+
+.accounts_details_table
+  .ant-table-tbody
+  > tr:not(.ant-table-measure-row):hover
+  > td.ant-table-cell-fix-right,
+.accounts_details_table
+  .ant-table-tbody
+  > tr:not(.ant-table-measure-row):hover
+  > td.ant-table-cell-fix-left {
+  background: #f8faff !important;
+}
+
+.accounts_details_table .ant-table-thead > tr > th.ant-table-cell-fix-right,
+.accounts_details_table .ant-table-thead > tr > th.ant-table-cell-fix-left,
+.accounts_details_table .ant-table-summary > tr > td.ant-table-cell-fix-right,
+.accounts_details_table .ant-table-summary > tr > td.ant-table-cell-fix-left {
+  background: #f8fafc !important;
+  z-index: 3;
+}

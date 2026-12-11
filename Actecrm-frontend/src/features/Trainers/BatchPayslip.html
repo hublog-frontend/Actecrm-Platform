@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Freelancer Payment Slip</title>
+
+    <style>
+      body {
+        font-family: Arial, Helvetica, sans-serif;
+        font-size: 12px;
+        color: #000;
+        margin: 20px;
+      }
+
+      .header {
+        border: 1px solid #f39c12;
+        background: #fef8ea;
+        text-align: center;
+        padding: 10px;
+        font-size: 16px;
+        font-weight: 600;
+        color: #333;
+        margin-bottom: 16px;
+      }
+
+      .company-info {
+        margin-bottom: 20px;
+      }
+
+      .company-info div {
+        margin-bottom: 6px;
+      }
+
+      .label {
+        display: inline-block;
+        width: 130px;
+        font-weight: 600;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 24px;
+        border: 1px solid #000;
+      }
+
+      .td-header {
+        border: 1px solid #000;
+        padding: 6px 8px;
+        font-weight: 600;
+      }
+
+      .td-value {
+        border: 1px solid #000;
+        padding: 6px 8px;
+      }
+
+      .section-title {
+        width: 22%;
+        text-align: center;
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .blue {
+        background: #dbe8f4;
+        text-align: center;
+        font-weight: 600;
+      }
+
+      .yellow {
+        background: #fff4ce;
+      }
+
+      .declaration {
+        background: #e2eef9;
+        text-align: center;
+        font-size: 14px;
+        width: 22%;
+        font-weight: 600;
+      }
+
+      .note {
+        float: right;
+        color: gray;
+        font-size: 10px;
+        font-weight: normal;
+      }
+
+      .footer {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 20px;
+        padding: 0 10px;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+
+  <body>
+    <!-- Header -->
+
+    <div class="header">FREELANCER PAYMENT SLIP</div>
+
+    <!-- Company Details -->
+
+    <div class="company-info">
+      <div>
+        <span class="label">Institute Name:</span>
+        <strong>ACTE TECHNOLOGIES PRIVATE LIMITED</strong>
+      </div>
+
+      <div>
+        <span class="label">GST No:</span>
+        <strong>33AAQCA7617L1Z9</strong>
+      </div>
+    </div>
+
+    <!-- General Details -->
+
+    <!-- General Details -->
+
+    <table style="table-layout: fixed; width: 100%">
+      <colgroup>
+        <col style="width: 22%" />
+        <col style="width: 28%" />
+        <col style="width: 28%" />
+        <col style="width: 22%" />
+      </colgroup>
+
+      <tr>
+        <td class="td-header">Freelancer Name</td>
+        <td class="td-value">{{trainer_name}}</td>
+
+        <td class="td-value" style="text-align: right">Course Name</td>
+        <td class="td-header">Course</td>
+      </tr>
+
+      <tr>
+        <td class="td-header">Trainer ID</td>
+        <td class="td-value">TR0001</td>
+
+        <td class="td-value" style="text-align: right">Bat001</td>
+        <td class="td-header">Batch ID</td>
+      </tr>
+
+      <tr>
+        <td class="td-header">Designation</td>
+        <td class="td-value">Freelance Software Trainer</td>
+
+        <td class="td-value" style="text-align: right">Count of Candidates</td>
+        <td class="td-header">Classes Taken</td>
+      </tr>
+
+      <tr>
+        <td class="td-header">Department</td>
+        <td class="td-value">Training and Development</td>
+
+        <td class="td-value" style="text-align: right">
+          Total Hours of Classes
+        </td>
+        <td class="td-header">Total Hours Taken</td>
+      </tr>
+
+      <tr>
+        <td class="td-header">Payment Date</td>
+        <td class="td-value">Input by Finance</td>
+
+        <td class="td-value" style="text-align: right">Online / Offline</td>
+        <td class="td-header">Mode</td>
+      </tr>
+
+      <tr>
+        <td class="td-header">Training Period</td>
+        <td class="td-value">Month</td>
+
+        <td class="td-value" style="text-align: right">Total Earnings</td>
+        <td class="td-header">Earnings</td>
+      </tr>
+
+      <!-- Student Info Full Width -->
+      <tr>
+        <td class="td-header">Student Info</td>
+        <td class="td-value" colspan="3">
+          ST001 - John Doe, ST002 - Jane Smith, ST003 - David
+        </td>
+      </tr>
+    </table>
+
+    <!-- Earnings -->
+
+    <table>
+      <tr>
+        <td rowspan="8" class="td-header section-title" style="width: 25%">
+          Earnings
+        </td>
+
+        <td class="td-header blue" style="width: 50%">Particulars</td>
+
+        <td class="td-header blue" style="width: 25%"></td>
+      </tr>
+
+      <tr>
+        <td class="td-header">Training Fees</td>
+        <td class="td-value">-</td>
+      </tr>
+
+      <tr>
+        <td class="td-header">Incentives</td>
+        <td class="td-value">0</td>
+      </tr>
+
+      <tr>
+        <td class="td-header">Bonus</td>
+        <td class="td-value">0</td>
+      </tr>
+
+      <tr>
+        <td class="td-header">Gross Amount</td>
+        <td class="td-value">-</td>
+      </tr>
+
+      <tr>
+        <td class="td-header">TDS</td>
+        <td class="td-value">0</td>
+      </tr>
+
+      <tr>
+        <td class="td-header">Other Deductions</td>
+        <td class="td-value">0</td>
+      </tr>
+
+      <tr>
+        <td class="td-header yellow">Net Pay</td>
+        <td class="td-value yellow">-</td>
+      </tr>
+    </table>
+
+    <!-- Payment Information -->
+
+    <table>
+      <tr>
+        <td
+          rowspan="5"
+          class="td-header section-title"
+          style="width: 25%; line-height: 1.4"
+        >
+          Payment Information
+        </td>
+
+        <td class="td-header blue" style="width: 50%">Particulars</td>
+
+        <td class="td-header blue" style="width: 25%"></td>
+      </tr>
+
+      <tr>
+        <td class="td-header">Acc. No</td>
+        <td class="td-value">-</td>
+      </tr>
+
+      <tr>
+        <td class="td-header">Payment Mode</td>
+        <td class="td-value">-</td>
+      </tr>
+
+      <tr>
+        <td class="td-header">Transaction Reference No</td>
+        <td class="td-value">-</td>
+      </tr>
+
+      <tr>
+        <td class="td-header">Payment Status</td>
+        <td class="td-value">-</td>
+      </tr>
+    </table>
+
+    <!-- Declaration -->
+
+    <table>
+      <tr>
+        <td class="declaration">Declaration</td>
+
+        <td
+          class="td-value"
+          style="padding: 10px; font-size: 11px; line-height: 1.4"
+        >
+          This is a system-generated freelancer payment slip issued for
+          professional training services rendered to the institute during the
+          mentioned period.
+        </td>
+      </tr>
+    </table>
+
+    <!-- Footer -->
+  </body>
+</html>

@@ -1,0 +1,2531 @@
+/* .customers_status_mainContainer {
+  display: flex;
+  gap: 12px;
+  margin-top: 18px;
+  margin-bottom: 24px;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: thin;
+  scrollbar-color: #c1c1c1 #f1f1f1; 
+}
+.customers_status_mainContainer::-webkit-scrollbar {
+  width: 12px;
+}
+
+.customers_status_mainContainer::-webkit-scrollbar-track {
+  background: #f1f1f1; 
+}
+
+.customers_status_mainContainer::-webkit-scrollbar-thumb {
+  background: #888; 
+  border-radius: 10px; 
+}
+
+.customers_status_mainContainer::-webkit-scrollbar-thumb:hover {
+  background: #555;
+} */
+.customer_download_button {
+  background-color: #ffffff;
+  border-color: #d9d9d9;
+  height: 30px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border-width: 1px;
+  /* width: 32px; */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: #333;
+}
+.customer_download_button:hover {
+  border-color: #5b69ca !important;
+}
+.customer_download_button:hover .download_icon {
+  color: #5b69ca !important;
+}
+.customer_loading_download_button {
+  background-color: #ffffff;
+  border-color: #d9d9d9;
+  height: 30px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  border-width: 1px;
+  width: 32px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  opacity: 0.7;
+  cursor: default;
+}
+.customers_download_tooltip_body {
+  padding: 0px 0px !important;
+  min-height: auto !important;
+}
+.customer_download_container {
+  color: #333;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.customer_download_container:hover {
+  background-color: #a29bfe25;
+  color: #5b69ca;
+}
+.customer_download_text {
+  padding: 0px 4px;
+}
+.customers_scroll_wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  overflow: hidden;
+  margin-top: 10px;
+  margin-bottom: 16px;
+}
+.customer_statusscroll_button {
+  border-radius: 50%;
+  padding: 5px 5px !important;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background-color: transparent;
+  color: #333;
+  background-color: #e0e3e8;
+}
+.customers_status_mainContainer {
+  display: flex;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  gap: 16px;
+  padding: 10px;
+  scrollbar-width: none; /* Firefox */
+  white-space: nowrap;
+  /* margin-top: 18px;
+  margin-bottom: 24px; */
+}
+/* bucket status css */
+/* ============================================================== */
+.customers_student_onboarding_container {
+  border: 1px solid #4590da4f;
+  background-color: #4590da1a;
+  color: #458fda;
+}
+.customers_active_student_onboarding_container {
+  border: 1px solid #458fda;
+  background-color: #458fda;
+  font-weight: 600;
+  color: #fff;
+}
+.customers_trainer_coordination_container {
+  border: 1px solid #0478574d;
+  background-color: #04785718;
+  color: #047857;
+}
+.customers_active_trainer_coordination_container {
+  border: 1px solid #047857;
+  background-color: #047857;
+  font-weight: 600;
+  color: #fff;
+}
+.customers_progress_monitoring_container {
+  border: 1px solid #f2b3155b;
+  background-color: #f2b31517;
+  color: #f2b415;
+}
+.customers_active_progress_monitoring_container {
+  border: 1px solid #f2b415;
+  background-color: #f2b415;
+  font-weight: 600;
+  color: #fff;
+}
+.customers_course_completion_container {
+  border: 1px solid #f06b2354;
+  background-color: #f06b2317;
+  color: #f06c23;
+}
+.customers_active_course_completion_container {
+  border: 1px solid #f06c23;
+  background-color: #f06c23;
+  font-weight: 600;
+  color: #fff;
+}
+.customers_review_and_cert_container {
+  border: 1px solid #7d61bb56;
+  background-color: #7d61bb18;
+  color: #7e61bb;
+}
+.customers_active_review_and_cert_container {
+  border: 1px solid #7e61bb;
+  background-color: #7e61bb;
+  font-weight: 600;
+  color: #fff;
+}
+/* ============================================================== */
+.customers_status_mainContainer::-webkit-scrollbar {
+  display: none; /* Chrome, Safari */
+}
+.customers_formpending_container {
+  border: 1px solid #ff6b6b82;
+  background-color: #ff6b6b11;
+  color: #ff6b6b;
+}
+.customers_active_formpending_container {
+  border: 1px solid #ff6b6b;
+  background-color: #ff6b6b;
+  font-weight: 600;
+  color: #fff;
+}
+.customers_paymentreject_container {
+  border: 1px solid #eb6e4b77;
+  background-color: #eb6e4b11;
+  color: #eb6d4b;
+  gap: 4px;
+}
+.customers_active_paymentreject_container {
+  border: 1px solid #eb6d4b;
+  background-color: #eb6d4b;
+  font-weight: 600;
+  color: #fff;
+  gap: 4px;
+}
+.customers_awaitfinance_container {
+  border: 1px solid #ffbf008a;
+  background-color: #ffbf000d;
+  color: #ffbf00;
+  gap: 4px;
+}
+.customers_active_awaitfinance_container {
+  border: 1px solid #ffbf00;
+  background-color: #ffbf00;
+  font-weight: 600;
+  color: #fff;
+  gap: 4px;
+}
+.customers_studentvefity_container {
+  border: 1px solid #ffa50278;
+  background-color: #ffa6020e;
+  color: #ffa502;
+}
+.customers_active_studentvefity_container {
+  border: 1px solid #ffa502;
+  background-color: #ffa502;
+  font-weight: 600;
+  color: #fff;
+}
+.customers_assigntrainers_container {
+  border: 1px solid #2ed57366;
+  background-color: #2ed5740e;
+  color: #2ed573;
+}
+.customers_active_assigntrainers_container {
+  border: 1px solid #2ed573;
+  background-color: #2ed573;
+  font-weight: 600;
+  color: #fff;
+}
+.customers_verifytrainers_container {
+  border: 1px solid #1e90ff61;
+  background-color: #1e8fff11;
+  color: #1e90ff;
+}
+.customers_active_verifytrainers_container {
+  border: 1px solid #1e90ff;
+  background-color: #1e90ff;
+  font-weight: 600;
+  color: #fff;
+}
+.customers_trainerapproval_container {
+  border: 1px solid #8e44ad61;
+  background-color: #8e44ad11;
+  color: #8e44ad;
+}
+.customers_active_trainerapproval_container {
+  border: 1px solid #8e44ad;
+  background-color: #8e44ad;
+  font-weight: 600;
+  color: #fff;
+}
+.customers_awaitingclass_container {
+  border: 1px solid #607d8b85;
+  background-color: #607d8b11;
+  color: #607d8b;
+}
+.customers_active_awaitingclass_container {
+  border: 1px solid #607d8b;
+  background-color: #607d8b;
+  font-weight: 600;
+  color: #fff;
+}
+.customers_classschedule_container {
+  border: 1px solid #a29bfe82;
+  background-color: #a29bfe15;
+  color: #a29bfe;
+}
+.customers_active_classschedule_container {
+  border: 1px solid #a29bfe;
+  background-color: #a29bfe;
+  font-weight: 600;
+  color: #fff;
+}
+.customers_classgoing_container {
+  border: 1px solid #00cecb5e;
+  background-color: #00cecb10;
+  color: #00cec9;
+}
+.customers_active_classgoing_container {
+  border: 1px solid #00cec9;
+  background-color: #00cec9;
+  font-weight: 600;
+  color: #fff;
+}
+.customers_pendingfees_container {
+  border: 1px solid #e17055;
+  background-color: #e1715513;
+  color: #e17055;
+}
+.customers_active_pendingfees_container {
+  border: 1px solid #e17055;
+  background-color: #e17055;
+  font-weight: 600;
+  color: #fff;
+}
+.customers_escalated_container {
+  border: 1px solid #d32f2f7a;
+  background-color: #d32f2f13;
+  color: #d32f2f;
+}
+.customers_active_escalated_container {
+  border: 1px solid #d32f2f;
+  background-color: #d32f2f;
+  font-weight: 600;
+  color: #fff;
+}
+.customers_feedback_container {
+  border: 1px solid #fd79a880;
+  background-color: #fd79a711;
+  color: #fd79a8;
+}
+.customers_active_feedback_container {
+  border: 1px solid #fd79a8;
+  background-color: #fd79a8;
+  font-weight: 600;
+  color: #fff;
+}
+.customers_completed_container {
+  border: 1px solid #3c911175;
+  background-color: #3c911111;
+  color: #3c9111;
+}
+.customers_active_completed_container {
+  border: 1px solid #3c9111;
+  background-color: #3c9111;
+  font-weight: 600;
+  color: #fff;
+}
+.customers_others_container {
+  border: 1px solid #0984e37a;
+  background-color: #0985e30e;
+  color: #0984e3;
+}
+
+.customers_active_others_container {
+  border: 1px solid #0984e3;
+  background-color: #0984e3;
+  font-weight: 600;
+  color: #fff;
+}
+.customers_status_formpending_button {
+  background: #ff6b6b15;
+  color: #ff6b6b;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 11px 12px !important;
+  width: max-content !important;
+  font-weight: 500;
+  font-size: 11px;
+  border-radius: 4px;
+  border: none;
+  height: 0px !important;
+}
+
+.customers_status_formpending_button:hover {
+  background-color: #ff6b6b15 !important;
+  color: #ff6b6b !important;
+  box-shadow: none !important;
+  opacity: 1;
+}
+
+.customers_status_awaitfinance_button {
+  background: #ffbf0018;
+  color: #ffbf00;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 11px 12px !important;
+  width: max-content !important;
+  font-weight: 500;
+  font-size: 11px;
+  border-radius: 4px;
+  border: none;
+  height: 0px !important;
+}
+
+.customers_status_awaitfinance_button:hover {
+  background-color: #ffbf0018 !important;
+  color: #ffbf00 !important;
+  box-shadow: none !important;
+  opacity: 1;
+}
+
+.customers_status_awaitverify_button {
+  background: #ffa60218;
+  color: #ffa502;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 11px 12px !important;
+  width: max-content !important;
+  font-weight: 500;
+  font-size: 11px;
+  border-radius: 4px;
+  border: none;
+  height: 0px !important;
+}
+
+.customers_status_awaitverify_button:hover {
+  background-color: #ffa6021a !important;
+  color: #ffa502 !important;
+  box-shadow: none !important;
+  opacity: 1;
+}
+.customers_status_awaittrainer_button {
+  background: #2ed57417;
+  color: #2ed573;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 11px 12px !important;
+  width: max-content !important;
+  font-weight: 500;
+  font-size: 11px;
+  border-radius: 4px;
+  border: none;
+  height: 0px !important;
+}
+
+.customers_status_awaittrainer_button:hover {
+  background-color: #2ed57417 !important;
+  color: #2ed573 !important;
+  box-shadow: none !important;
+  opacity: 1;
+}
+.customers_status_awaittrainerverify_button {
+  background: #1e8fff15;
+  color: #1e90ff;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 11px 12px !important;
+  width: max-content !important;
+  font-weight: 500;
+  font-size: 11px;
+  border-radius: 4px;
+  border: none;
+  height: 0px !important;
+}
+
+.customers_status_awaittrainerverify_button:hover {
+  background-color: #1e8fff15 !important;
+  color: #1e90ff !important;
+  box-shadow: none !important;
+  opacity: 1;
+}
+.customers_status_trainerapproval_button {
+  background: #8e44ad11;
+  color: #8e44ad;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 11px 12px !important;
+  width: max-content !important;
+  font-weight: 500;
+  font-size: 11px;
+  border-radius: 4px;
+  border: none;
+  height: 0px !important;
+}
+
+.customers_status_trainerapproval_button:hover {
+  background-color: #8e44ad11 !important;
+  color: #8e44ad !important;
+  box-shadow: none !important;
+  opacity: 1;
+}
+.customers_status_awaitingclass_button {
+  background: #607d8b17;
+  color: #607d8b;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 11px 12px !important;
+  width: max-content !important;
+  font-weight: 500;
+  font-size: 11px;
+  border-radius: 4px;
+  border: none;
+  height: 0px !important;
+}
+.customers_status_awaitingclass_button:hover {
+  background-color: #607d8b17 !important;
+  color: #607d8b !important;
+  box-shadow: none !important;
+  opacity: 1;
+}
+.customers_status_classscheduled_button {
+  background: #a29bfe1f;
+  color: #a29bfe;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 11px 12px !important;
+  width: max-content !important;
+  font-weight: 500;
+  font-size: 11px;
+  border-radius: 4px;
+  border: none;
+  height: 0px !important;
+}
+
+.customers_status_classscheduled_button:hover {
+  background-color: #a29bfe1f !important;
+  color: #a29bfe !important;
+  box-shadow: none !important;
+  opacity: 1;
+}
+.customers_status_awaitfeedback_button {
+  background: #fd79a715;
+  color: #fd79a8;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 11px 12px !important;
+  width: max-content !important;
+  font-weight: 500;
+  font-size: 11px;
+  border-radius: 4px;
+  border: none;
+  height: 0px !important;
+}
+
+.customers_status_awaitfeedback_button:hover {
+  background-color: #fd79a715 !important;
+  color: #fd79a8 !important;
+  box-shadow: none !important;
+  opacity: 1;
+}
+.customers_status_awaitgreview_button {
+  background: #ffc10717;
+  color: #ffc107;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 11px 12px !important;
+  width: max-content !important;
+  font-weight: 500;
+  font-size: 11px;
+  border-radius: 4px;
+  border: none;
+  height: 0px !important;
+}
+
+.customers_status_awaitgreview_button:hover {
+  background-color: #ffc10717 !important;
+  color: #ffc107 !important;
+  box-shadow: none !important;
+  opacity: 1;
+}
+.customers_status_awaitlinkdinreview_button {
+  background: #286cb517;
+  color: #286cb5;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 11px 12px !important;
+  width: max-content !important;
+  font-weight: 500;
+  font-size: 11px;
+  border-radius: 4px;
+  border: none;
+  height: 0px !important;
+}
+
+.customers_status_awaitlinkdinreview_button:hover {
+  background-color: #286cb517 !important;
+  color: #286cb5 !important;
+  box-shadow: none !important;
+  opacity: 1;
+}
+.customers_status_classgoing_button {
+  background: #00cecb15;
+  color: #00cec9;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 11px 12px !important;
+  width: max-content !important;
+  font-weight: 500;
+  font-size: 11px;
+  border-radius: 4px;
+  border: none;
+  height: 0px !important;
+}
+
+.customers_status_classgoing_button:hover {
+  background-color: #00cecb15 !important;
+  color: #00cec9 !important;
+  box-shadow: none !important;
+  opacity: 1;
+}
+.customers_status_completed_button {
+  background: #3c911115;
+  color: #3c9111;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 11px 12px !important;
+  width: max-content !important;
+  font-weight: 500;
+  font-size: 11px;
+  border-radius: 4px;
+  border: none;
+  height: 0px !important;
+}
+
+.customers_status_completed_button:hover {
+  background-color: #3c911115 !important;
+  color: #3c9111 !important;
+  box-shadow: none !important;
+  opacity: 1;
+}
+.customers_status_videos_given_button {
+  background: #e8439310;
+  color: #e84393;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 11px 12px !important;
+  width: max-content !important;
+  font-weight: 500;
+  font-size: 11px;
+  border-radius: 4px;
+  border: none;
+  height: 0px !important;
+}
+
+.customers_status_videos_given_button:hover {
+  background-color: #e8439310 !important;
+  color: #e84393 !important;
+  box-shadow: none !important;
+  opacity: 1;
+}
+.customer_profileContainer {
+  display: flex;
+  gap: 12px;
+}
+.cutomer_profileimage {
+  border-radius: 50%;
+  width: 90px;
+  height: 90px;
+  object-fit: cover;
+}
+.customer_nametext {
+  font-weight: 600;
+  font-size: 20px;
+  color: #333;
+}
+.customer_coursenametext {
+  color: gray;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.customer_details_rowcontainer {
+  display: flex;
+  gap: 40px;
+  margin-bottom: 14px;
+}
+.customerdetails_rowheadingContainer {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.customerdetails_rowheading {
+  font-weight: 500;
+  font-size: 13px;
+}
+.customerdetails_coursegst {
+  font-size: 10px;
+  position: relative;
+  top: -2px !important;
+}
+.customerdetails_text {
+  color: gray;
+  font-size: 13px;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.customerdetails_coursecard {
+  box-shadow:
+    rgba(0, 0, 0, 0.02) 0px 1px 3px 0px,
+    rgba(27, 31, 35, 0.15) 0px 0px 0px 1px;
+  margin-top: 20px;
+  border-radius: 6px;
+}
+.customerdetails_coursecard_headercontainer {
+  background-color: #f9f9f9;
+  padding: 12px;
+  border-top-left-radius: 6px;
+  border-top-right-radius: 6px;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.295);
+}
+.customerdetails_coursecard_contentcontainer {
+  padding: 12px;
+}
+.customer_signature_image {
+  width: 120px;
+  margin-top: 9px;
+}
+.customerdetails_signatureContainer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  margin-top: 16px;
+}
+.customers_statustooltip .ant-tooltip-inner {
+  width: 160px !important; /* or max-content */
+  max-width: none !important; /* remove AntD's 250px cap */
+  white-space: normal !important; /* allow wrapping */
+}
+
+.customers_statuscheckbox {
+  margin-bottom: 9px !important;
+  font-size: 12px !important;
+}
+.customers_classtaken_customerscount {
+  color: gray;
+  font-size: 11px;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.customers_finance_updatepayment_button {
+  background-color: #eb6d4b !important;
+  color: #fff !important;
+  width: 90%;
+  height: 24px;
+  border-radius: 4px !important;
+  font-size: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 500;
+  margin-top: 1px;
+}
+.customer_paymentreject_buttoncontainer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+  margin-bottom: 20px;
+}
+.customer_paymentreject_button {
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  width: 140px !important;
+}
+.customer_paymentreject_loadingbutton {
+  opacity: 0.7;
+  width: 140px !important;
+  cursor: not-allowed;
+}
+.customer_trainerreject_button {
+  background-color: #d32f2f;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 #d32f2f11;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 0px;
+  width: 95px;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-right: 12px;
+}
+.customer_trainerreject_loadingbutton {
+  background-color: #d32f2f;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 #d32f2f11;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 0px;
+  width: 95px;
+  cursor: not-allowed;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-right: 12px;
+  opacity: 0.7;
+}
+.customer_trainerverify_accordion_heading {
+  position: relative;
+  display: inline-block;
+  font-weight: 500;
+}
+.customer_trainerverify_accordion_heading_batch {
+  position: absolute;
+  top: -3px;
+  right: -119px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #d32f2f;
+  width: max-content;
+}
+.customer_classgoing_percentage {
+  font-weight: 600;
+  font-size: 12px;
+  color: #333;
+}
+.customer_classgoing_updateinput {
+  width: 74px;
+  height: 0px;
+  padding: 9px 4px;
+  color: #333;
+  border-width: 1px !important;
+  border-color: rgb(128 128 128 / 38%) !important;
+  border-radius: 3px;
+  font-size: 12px !important;
+  display: flex;
+  align-items: center;
+  margin-top: 19px;
+}
+.customer_classgoing_updateinput:focus-visible {
+  border-width: 1px !important;
+  border-color: rgb(128 128 128 / 38%) !important;
+  outline: none !important;
+}
+.customers_update_studentverify_button {
+  background-color: #ffa502 !important;
+  color: #fff !important;
+  width: 90%;
+  height: 24px;
+  border-radius: 4px !important;
+  font-size: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 500;
+}
+.customers_update_trainer_coordination_button {
+  background-color: #047857 !important;
+  color: #fff !important;
+  width: 90%;
+  height: 24px;
+  border-radius: 4px !important;
+  font-size: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 500;
+}
+.customers_update_trainer_button {
+  background-color: #1e90ff !important;
+  color: #fff !important;
+  width: 90%;
+  height: 24px;
+  border-radius: 4px !important;
+  font-size: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 500;
+}
+.customers_classgoing_updatebutton {
+  background-color: #00cec9 !important;
+  color: #fff !important;
+  width: 90%;
+  height: 24px;
+  border-radius: 4px !important;
+  font-size: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 500;
+}
+.customers_reviews_updatebutton {
+  background-color: #4285f4 !important;
+  color: #fff !important;
+  width: 90%;
+  height: 24px;
+  border-radius: 4px !important;
+  font-size: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 500;
+}
+.customers_reassigntrainer_button {
+  background-color: #5b69ca !important;
+  color: #fff !important;
+  width: 90%;
+  height: 24px;
+  border-radius: 4px !important;
+  font-size: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 500;
+}
+.customers_classgoing_loadingupdatebutton {
+  background-color: #00cec9 !important;
+  color: #fff !important;
+  width: 54px;
+  height: 22px;
+  border-radius: 4px !important;
+  font-size: 11px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: 16px;
+  cursor: default;
+  opacity: 0.7;
+}
+.customers_classcompleted_container {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 4px;
+}
+.customers_classgoing_completedtext {
+  font-size: 10px;
+  color: #333;
+}
+.customer_classcompletemodal_heading {
+  font-weight: 600;
+  font-size: 16px;
+  text-align: center;
+  margin-top: 30px;
+}
+.customer_classcompletemodal_text {
+  color: gray;
+  font-size: 12px;
+  text-align: center;
+  margin-top: 6px;
+  font-weight: 500;
+  line-height: 24px;
+  word-spacing: 2px;
+}
+.customer_classcompletemodal_button_container {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+.customer_classcompletemodal_cancelbutton {
+  width: 90px;
+}
+.customer_classcompletemodal_cancelbutton:hover {
+  border-color: #5b69ca !important;
+  color: #5b69ca !important;
+}
+.customer_classcompletemodal_okbutton {
+  width: 90px;
+}
+.customer_classcompletemodal_loading_okbutton {
+  opacity: 0.7;
+  width: 90px;
+  cursor: not-allowed;
+}
+.customers_addfeedbackbutton {
+  background-color: #fd79a8 !important;
+  color: #fff !important;
+  width: 90%;
+  height: 24px;
+  border-radius: 4px !important;
+  font-size: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 500;
+}
+.customers_add_greview_button {
+  background-color: #ffc107 !important;
+  color: #fff !important;
+  width: 90%;
+  height: 24px;
+  border-radius: 4px !important;
+  font-size: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 500;
+}
+.customers_add_linkdinreview_button {
+  background-color: #286cb5 !important;
+  color: #fff !important;
+  width: 90%;
+  height: 24px;
+  border-radius: 4px !important;
+  font-size: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 500;
+}
+.customers_feedback_imagelabels {
+  color: #333;
+  font-size: 12px;
+  font-weight: 500;
+}
+.customer_issuecert_button {
+  background-color: #5b69ca;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 #5805ff0f;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 0px;
+  width: 220px;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.customer_issuecert_loadingbutton {
+  background-color: #5b69ca;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 #5805ff0f;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 0px;
+  width: 220px;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  opacity: 0.7;
+}
+.customer_trainerassign_historytable {
+  width: 100% !important;
+  margin-top: 12px;
+  margin-bottom: 16px;
+}
+.customer_trainerassign_historytable th {
+  font-weight: 600 !important;
+  color: #333;
+  font-size: 13px;
+}
+.assesmntresult_collapse .ant-collapse-header {
+  padding: 9px 12px !important; /* reduce header height */
+  min-height: unset !important;
+}
+
+.assesmntresult_collapse .ant-collapse-content-box {
+  padding: 6px 12px !important; /* reduce body/content height */
+}
+.customer_updatepayment_history_collapse .ant-collapse-header {
+  padding: 9px 12px !important; /* reduce header height */
+  min-height: unset !important;
+}
+
+.customer_updatepayment_history_collapse .ant-collapse-content-box {
+  padding: 6px 0px !important; /* reduce body/content height */
+}
+.customer_finance_verify_buttons_container {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+  margin-bottom: 20px;
+  justify-content: center;
+}
+.customer_finance_rejectbutton {
+  font-size: 12px;
+  width: 120px;
+  background-color: #d32f2f13;
+  color: #d32f2f;
+  border-color: #d32f2f13;
+  height: 28px !important;
+  font-weight: 500;
+}
+.customer_finance_rejectbutton:hover {
+  background-color: #d32f2f13 !important;
+  color: #d32f2f !important;
+  border-color: #d32f2f13 !important;
+}
+.customer_finance_verifybutton {
+  font-size: 12px;
+  width: 120px;
+  background-color: #3c911117;
+  color: #3c9111;
+  border-color: #3c911111;
+  height: 28px !important;
+  font-weight: 500;
+}
+.customer_finance_verifybutton:hover {
+  background-color: #3c911111 !important;
+  color: #3c9111 !important;
+  border-color: #3c911111 !important;
+}
+.customer_trans_statustext_container {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+}
+.customer_finance_loadingverifybutton {
+  font-size: 12px;
+  width: 120px;
+  background-color: #3c911111;
+  color: #3c9111;
+  border-color: #3c911111;
+  height: 28px !important;
+  opacity: 0.7 !important;
+  cursor: default;
+}
+.customer_finance_loadingverifybutton:hover {
+  background-color: #3c911111 !important;
+  color: #3c9111 !important;
+  border-color: #3c911111 !important;
+}
+.customer_financereject_comment_container {
+  margin-bottom: 40px;
+  position: relative;
+}
+.customer_financereject_submitbutton_container {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  margin-top: 20px;
+}
+.customer_financereject_submitbutton {
+  width: 92px;
+}
+.customer_financereject_loadingsubmitbutton {
+  width: 92px;
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+.customer_trainerhistory_nodatatext {
+  font-weight: 500;
+  color: #333;
+  margin-top: 12px;
+  margin-bottom: 16px !important;
+  text-align: center;
+}
+.customers_formlink_copybutton:active {
+  transform: scale(0.9);
+  cursor: pointer !important;
+}
+.customer_paymentscreenshot_viewbutton {
+  color: #5b69ca;
+  background-color: transparent !important;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  padding: 0px !important;
+  margin-top: 16px;
+}
+.customer_paymentscreenshot_image {
+  width: 100%;
+  height: auto;
+  object-fit: cover; /* fill full width */
+  display: block;
+  border-radius: 6px;
+}
+.customers_updateschedulebutton {
+  background-color: #a29bfe !important;
+  color: #fff !important;
+  width: 90%;
+  height: 24px;
+  border-radius: 4px !important;
+  font-size: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 500;
+  margin-top: 4px;
+}
+.customer_generatecert_button_container {
+  margin-top: 20px;
+  display: flex;
+  justify-content: flex-end;
+}
+.customer_generatecert_button {
+  font-size: 13px !important;
+  background-color: #5b69ca !important;
+  color: #fff !important;
+  border-color: #5b69ca !important;
+  width: 160px;
+  font-weight: 500;
+}
+.customer_generatecert_button:hover {
+  border-color: #5b69ca !important;
+  color: #fff !important;
+}
+.customer_generatecert_loading_button {
+  font-size: 13px !important;
+  background-color: #5b69ca !important;
+  color: #fff !important;
+  border-color: #5b69ca !important;
+  opacity: 0.7;
+  width: 160px;
+  cursor: not-allowed;
+}
+.customer_generatecert_loading_button:hover {
+  border-color: #5b69ca !important;
+  color: #fff !important;
+}
+.customer_viewcert_button {
+  font-size: 13px !important;
+  background-color: #5b69ca !important;
+  color: #fff !important;
+  border-color: #5b69ca !important;
+  width: 140px;
+  font-weight: 500;
+}
+.customer_viewcert_button:hover {
+  border-color: #5b69ca !important;
+  color: #fff !important;
+}
+.customer_viewcert_loadingbutton {
+  font-size: 13px !important;
+  background-color: #5b69ca !important;
+  color: #fff !important;
+  border-color: #5b69ca !important;
+  width: 140px;
+  font-weight: 500;
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+.customer_stepperbuttons {
+  font-size: 13px;
+}
+.customer_stepperbuttons:hover {
+  color: #5b69ca !important;
+  border-color: #5b69ca !important;
+}
+.customer_linkedin_update_button {
+  font-size: 12px !important;
+  background-color: #5b69ca !important;
+  color: #fff !important;
+  border-color: #5b69ca !important;
+  font-weight: 500;
+  width: 140px;
+}
+.customer_linkedin_update_button:hover {
+  border-color: #5b69ca !important;
+  color: #fff !important;
+}
+.customer_loading_linkedin_update_button {
+  font-size: 12px !important;
+  background-color: #5b69ca !important;
+  color: #fff !important;
+  border-color: #5b69ca !important;
+  width: 140px;
+  margin-right: 12px;
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+.customer_complete_passedoutbutton {
+  font-size: 13px !important;
+  background-color: #5b69ca !important;
+  color: #fff !important;
+  border-color: #5b69ca !important;
+  width: 160px;
+  font-weight: 500;
+}
+.customer_complete_passedoutbutton:hover {
+  border-color: #5b69ca !important;
+  color: #fff !important;
+}
+.customer_complete_loadingpassedoutbutton {
+  font-size: 13px !important;
+  background-color: #5b69ca !important;
+  color: #fff !important;
+  border-color: #5b69ca !important;
+  width: 160px;
+  opacity: 0.7;
+  cursor: default;
+}
+.customer_trainer_cusomer_heading {
+  font-weight: 600;
+  font-size: 14px;
+  color: #333;
+  margin-bottom: 12px !important;
+}
+.customer_trainermappingfilter_container {
+  height: 42px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0px 8px;
+  margin-left: -10px;
+  border-top-left-radius: 0px !important;
+  border-bottom-left-radius: 0px !important;
+  border-bottom-right-radius: 4px !important;
+  border-top-right-radius: 4px !important;
+}
+.customer_trainermappingfilter_container:hover {
+  border-color: rgba(128, 128, 128, 0.432) !important;
+  color: #333 !important;
+}
+
+.livelead_today_label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #5b69ca;
+  padding-right: 12px;
+  border-right: 1.5px solid #e2e8f0;
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.livelead_badge_item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  cursor: default;
+}
+
+.livelead_badge_item.online {
+  background: rgba(60, 145, 17, 0.06);
+}
+.livelead_badge_item.classroom {
+  background: rgba(30, 144, 255, 0.06);
+}
+.livelead_badge_item.corporate {
+  background: rgba(96, 125, 139, 0.06);
+}
+
+.livelead_badge_dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.livelead_badge_text {
+  font-size: 12px;
+  font-weight: 600;
+  color: #4a5568;
+  margin: 0;
+}
+
+.livelead_badge_count {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1a202c;
+  margin-left: 2px;
+}
+
+.customer_certificate_viewmodal .ant-modal-content {
+  background-color: transparent !important;
+  box-shadow: none !important;
+  /* transform: scale(0.8); */
+}
+.customers_choosebranch_heading {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 9px !important;
+}
+.customers_choosebranch_checkbox_container {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+/* download form styles */
+.customer_downloadform_modal .ant-modal-content {
+  background-color: transparent !important;
+  box-shadow: none !important;
+  /* transform: scale(0.8); */
+}
+.customer_downloadform_modal .ant-modal-close {
+  top: 28px !important;
+  inset-inline-end: 30px !important;
+  /* transform: scale(0.8); */
+}
+.customer_downloadform_basicdetails_main_container {
+  margin-top: 20px;
+}
+.customer_downloadform_basicdetails_heading {
+  color: #333;
+  font-weight: 500;
+  font-size: 15px;
+}
+.customer_downloadform_profile_image {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+}
+.customer_downloadform_basicdetails_field_container {
+  margin-top: 12px;
+  display: flex;
+  gap: 16px;
+}
+.customer_downloadform_basicdetails_field_container > div {
+  flex: 1; /* ✅ Equal width */
+}
+.customer_downloadform_field_labels {
+  font-size: 13px;
+  margin-bottom: 3px !important;
+  color: #333;
+}
+.customer_downloadform_input_field {
+  width: 100%;
+  border-radius: 4px;
+  padding: 6px 8px;
+  outline: 0 !important;
+  box-shadow: none;
+  border: 1px solid rgba(128, 128, 128, 0.692);
+  min-height: 38px;
+  overflow-wrap: break-word; /* ✅ Wrap long text */
+  word-break: break-all; /* ✅ Force break when long text has no spaces */
+  display: flex;
+  align-items: center;
+}
+
+.customer_downloadform_field_values {
+  margin: 0;
+  line-height: 1.3;
+  color: #333;
+  font-size: 13px;
+}
+.customer_downloadform_basicdetails_main_container ol {
+  margin-top: 8px;
+}
+.customer_downloadform_basicdetails_main_container li {
+  margin-top: 2px;
+}
+.customer_downloadform_signature_container {
+  display: flex;
+  flex-direction: column;
+  margin-top: 20px;
+  align-items: flex-end;
+  font-size: 15px;
+  font-weight: 600;
+}
+.customer_downloadform_signature_name {
+  margin-top: 12px;
+  width: 140px;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+
+.customers_review_container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.customers_review_image {
+  width: 250px;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.customers_review_google_active {
+  position: relative;
+  cursor: pointer;
+  padding: 4px 8px;
+  border: 1px solid #b7eb8f;
+  border-radius: 6px;
+  background-color: #f6ffed;
+  display: flex;
+  align-items: center;
+  transition: all 0.3s;
+}
+.google_verified_icon {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  font-size: 12px;
+  color: #1a73e8;
+  background: #fff;
+  border-radius: 50%;
+}
+.customers_review_linkedin_active {
+  position: relative;
+  cursor: pointer;
+  padding: 4px 8px;
+  border: 1px solid #91caff;
+  border-radius: 6px;
+  background-color: #e6f7ff;
+  display: flex;
+  align-items: center;
+  transition: all 0.3s;
+}
+
+.customers_review_inactive {
+  padding: 4px 8px;
+  border: 1px dashed #d9d9d9;
+  border-radius: 6px;
+  background-color: #fafafa;
+  display: flex;
+  align-items: center;
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.customers_review_grayscale {
+  filter: grayscale(100%);
+}
+
+/* overall due styles */
+.overallduecustomers_filterContainer {
+  display: flex;
+  margin-bottom: 6px;
+  gap: 0px;
+  width: 100%;
+}
+.overallduecustomers_filterContainer > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.overallduecustomers_filterContainer .MuiFormControl-root {
+  width: 100%;
+  min-width: 0;
+}
+
+.overallduecustomers_filterContainer .MuiAutocomplete-root {
+  width: 100%;
+  min-width: 0;
+}
+
+.overallduecustomers_filterContainer .MuiOutlinedInput-root {
+  overflow: hidden;
+}
+
+.overallduecustomers_filterContainer .MuiChip-root {
+  max-width: 100%;
+}
+/* customer registration form styles */
+.customerregistration_mainContainer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100dvh;
+  background: url("../../assets/login-background.svg");
+  width: 100%;
+  overflow-y: auto;
+  background-size: cover; /* important */
+  background-repeat: no-repeat; /* important */
+}
+@media (min-width: 260px) and (max-width: 1023px) {
+  .customerregistration_mainContainer {
+    height: 100%;
+  }
+}
+.customerregistration_innerContainer {
+  margin-top: 40px;
+  padding: 0px 35px 0px 35px !important;
+}
+@media (max-width: 767px) {
+  .customerregistration_innerContainer {
+    padding: 0px 15px !important;
+    margin-top: 20px;
+  }
+}
+
+.customerregistration_profileimage_container {
+  display: flex;
+  justify-content: flex-end;
+}
+@media (min-width: 260px) and (max-width: 767px) {
+  .customerregistration_profileimage_container {
+    justify-content: center;
+    margin-top: 12px;
+  }
+}
+.customerregistration_card {
+  width: 70%;
+  height: auto;
+  background: #fff;
+  box-sizing: border-box;
+  border-radius: 2px;
+  transition: all 0.1s ease-in-out;
+  display: table-cell;
+  position: relative;
+  z-index: 1;
+  box-shadow: 0px 2px 30px #ccc6;
+}
+@media (min-width: 260px) and (max-width: 767px) {
+  .customerregistration_card {
+    width: 100%;
+  }
+}
+.customer_registration_loaderContainer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 300px;
+}
+.customerregistration_formcontainer {
+  height: auto;
+  position: relative;
+  padding: 0 0 20px 0;
+}
+@media (max-width: 767px) {
+  .customerregistration_formcontainer {
+    padding: 0 0 20px 0;
+  }
+  .logincard_innerContainer {
+    padding: 0px 15px !important;
+  }
+}
+.customer_registration_terms_container {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 25px;
+  font-size: 13px;
+  position: relative;
+}
+.customer_registration_terms_contentContainer ul {
+  font-size: 13px;
+  color: #333;
+}
+.customer_registration_terms_contentContainer li {
+  font-size: 13px !important;
+  margin-bottom: 10px;
+}
+.customer_registration_terms_error {
+  color: #d32f2f;
+  font-size: 11px;
+  padding: 4px 20px;
+}
+.customer_registration_terms_text {
+  color: #5b69ca;
+  font-weight: 500;
+  cursor: pointer;
+  margin-left: -9px;
+  margin-top: 2px;
+}
+.customer_registration_courseheading {
+  color: #333;
+  font-weight: 500;
+  margin-top: 22px;
+  font-size: 13px;
+}
+.customer_registraion_sign_instruction_container {
+  background-color: #5b6aca10;
+  padding: 12px;
+  border-radius: 4px;
+  border: 1px solid #5b6aca5d !important;
+  color: #333;
+  margin-top: 20px;
+  margin-bottom: 24px;
+}
+.customer_registraion_sign_instruction_container ul {
+  font-size: 11px;
+  margin-bottom: 3px;
+}
+.customer_registration_addsign_button {
+  width: 140px;
+  font-size: 12px;
+}
+.customer_registration_addsign_button:hover {
+  color: #5b69ca !important;
+  border-color: #5b69ca !important ;
+}
+.customer_registration_submitbuttonContainer {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 0 35px 8px 0;
+}
+@media (max-width: 767px) {
+  .customer_registration_submitbuttonContainer {
+    justify-content: center;
+    padding: 0 0 8px 0;
+  }
+}
+.customerregistration_termsmodal.ant-modal {
+  width: 50% !important;
+}
+@media (max-width: 767px) {
+  .customerregistration_termsmodal.ant-modal {
+    width: 90% !important;
+  }
+}
+.customerregistration_signaturemodal.ant-modal {
+  width: 40% !important;
+}
+@media (min-width: 260px) and (max-width: 767px) {
+  .customerregistration_signaturemodal.ant-modal {
+    width: 90% !important;
+  }
+}
+.customer_registrationform_footer_container {
+  margin: 12px 0px 0px;
+  padding: 24px;
+  background: #ffffff;
+  border-radius: 16px;
+  border: 1px solid #f0f0f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 24px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.04);
+}
+.customer_registrationform_invoice_icon_container {
+  width: 48px;
+  height: 48px;
+  background-color: #5b6aca1c;
+  border-radius: 14px;
+  color: #5b69ca;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.customer_registrationform_invoice_heading {
+  margin: 0;
+  font-size: 11px;
+  color: #a0aec0;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+}
+.customer_registrationform_invoice_count_batch {
+  padding: 2px 12px;
+  background-color: #5b6aca11;
+  color: #5b69ca;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid #e1effe;
+  line-height: 1;
+}
+.customer_registrationform_invoice_view_button {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1.5px solid #edf2f7;
+  font-weight: 700;
+  font-size: 14px;
+  color: #2d3748;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+}
+
+.customer_registrationform_invoice_view_button:hover {
+  border-color: #5b69ca !important;
+  color: #5b69ca !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(24, 144, 255, 0.1);
+}
+.customer_registrationform_download_form_button {
+  height: 43px;
+  padding: 0 11px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #1b538c;
+  transition: all 0.3s ease;
+  box-shadow: 0 8px 20px rgba(27, 83, 140, 0.25);
+}
+
+.customer_registrationform_download_form_button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(27, 83, 140, 0.35);
+}
+/* customer update styles */
+.customerupdate_drawer .ant-drawer-body {
+  padding: 0px !important;
+}
+.customer_update_tab.ant-tabs > .ant-tabs-nav {
+  padding: 0px 24px !important;
+}
+.customerupdate_maincontainer {
+  padding: 0px 24px;
+}
+.customerupdate_profilepicture_container {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 16px;
+}
+.customer_statusupdate_drawer .ant-drawer-body {
+  padding: 0px !important;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.customer_statusupdate_drawer_profileContainer {
+  display: flex;
+  gap: 12px;
+  padding: 12px 24px 12px 24px;
+}
+.customer_statusupdate_divider {
+  margin: 20px 0px 14px 0px !important;
+  border-block-start: 1px solid rgb(5 5 5 / 14%) !important;
+}
+.customer_statusupdate_adddetailsContainer {
+  padding: 0px 24px 0px 24px;
+}
+.customer_statusupdate_adddetails_heading {
+  font-weight: 600;
+  font-size: 14px;
+  color: #333;
+}
+.customer_assign_newtrainer_heading {
+  font-weight: 600;
+  font-size: 14px;
+  color: #333;
+  margin-bottom: 16px !important;
+}
+.customer_paymentscreenshot_heading {
+  color: #333;
+  font-weight: 600;
+  margin-top: 20px;
+  margin-bottom: 12px !important;
+}
+.customerupdate_coursedetails_heading {
+  padding: 16px 24px;
+  font-weight: 600;
+  font-size: 16px;
+}
+.customerupdate_submitbutton {
+  background-color: #5b69ca;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 #5805ff0f;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 0px;
+  width: 200px;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.customerupdate_loadingsubmitbutton {
+  background-color: #5b69ca;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 #5805ff0f;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 0px;
+  width: 200px;
+  cursor: not-allowed;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  opacity: 0.7;
+}
+/* pending customers styles */
+.pendingcustomers_datepicker_label {
+  position: absolute;
+  top: -23px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.pendingcustomer_paymentscreenshot_viewbutton {
+  color: #5b69ca;
+  background-color: transparent !important;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  padding: 0px !important;
+}
+
+/* customer history styles */
+.customer_history_drawer .ant-drawer-body {
+  padding: 0px !important;
+  overflow-x: hidden;
+}
+.customer_history_drawer .ant-drawer-header {
+  padding: 12px 24px !important;
+}
+.customer_history_drawer_totalcount_container {
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.customer_history_updateddate {
+  margin-bottom: 6px !important;
+  font-size: 12px;
+  color: #333;
+  font-weight: 600;
+}
+.customer_history_comments {
+  font-weight: 500;
+  font-size: 13px;
+  color: #333;
+}
+.customer_history_viewproofbutton {
+  color: #5b69ca;
+  background-color: transparent !important;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  padding: 0px !important;
+}
+.customer_history_details_label {
+  font-weight: 500;
+  font-size: 13px;
+}
+.customer_history_details_text {
+  font-size: 13px;
+  color: gray;
+}
+
+/* email template styles */
+.emailtemplate_createbutton {
+  font-size: 12px;
+  border-color: #5b69ca !important;
+  color: #5b69ca !important;
+}
+
+/* Payment Screenshot Gallery Styles */
+.customer_registrationform_screenshots_main_container {
+  margin: 16px 0px;
+  padding: 24px;
+  background: #ffffff;
+  border-radius: 16px;
+  border: 1px solid #f0f0f0;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.04);
+}
+
+.customer_registrationform_screenshots_header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.customer_registrationform_screenshots_icon_container {
+  width: 44px;
+  height: 44px;
+  background-color: #f0f5ff;
+  border-radius: 12px;
+  color: #1b538c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.customer_registrationform_screenshots_heading {
+  margin: 0;
+  font-size: 11px;
+  color: #a0aec0;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+}
+
+.customer_registrationform_screenshot_count_batch {
+  padding: 2px 10px;
+  background-color: #f0f7ff;
+  color: #1b538c;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 600;
+  border: 1px solid #e1effe;
+}
+
+.customer_registrationform_screenshots_grid {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  scrollbar-width: thin;
+}
+
+.customer_registrationform_screenshot_card {
+  position: relative;
+  min-width: 150px;
+  max-width: 150px;
+  background: #fff;
+  border-radius: 12px;
+  border: 1px solid #edf2f7;
+  overflow: hidden;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.customer_registrationform_screenshot_card:hover {
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.06);
+  border-color: #1b538c44;
+}
+
+.customer_registrationform_screenshot_wrapper {
+  height: 110px;
+  width: 100%;
+  overflow: hidden;
+  background: #f7fafc;
+  border-bottom: 1px solid #edf2f7;
+}
+
+.customer_registrationform_screenshot_image {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+.customer_registrationform_screenshot_info {
+  padding: 10px;
+}
+
+.screenshot_info_invoice {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: #4a5568;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.screenshot_info_amount {
+  margin: 2px 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1b538c;
+}
+
+.screenshot_info_date {
+  margin: 0;
+  font-size: 10px;
+  color: #a0aec0;
+}
+
+.customer_registrationform_screenshot_download_icon {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  background: white;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1b538c;
+  z-index: 50;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  border: 1px solid #edf2f7;
+}
+
+.customer_registrationform_screenshot_download_icon:hover {
+  background: #1b538c;
+  color: #fff;
+  transform: scale(1.1);
+  border-color: #1b538c;
+}
+
+.overall_pending_amount_container {
+  margin-top: 20px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.overall_pending_amount_card {
+  background: linear-gradient(135deg, #ffffff, #f9fafb);
+  padding: 12px 24px;
+  border-radius: 12px;
+  box-shadow:
+    0 4px 6px -1px rgba(0, 0, 0, 0.05),
+    0 2px 4px -1px rgba(0, 0, 0, 0.03);
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  border-left: 5px solid #e11d48;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+.overall_pending_amount_label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.overall_pending_amount_value {
+  font-size: 16px;
+  font-weight: 800;
+  color: #e11d48;
+  letter-spacing: 0.5px;
+}
+.customers_drawer_update_trainer_button {
+  background-color: #5b69ca;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 #5805ff0f;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 0px;
+  width: 125px;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.customers_drawer_update_trainer_loading_button {
+  background-color: #5b69ca;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 #5805ff0f;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 0px;
+  width: 125px;
+  cursor: not-allowed;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  opacity: 0.7;
+}
+
+.transaction-details-table {
+  width: 92%;
+  margin: 0px 20px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.transaction-details-table tr {
+  border-bottom: 1px solid #f0f0f0;
+  transition: background-color 0.2s ease;
+}
+
+.transaction-details-table tr:hover {
+  background-color: #fafafa;
+}
+
+.transaction-details-table tr:last-child {
+  border-bottom: none;
+}
+
+.transaction-details-table td {
+  padding: 7px 20px;
+  color: #4b5563;
+}
+
+.transaction-details-table td:first-child {
+  color: #374151;
+  font-size: 12px;
+}
+
+.transaction-details-table .text-right {
+  text-align: right;
+  color: #111827;
+  font-weight: 500;
+  font-size: 12px;
+}
+
+.transaction-details-table .font-bold {
+  font-weight: 600;
+}
+
+.transaction-details-table .text-success {
+  color: #059669;
+}
+
+.transaction-details-table .text-primary {
+  color: #2563eb;
+}
+
+.transaction-details-table .btn-icon {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  vertical-align: middle;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 500;
+  transition: opacity 0.2s;
+}
+
+.transaction-details-table .btn-icon:hover {
+  opacity: 0.7;
+}
+
+.customer_regionsummary_row_container {
+  margin-top: 12px;
+  margin-bottom: 16px;
+}
+
+.customers_verify_trainer_label {
+  display: inline-flex;
+  align-items: center;
+}
+
+.customers_verify_trainer_text {
+  position: relative;
+  display: inline-block;
+}
+
+.customers_rm_label {
+  position: absolute;
+  top: 1px;
+  right: -27px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+.customers_verify_trainer_count {
+  margin-left: 30px;
+}
+
+.customers_cfo_label {
+  position: absolute;
+  top: 1px;
+  right: -33px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+/* Candidate Name and ID Badge Styles */
+.customers_candidatename_container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.customers_studentid_badge {
+  font-size: 11px;
+  color: #1d39c4;
+  background-color: #f0f5ff;
+  border: 1px solid #adc6ff;
+  /* color: rgb(71, 85, 105);
+  background-color: rgb(241, 245, 249);
+  border: 1px solid rgba(71, 85, 105, 0.356); */
+  /* color: #5b69ca;
+  background-color: #5b69ca1a;
+  border: 1px solid #5b6aca65; */
+  padding: 0px 6px;
+  border-radius: 10px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.5;
+  font-weight: 500;
+}
+
+.customer_history_changes_box {
+  margin-top: 12px;
+  border: 1px solid #f0f0f0;
+  padding: 8px 10px 10px 10px;
+  border-radius: 6px;
+  background-color: #fafafa;
+}
+
+.customer_history_changes_box_flex {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.customer_history_changes_box_flex_start {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.customer_history_class_completed_badge {
+  margin-top: 8px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background-color: #f6ffed;
+  border: 1px solid #b7eb8f;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: #52c41a;
+  width: max-content;
+}
+.customer_assign_trainer_skeleton_container {
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  background: #fff;
+  padding: 12px;
+  margin-bottom: 30px;
+}
+.customer_assigntrainer_addanother_trainer_button {
+  border-color: rgba(128, 128, 128, 0.541);
+  font-size: 12px;
+}
+.customer_assigntrainer_addanother_trainer_button:hover {
+  border-color: #5b69ca !important;
+  color: #5b69ca !important;
+  font-weight: 500 !important;
+}
+.customer_verify_trainer_back_button {
+  font-size: 12px;
+  width: 80px;
+  color: #333;
+  height: 28px !important;
+  font-weight: 500;
+}
+.customer_verify_trainer_back_button:hover {
+  border-color: #d9d9d9 !important;
+  color: #333 !important;
+  opacity: 0.7 !important;
+}
+.customer_overview_studentid_badge {
+  font-size: 11px;
+  color: #1d39c4;
+  background-color: #f0f5ff;
+  border: 1px solid #adc6ff;
+  padding: 0px 9px;
+  border-radius: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.5;
+  font-weight: 500;
+  width: max-content;
+  margin-top: 5px;
+  margin-bottom: 6px !important;
+}
+
+.customers_studentverify_languages_field .ant-select-selection-placeholder,
+.customers_studentverify_languages_multiselect_field
+  .ant-select-selection-placeholder {
+  color: gray !important;
+  font-size: 11px;
+  margin-top: 1px !important;
+  font-family: "Poppins", sans-serif;
+  opacity: 1;
+}
+.customers_studentverify_languages_field_error
+  .ant-select-selection-placeholder {
+  color: #d32f2f !important;
+  font-size: 11px;
+  margin-top: 1px !important;
+  font-family: "Poppins", sans-serif;
+  opacity: 1;
+}
+.customers_studentverify_languages_field .ant-select-selector {
+  font-size: 11px !important;
+  min-height: 34px;
+  max-height: 80px;
+  overflow-y: auto;
+  border-radius: 4px !important;
+  scrollbar-width: thin;
+  border-width: 1px !important;
+  border-color: #80808066 !important;
+  box-shadow: none !important;
+}
+.customers_studentverify_languages_field:hover.ant-select:not(
+    .ant-select-disabled
+  ):not(.ant-select-customize-input):not(.ant-pagination-size-changer)
+  .ant-select-selector {
+  border-color: rgba(128, 128, 128, 0.705) !important;
+  box-shadow: none !important;
+}
+.customers_studentverify_languages_field.ant-select-focused.ant-select:not(
+    .ant-select-disabled
+  ):not(.ant-select-customize-input):not(.ant-pagination-size-changer)
+  .ant-select-selector,
+.customers_studentverify_languages_field.ant-select-open.ant-select:not(
+    .ant-select-disabled
+  ):not(.ant-select-customize-input):not(.ant-pagination-size-changer)
+  .ant-select-selector {
+  border-color: #5b69ca !important;
+  box-shadow: none !important;
+}
+/* multiselect */
+.customers_studentverify_languages_multiselect_field .ant-select-selector {
+  min-height: 41px;
+  max-height: 80px;
+  overflow-y: auto;
+  border-radius: 4px !important;
+  scrollbar-width: thin;
+  border-width: 1px !important;
+  border-color: #80808066 !important;
+  box-shadow: none !important;
+}
+.customers_studentverify_languages_multiselect_field:hover.ant-select:not(
+    .ant-select-disabled
+  ):not(.ant-select-customize-input):not(.ant-pagination-size-changer)
+  .ant-select-selector {
+  border-color: rgba(128, 128, 128, 0.705) !important;
+  box-shadow: none !important;
+}
+/* error field */
+.customers_studentverify_languages_field_error .ant-select-selector {
+  min-height: 34px;
+  max-height: 80px;
+  overflow-y: auto;
+  border-radius: 4px !important;
+  scrollbar-width: thin;
+  border-width: 1px !important;
+  border-color: rgba(128, 128, 128, 0.56) !important;
+  box-shadow: none !important;
+}
+.customers_studentverify_languages_field_error .ant-select-selector:focus {
+  box-shadow: none !important;
+}
+.customers_studentverify_languages_field_error:hover.ant-select:not(
+    .ant-select-disabled
+  ):not(.ant-select-customize-input):not(.ant-pagination-size-changer)
+  .ant-select-selector {
+  border-color: #d32f2f !important;
+  box-shadow: none !important;
+}
+.customers_studentverify_languages_field_error_text {
+  color: #d32f2f;
+  margin-top: 5px;
+  margin-left: 12px;
+  font-size: 10px;
+}
+.customer_verifytrainer_approve_button_container {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 16px;
+  margin-bottom: 8px;
+}
+
+.customers_trainerverify_classgoing_cus_heading_container {
+  display: flex;
+  align-items: center;
+  margin-bottom: 14px;
+  justify-content: space-between;
+}
+.customers_trainerverify_classgoing_cus_heading {
+  font-weight: 600;
+  font-size: 14px;
+  color: #333;
+  margin-top: 1px !important;
+}
+.customers_trainerverify_classgoing_cus_heading_backward_button {
+  border-radius: 50% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 26px !important;
+  height: 26px !important;
+  padding: 0 !important;
+  cursor: pointer !important;
+  color: #565252 !important;
+  border-color: #bdbdbd !important;
+  background-color: #fff;
+}
+.customers_trainerverify_classgoing_cus_heading_backward_button:hover {
+  border-color: #5b69ca !important;
+  opacity: 0.9 !important;
+  background-color: #5b69ca;
+  color: #fff !important;
+}
+.customers_trainerverify_classgoing_cus_heading_backward_button:disabled {
+  cursor: not-allowed !important;
+  background-color: #f0f0f0 !important;
+  opacity: 0.5 !important;
+}
+
+.customers_trainerverify_classgoing_cus_heading_backward_button:disabled:hover {
+  background-color: #f0f0f0 !important;
+  color: #999 !important;
+  border-color: #d9d9d9 !important;
+}
+/* Self-Paced Indication */
+/* Self-Paced Indication */
+.customers_selfpaced_indication {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.customers_selfpaced_icon_wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #e84393;
+}
+
+.customers_selfpaced_indication_icon {
+  position: relative;
+  z-index: 2;
+  color: #e84393;
+}
+
+/* Single Ripple Ring */
+.customers_selfpaced_ripple {
+  position: absolute;
+  inset: 0;
+  border: 1.2px solid rgba(232, 67, 147, 0.65);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: customers_selfpaced_ripple 4s ease-out infinite;
+}
+
+/* Slow Ripple Animation */
+@keyframes customers_selfpaced_ripple {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+
+  100% {
+    transform: scale(2.5);
+    opacity: 0;
+  }
+}
+
+/* Self-Paced Text */
+.customers_selfpaced_indication_text {
+  font-size: 12px;
+  color: #e84393;
+  font-weight: 600;
+  margin: 0;
+}
+
+.customers_financeverify_selfpaced_indication_container {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: end;
+  margin-bottom: 9px;
+  margin-top: -6px;
+}

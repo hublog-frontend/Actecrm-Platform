@@ -1,0 +1,598 @@
+.report_tabs .ant-tabs-tab {
+  font-size: 13px !important;
+}
+.reports_leadcount_icon_container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+  background-color: #5b6aca41;
+  color: #5b69ca;
+  border-radius: 50%;
+}
+.reports_joiningcount_icon_container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+  background-color: #2ed5742f;
+  color: #2ed573;
+  border-radius: 50%;
+}
+.reports_collection_icon_container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+  background-color: #3c91112a;
+  color: #3c9111;
+  border-radius: 50%;
+}
+.reports_salevolume_icon_container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+  background-color: #1e8fff36;
+  color: #1e90ff;
+  border-radius: 50%;
+}
+.reports_pending_icon_container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+  background-color: #d32f2f2c;
+  color: #d32f2f;
+  border-radius: 50%;
+}
+.reports_bangalore_icon_container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+  background-color: #a29bfe57;
+  color: #928afd;
+  border-radius: 50%;
+}
+.reports_card_icon_container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+  background-color: #607d8b38;
+  color: #607d8b;
+  border-radius: 50%;
+}
+.reports_razorpay_icon_container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+  background-color: #00cecb28;
+  color: #00cec9;
+  border-radius: 50%;
+}
+.reports_razorpayupi_icon_container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+  background-color: #fd79a72c;
+  color: #fd79a8;
+  border-radius: 50%;
+}
+.reports_leadcount_container {
+  font-weight: 600;
+  font-size: 14px;
+}
+.reports_collection_tooltip_container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 45px;
+  width: 55px;
+}
+.reports_collection_tooltip_text {
+  color: #333;
+  padding: 0px 12px 0px 0px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.reports_download_button {
+  background-color: #ffffff;
+  border-color: #d9d9d9;
+  height: 32px;
+  margin-top: 2px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border-width: 1px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: #333;
+}
+.reports_download_button:hover {
+  border-color: #5b69ca !important;
+}
+.reports_download_button:hover .download_icon {
+  color: #5b69ca !important;
+}
+/* branchwise table style */
+.branch-even > td {
+  background-color: #edeffa !important;
+}
+
+.branch-odd > td {
+  background-color: #ffffff !important;
+}
+
+/* Ensure fixed columns also get the background color */
+.branch-even > .ant-table-cell-fix-left,
+.branch-even > .ant-table-cell-fix-right {
+  background-color: #edeffa !important;
+}
+
+.branch-odd > .ant-table-cell-fix-left,
+.branch-odd > .ant-table-cell-fix-right {
+  background-color: #ffffff !important;
+}
+
+/* Fix overlapping text */
+.ant-table-cell {
+  white-space: nowrap;
+}
+
+/* Header untouched */
+.ant-table-thead > tr > th {
+  background-color: #fafafa;
+  box-shadow: 0 -50px 0 0 #fff; /* Fills the sticky gap above the header */
+}
+
+/* payment table styles */
+/* ===== Ultra-compact Google Sheet style ===== */
+/* ===== Ultra ultra compact (smaller than G-Sheets) ===== */
+/* ===============================
+   TABLE BASE
+================================ */
+.paymentreport_table .ant-table {
+  font-size: 10px;
+}
+
+/* ===============================
+   HEADER
+================================ */
+.paymentreport_table .ant-table-thead > tr > th {
+  padding: 2px 4px !important;
+  height: 22px;
+  line-height: 1;
+  font-size: 12px !important;
+  font-weight: 600;
+  background: #fafafa;
+  white-space: nowrap;
+}
+
+/* ===============================
+   BODY CELLS
+================================ */
+.paymentreport_table .ant-table-tbody > tr > td {
+  /* padding: 2px 4px !important; */
+  height: 20px;
+  line-height: 1;
+  font-size: 12px !important;
+  background: #ffffff;
+}
+
+/* ===============================
+   ROW HOVER (Sheets style)
+================================ */
+.paymentreport_table .ant-table-tbody > tr:hover > td {
+  background: #f0f7ff;
+}
+
+/* ===============================
+   CHECKBOX (COMPACT)
+================================ */
+.paymentreport_table .ant-checkbox-inner {
+  width: 12px;
+  height: 12px;
+}
+
+/* ===============================
+   PAGINATION (COMPACT)
+================================ */
+.paymentreport_table .ant-pagination {
+  font-size: 10px;
+}
+
+.paymentreport_table .ant-pagination-item {
+  min-width: 22px;
+  height: 22px;
+  line-height: 22px;
+}
+
+/* ===============================
+   TOTAL ROW (ABOVE HEADER)
+================================ */
+.paymentreport_table .ant-table-title {
+  display: block !important;
+}
+.paymentreport_table.ant-table-wrapper
+  .ant-table.ant-table-small
+  .ant-table-title {
+  padding: 0px !important;
+}
+.paymentreport_table .table-total-row {
+  display: grid;
+  background: #5b69ca;
+  color: #fff;
+  border-bottom: 1px solid #d9d9d9;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 2;
+  padding: 3px 0px;
+  border-top-left-radius: 4px;
+  border-top-right-radius: 4px;
+}
+
+/* EACH TOTAL CELL */
+.paymentreport_table .table-total-row > div {
+  padding: 2px 4px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  white-space: nowrap;
+}
+
+/* FIRST COLUMN (LABEL) */
+.paymentreport_table .table-total-row > div:first-child {
+  justify-content: flex-start;
+}
+
+/* transaction report styles */
+.transactionreport_new_type {
+  background-color: #3c91111e;
+  color: #3c9111;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 9px 12px !important;
+  width: max-content !important;
+  font-weight: 600;
+  font-size: 11px;
+  border-radius: 4px;
+  border: none;
+  height: 0px !important;
+  text-transform: uppercase;
+}
+.transactionreport_lmj_type {
+  background-color: #1e8fff1c;
+  color: #1e90ff;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 9px 12px !important;
+  width: max-content !important;
+  font-weight: 600;
+  font-size: 11px;
+  border-radius: 4px;
+  border: none;
+  height: 0px !important;
+  text-transform: uppercase;
+}
+.transactionreport_cmj_type {
+  background-color: #ffa6021f;
+  color: #ffa502;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 9px 12px !important;
+  width: max-content !important;
+  font-weight: 600;
+  font-size: 11px;
+  border-radius: 4px;
+  border: none;
+  height: 0px !important;
+  text-transform: uppercase;
+}
+.transactionreport_pmj_type {
+  background-color: #d32f2f1c;
+  color: #d32f2f;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 9px 12px !important;
+  width: max-content !important;
+  font-weight: 600;
+  font-size: 11px;
+  border-radius: 4px;
+  border: none;
+  height: 0px !important;
+  text-transform: uppercase;
+}
+.total-row-bg td {
+  background-color: #5b69ca !important;
+  color: #fff !important;
+  font-weight: 600 !important;
+}
+
+.total-row-bg.ant-table-cell {
+  padding: 12px !important;
+}
+
+.total-row-bg {
+  line-height: 13px !important;
+}
+.installment_cell p {
+  margin-bottom: 2px !important;
+  font-size: 11px;
+}
+
+.installment_cell b {
+  color: #666;
+  font-weight: 600;
+}
+
+.status_tag {
+  font-weight: 500;
+  display: inline-block;
+}
+
+/* ID-based High Priority Styles for Parent Installment Headers */
+.fees-history-table .ant-table.ant-table-small .ant-table-thead > tr > th {
+  padding: 2px 11px !important;
+}
+#installment-header-1,
+#installment-header-1 * {
+  background-color: #ff9800 !important;
+  color: #fff !important;
+  text-align: center !important;
+  font-weight: 700 !important;
+}
+.fees-history-table .ant-table-thead > tr > th.installment-sub-header-1,
+.fees-history-table .ant-table-thead > tr > th.installment-sub-header-1 > div,
+.fees-history-table
+  .ant-table-thead
+  > tr
+  > th.installment-sub-header-1::before {
+  background-color: #ffb74d !important;
+  color: #fff !important;
+  text-align: center !important;
+}
+
+#installment-header-2,
+#installment-header-2 * {
+  background-color: #2196f3 !important;
+  color: #fff !important;
+  text-align: center !important;
+  font-weight: 700 !important;
+}
+.fees-history-table .ant-table-thead > tr > th.installment-sub-header-2,
+.fees-history-table .ant-table-thead > tr > th.installment-sub-header-2 > div,
+.fees-history-table
+  .ant-table-thead
+  > tr
+  > th.installment-sub-header-2::before {
+  background-color: #64b5f6 !important;
+  color: #fff !important;
+  text-align: center !important;
+}
+
+#installment-header-3,
+#installment-header-3 * {
+  background-color: #4caf50 !important;
+  color: #fff !important;
+  text-align: center !important;
+  font-weight: 700 !important;
+}
+.fees-history-table .ant-table-thead > tr > th.installment-sub-header-3,
+.fees-history-table .ant-table-thead > tr > th.installment-sub-header-3 > div,
+.fees-history-table
+  .ant-table-thead
+  > tr
+  > th.installment-sub-header-3::before {
+  background-color: #81c784 !important;
+  color: #fff !important;
+  text-align: center !important;
+}
+
+#installment-header-4,
+#installment-header-4 * {
+  background-color: #9c27b0 !important;
+  color: #fff !important;
+  text-align: center !important;
+  font-weight: 700 !important;
+}
+.fees-history-table .ant-table-thead > tr > th.installment-sub-header-4,
+.fees-history-table .ant-table-thead > tr > th.installment-sub-header-4 > div,
+.fees-history-table
+  .ant-table-thead
+  > tr
+  > th.installment-sub-header-4::before {
+  background-color: #ba68c8 !important;
+  color: #fff !important;
+  text-align: center !important;
+}
+
+#installment-header-5,
+#installment-header-5 * {
+  background-color: #f44336 !important;
+  color: #fff !important;
+  text-align: center !important;
+  font-weight: 700 !important;
+}
+.fees-history-table .ant-table-thead > tr > th.installment-sub-header-5,
+.fees-history-table .ant-table-thead > tr > th.installment-sub-header-5 > div,
+.fees-history-table
+  .ant-table-thead
+  > tr
+  > th.installment-sub-header-5::before {
+  background-color: #e57373 !important;
+  color: #fff !important;
+  text-align: center !important;
+}
+
+/* Ensure white text for all installment headers including their inner spans */
+.fees-history-table .ant-table-thead th[class*="installment-"] *,
+.fees-history-table
+  .ant-table-thead
+  th[class*="installment-"]
+  .ant-table-column-title {
+  color: #fff !important;
+}
+
+/* Fix for thin parent headers */
+.fees-history-table .ant-table-thead > tr > th[class*="installment-header-"] {
+  padding: 0 !important;
+  vertical-align: middle !important;
+}
+
+.fees-history-table
+  .ant-table-thead
+  > tr
+  > th[class*="installment-header-"]
+  > div {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Remove blue focus border */
+.report-container:focus,
+.report-container:focus-visible,
+.fees-history-table:focus,
+.fees-history-table:focus-within,
+.fees-history-table .ant-table-wrapper:focus,
+.fees-history-table .ant-table-wrapper *:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* leadsource report styles */
+.leadsourcereport_table .ant-table-cell {
+  padding: 8px !important;
+  white-space: nowrap !important;
+}
+
+.leadsourcereport_table .ant-table-tbody > tr > td {
+  text-align: center;
+}
+
+.leadsourcereport_table .ant-table-thead > tr:first-child > th {
+  background: #5b69ca !important;
+  color: #fff !important;
+  text-align: center !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  border-bottom: 0 !important;
+}
+
+.leadsourcereport_table .ant-table-thead > tr:nth-child(2) > th {
+  background: #e8ebff !important;
+  color: #3949ab !important;
+  text-align: center !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+
+.leadsourcereport_table .ant-table-thead > tr > th {
+  border-right: 1px solid #fff !important;
+}
+.leadsourcereport_table .ant-table-thead > tr > th {
+  line-height: 0px !important;
+}
+/* TOTAL HEADER */
+.leadsourcereport_table .total-column-header {
+  background: #ffe599 !important;
+  color: #7a5200 !important;
+}
+
+/* TOTAL BODY CELL */
+.leadsourcereport_table .total-column-cell {
+  background: #fff7d6 !important;
+  font-weight: 700 !important;
+}
+
+/* ===============================
+   ANNUAL SALE REPORT STYLES
+================================ */
+.annualsalereport_table .ant-table {
+  font-size: 12px;
+}
+.annualsalereport_table .ant-table-thead > tr > th {
+  /* padding: 4px 8px !important; */
+  line-height: 0px !important;
+  font-weight: 600;
+}
+
+/* Header Background Colors (using !important to override default Antd styles) */
+.annualsalereport_table .ant-table-thead > tr > th.header-blue {
+  background-color: #1677ff !important;
+  color: #fff !important;
+  text-align: center !important;
+}
+.annualsalereport_table .ant-table-thead > tr > th.header-orange {
+  background-color: #fa8c16 !important;
+  color: #fff !important;
+  text-align: center !important;
+}
+.annualsalereport_table .ant-table-thead > tr > th.header-green {
+  background-color: #52c41a !important;
+  color: #fff !important;
+  text-align: center !important;
+}
+.annualsalereport_table .ant-table-thead > tr > th.header-cyan {
+  background-color: #13c2c2 !important;
+  color: #fff !important;
+  text-align: center !important;
+}
+.annualsalereport_table .ant-table-thead > tr > th.header-purple {
+  background-color: #722ed1 !important;
+  color: #fff !important;
+  text-align: center !important;
+}
+
+/* Cell background */
+.annualsalereport_table .ant-table-tbody > tr > td.cell-grey {
+  background-color: #fafafa !important;
+  border-right: 1px solid #f0f0f0 !important;
+}
+
+/* Dynamic vibrant pastel cell backgrounds matching header groups */
+.annualsalereport_table .ant-table-tbody > tr > td.cell-light-blue {
+  background-color: #e6f4ff !important;
+  border-right: 1px solid #bae0ff !important;
+  border-bottom: 1px solid #bae0ff !important;
+}
+.annualsalereport_table .ant-table-tbody > tr > td.cell-light-orange {
+  background-color: #fff2e8 !important;
+  border-right: 1px solid #ffd8bf !important;
+  border-bottom: 1px solid #ffd8bf !important;
+}
+.annualsalereport_table .ant-table-tbody > tr > td.cell-light-green {
+  background-color: #f6ffed !important;
+  border-right: 1px solid #d9f7be !important;
+  border-bottom: 1px solid #d9f7be !important;
+}
+.annualsalereport_table .ant-table-tbody > tr > td.cell-light-cyan {
+  background-color: #e6fffb !important;
+  border-right: 1px solid #b5f5ec !important;
+  border-bottom: 1px solid #b5f5ec !important;
+}
+.annualsalereport_table .ant-table-tbody > tr > td.cell-light-purple {
+  background-color: #f9f0ff !important;
+  border-right: 1px solid #efdbff !important;
+  border-bottom: 1px solid #efdbff !important;
+}

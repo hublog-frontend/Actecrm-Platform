@@ -1,0 +1,777 @@
+.settings_tabbutton_maincontainer {
+  display: flex;
+  gap: 18px;
+  margin-bottom: 30px;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.settings_tab_inactivebutton {
+  border-radius: 6px;
+  border: 1px solid #64748b2a;
+  background-color: #f1f5f9;
+  color: #64748b;
+  padding: 5px 18px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.settings_tab_activebutton {
+  border-radius: 6px;
+  border: 1px solid #5b69ca;
+  background-color: #5b69ca;
+  color: #ffffff;
+  padding: 5px 18px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* users styles */
+.users_adddrawer_createbutton,
+.users_adddrawer_loadingcreatebutton {
+  background-color: #5b69ca;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 #5805ff0f;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 0;
+  width: 95px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.users_adddrawer_createbutton {
+  cursor: pointer;
+}
+
+.users_adddrawer_loadingcreatebutton {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+/* page access styles */
+.settings_group_haeding {
+  font-weight: 600;
+  font-size: 15px;
+  margin-top: 12px;
+}
+
+.settings_group_createbutton_container {
+  margin-top: 22px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.settings_group_createbutton {
+  width: 95px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.settings_group_loading_createbutton {
+  width: 95px;
+  cursor: default;
+  opacity: 0.7;
+}
+
+.settings_nogroups_container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: 20px;
+  font-weight: 600;
+  color: #333;
+  width: 100%;
+}
+
+.settings_groupcard {
+  padding: 20px;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+  border: 1px solid #f1f5f9;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+}
+
+.settings_groupcard:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.1);
+  border-color: #e2e8f0;
+}
+
+.groupname_container {
+  border-radius: 12px;
+  width: 54px;
+  height: 54px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 700;
+  font-size: 20px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+}
+.groupname_container p {
+  margin: 0;
+}
+
+.settings_group_contentContainer {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
+.settings_group_contentContainer .role-name-label {
+  font-size: 12px;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin: 0;
+}
+.settings_group_contentContainer .role-name-value {
+  font-size: 16px;
+  font-weight: 700;
+  color: #1e293b;
+  margin: 0;
+}
+.settings_group_contentContainer .role-desc-label {
+  font-size: 13px;
+  color: #64748b;
+  margin: 0;
+  margin-top: 4px;
+}
+.settings_group_contentContainer .role-desc-value {
+  font-weight: 500;
+  color: #475569;
+}
+
+.settings_groupcard_footer_container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.settings_addpermission_button {
+  background-color: #f1f5f9;
+  border: none;
+  border-radius: 8px;
+  width: 100px;
+  padding: 6px 0px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.settings_addpermission_button:hover {
+  background-color: #5b69ca;
+  color: #ffffff;
+  box-shadow: 0 4px 10px rgba(91, 105, 202, 0.3);
+}
+
+.settings_addpermission_loading_button {
+  background-color: #f1f5f9;
+  border: none;
+  border-radius: 8px;
+  width: 100px;
+  padding: 6px 0px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+  cursor: default;
+  opacity: 0.7;
+}
+
+.settings_addpermission_loading_button .ant-spin .ant-spin-dot {
+  font-size: 14px !important;
+}
+
+.settings_addgroup_drawer .ant-drawer-body {
+  padding: 0px !important;
+  overflow-x: hidden;
+}
+
+.settings_permission_subheading {
+  font-weight: 600;
+  margin-top: 24px !important;
+  font-size: 15px;
+  color: #1e293b;
+  padding: 0px 24px;
+  display: flex;
+  align-items: center;
+}
+
+.settings_permission_subheading::before {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 16px;
+  background-color: #5b69ca;
+  border-radius: 4px;
+  margin-right: 8px;
+}
+
+.settings_pageaccess_checkbox_container {
+  display: flex;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.settings_pageaccess_checkbox {
+  font-size: 13px;
+  color: #475569;
+  transition: color 0.2s;
+}
+
+.settings_pageaccess_checkbox:hover {
+  color: #1e293b;
+}
+
+.settings_pageaccess_checkbox .ant-checkbox-inner {
+  border: 1px solid #c9c9c9 !important;
+}
+
+.settings_addgroupdrawer_divider {
+  display: none !important;
+}
+
+.users_filterContainer {
+  position: absolute;
+  left: 40%;
+}
+
+.users_filterbutton {
+  border-left: 0px !important;
+  border-radius: 0px !important;
+  border-top-right-radius: 3px !important;
+  border-bottom-right-radius: 3px !important;
+  border-color: rgb(128 128 128 / 44%) !important;
+  height: 32px;
+  padding: 10px !important;
+  color: #333 !important;
+}
+
+.users_filterbutton:hover {
+  color: #5b69ca !important;
+}
+
+.users_filter_closeIconContainer {
+  position: absolute;
+  right: 14px;
+  top: 9px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background-color: #bfbfbf;
+  color: #fff;
+  padding: 1px;
+  cursor: pointer;
+  border-radius: 50%;
+}
+
+.users_filter_closeIconContainer:hover {
+  background-color: #8c8c8c;
+}
+
+.settings_roles_container {
+  margin-top: 12px;
+}
+
+.settings_roles_heading {
+  font-weight: 600;
+  font-size: 15px;
+  margin-bottom: 12px !important;
+}
+
+.settings_groupcard_editbutton_conatiner {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.trainers_action_icons.delete-icon:hover {
+  color: #ef4444;
+  background-color: #fef2f2;
+}
+
+.settings_permission_rowcontainer {
+  padding: 0px 24px 16px 24px;
+  background: #f8fafc;
+  margin: 12px 24px;
+  border-radius: 12px;
+  border: 1px solid #f1f5f9;
+}
+
+.settings_permissions_savebutton {
+  width: 90px;
+  font-weight: 500;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.settings_permissions_loading_savebutton {
+  width: 90px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.settings_formfields_deletebutton {
+  border-color: #d32f2f;
+  color: #d32f2f;
+  font-size: 13px;
+  width: 75px;
+  margin-top: 5px;
+}
+
+.settings_formfields_deletebutton:hover {
+  color: #fff !important;
+  border-color: #d32f2f !important;
+  background-color: #d32f2f !important;
+  opacity: 1 !important;
+}
+
+.settings_formfields_submitbutton_container {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 30px;
+}
+
+.settings_formfields_submitbutton {
+  width: 90px;
+}
+.role-status-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 78px;
+  padding: 4px 8px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  border: 1px solid transparent;
+  margin-inline-end: 0;
+}
+
+.role-status-active {
+  color: #237b4b;
+  background: #e8f7ee;
+  border-color: #c5ecd3;
+  font-family: "Poppins", sans-serif;
+}
+
+.role-status-inactive {
+  color: #b54747;
+  background: #fff0f0;
+  border-color: #f5cccc;
+  font-family: "Poppins", sans-serif;
+}
+
+.role-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+/* courses styles */
+.courses_bulkmodal_footer_updatecourses_button {
+  background-color: #5b69ca;
+  border-color: #5b69ca;
+  color: #fff;
+  font-weight: 500;
+  width: 140px;
+}
+
+.courses_bulkmodal_footer_updatecourses_button:hover {
+  opacity: 0.7;
+  background-color: #5b69ca !important;
+  border-color: #5b69ca !important;
+  color: #fff !important;
+}
+
+.courses_adddrawer_dragger_label {
+  font-size: 13px;
+  margin-bottom: 4px !important;
+}
+
+.courses_adddrawer_upload_dragger.ant-upload-wrapper .ant-upload-drag {
+  background-color: transparent !important;
+}
+
+.courses_adddrawer_upload_dragger.ant-upload-wrapper .ant-upload-drag:hover {
+  border-color: #5b69ca !important;
+}
+
+.courses_adddrawer_upload_dragger .ant-upload-text {
+  color: #5b69ca !important;
+  font-size: 13px !important;
+  font-weight: 500;
+}
+
+.courses_adddrawer_upload_dragger .ant-upload-hint {
+  font-weight: 500 !important;
+  font-size: 12px !important;
+}
+
+.courses_adddrawer_dragger_icon {
+  color: #5b69ca;
+  margin-bottom: 4px;
+}
+
+.courses_syllabus_a_tag {
+  font-weight: 500 !important;
+}
+
+/* profile styles */
+.profilepage_personalinfo_profileupload_container {
+  display: flex;
+  gap: 20px;
+}
+
+.profilepage_personalinfo_profileimage_container {
+  background-color: rgba(128, 128, 128, 0.233);
+  padding: 12px;
+  border-radius: 50%;
+  width: 80px;
+  height: 70px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: #333333c4;
+}
+
+.profilepage_personalinfo_dragger.ant-upload-wrapper .ant-upload-drag {
+  background-color: transparent !important;
+}
+
+.profilepage_personalinfo_dragger.ant-upload-wrapper .ant-upload-drag:hover {
+  border-color: #2160ad !important;
+}
+
+.profilepage_personalinfo_dragger_icon_container {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: rgba(128, 128, 128, 0.233);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: #333333c4;
+}
+
+.profilepage_personalinfo_dragger .ant-upload-text {
+  color: #2160ad !important;
+  font-size: 14px !important;
+  font-weight: 500;
+}
+
+.profilepage_personalinfo_dragger .ant-upload-hint {
+  font-weight: 500 !important;
+  font-size: 12px !important;
+}
+
+.user_table_avatar {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  cursor: pointer;
+}
+
+.user_table_avatar:hover {
+  transform: scale(1.15);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  border-color: #5b69ca !important;
+}
+
+/* Users Page Improvements */
+.users_page_card_container {
+  background-color: #fff;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow:
+    0 4px 6px -1px rgb(0 0 0 / 0.1),
+    0 2px 4px -2px rgb(0 0 0 / 0.1);
+  border: 1px solid #e2e8f0;
+  margin-top: 24px;
+}
+
+.profile_image_remove_btn {
+  position: absolute;
+  top: 4px;
+  right: -4px;
+  background-color: #ef4444;
+  color: white;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  cursor: pointer;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  transition: all 0.2s;
+  z-index: 10;
+}
+
+.profile_image_remove_btn:hover {
+  background-color: #dc2626;
+  transform: scale(1.1);
+}
+
+.users_drawer_section_title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 8px;
+  width: 100%;
+}
+
+/* Minimalist Table Dropdowns */
+.regions_minimalist_dropdowns .MuiOutlinedInput-root {
+  border-radius: 6px !important;
+  background-color: transparent !important;
+  transition: all 0.2s ease;
+  padding-right: 32px !important; /* Space for the dropdown icon */
+}
+
+/* Hide default border */
+.regions_minimalist_dropdowns .MuiOutlinedInput-notchedOutline {
+  border-color: transparent !important;
+}
+
+/* Hover state: show subtle background */
+.regions_minimalist_dropdowns .MuiOutlinedInput-root:hover {
+  background-color: #f1f5f9 !important;
+  cursor: pointer;
+}
+
+/* Focused state: look like an actual input when editing */
+.regions_minimalist_dropdowns .MuiOutlinedInput-root.Mui-focused {
+  background-color: #ffffff !important;
+}
+
+.regions_minimalist_dropdowns
+  .MuiOutlinedInput-root.Mui-focused
+  .MuiOutlinedInput-notchedOutline {
+  border-color: #5b69ca !important;
+  border-width: 1px !important;
+  box-shadow: 0 0 0 2px rgba(91, 105, 202, 0.1) !important;
+}
+
+/* Dropdown text styling */
+.regions_minimalist_dropdowns .MuiAutocomplete-input {
+  color: #334155 !important;
+  font-weight: 500 !important;
+  cursor: pointer;
+}
+
+/* Hide dropdown arrow until hover or focus for ultra-clean look */
+.regions_minimalist_dropdowns .MuiAutocomplete-endAdornment {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.regions_minimalist_dropdowns
+  .MuiOutlinedInput-root:hover
+  .MuiAutocomplete-endAdornment,
+.regions_minimalist_dropdowns
+  .MuiOutlinedInput-root.Mui-focused
+  .MuiAutocomplete-endAdornment {
+  opacity: 1;
+}
+
+/* Region and Branch Table Edit Actions */
+.region_branch_cell_wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.region_branch_inline_edit_btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  color: #5b69ca;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.7;
+  transition: all 0.2s ease;
+}
+
+.region_branch_inline_edit_btn:hover {
+  opacity: 1;
+  background-color: #eef0fb;
+  color: #4a58b0;
+  transform: scale(1.1);
+}
+
+.region_branch_cell_wrapper:hover .region_branch_inline_edit_btn {
+  opacity: 1;
+}
+
+/* Polished Group Card Styles */
+.settings_groupcard {
+  padding: 16px;
+  background-color: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  border-radius: 8px;
+  border: 1px solid #f0f0f0;
+  border-left-width: 4px !important;
+  border-left-style: solid !important;
+  transition: all 0.2s ease;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.settings_groupcard:hover {
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+  transform: translateY(-2px);
+}
+
+.groupname_container {
+  border-radius: 50%;
+  width: 50px;
+  height: 50px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 600;
+  font-size: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.groupname_container p {
+  margin: 0;
+}
+
+.settings_group_contentContainer {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  /* color: #555; */
+  margin-top: 4px;
+}
+.settings_group_contentContainer p {
+  margin: 0;
+}
+
+.settings_groupcard_footer_container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.settings_groupcard_editbutton_conatiner {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.settings_addpermission_button {
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 5px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  white-space: nowrap;
+  min-width: max-content;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.settings_addpermission_button:hover {
+  background-color: #eff6ff;
+  border-color: #93c5fd;
+  color: #2563eb;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 6px rgba(37, 99, 235, 0.1);
+}
+
+.users_profile_upload_container {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 16px;
+  margin-top: 0px;
+}
+
+.users_profile_empty_state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: #5b69ca;
+}
+
+.users_profile_empty_icon_wrapper {
+  background-color: #5b6aca18;
+  border-radius: 50%;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.users_profile_empty_text {
+  font-size: 11px;
+  font-weight: 500;
+  color: #666;
+}
+
+.users_adduser_headings {
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #f0f0f0;
+  margin-bottom: 16px;
+}

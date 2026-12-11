@@ -1,0 +1,253 @@
+.batches_usercountContainer {
+  align-items: center;
+  border-radius: 7px;
+  display: flex;
+  font-size: 13px;
+  font-weight: 600;
+  justify-content: center;
+  padding: 2px 0;
+  width: 75px;
+  background-color: #14b8a524;
+  color: #14b8a6;
+  cursor: pointer;
+}
+.batch_usermodal_addcandidate {
+  margin-top: 30px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.batch_usermodal_addcandidate_buttonContainer {
+  display: flex;
+  margin-top: 12px;
+  gap: 12px;
+  width: 100%;
+}
+.batch_usermodal_addcandidate_button {
+  background-color: transparent;
+  padding: 0px;
+  color: #5b69ca;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* Batch UI Layout Premium Styles */
+.batches_layout_container {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.batch_region_block {
+  background: var(--region-bg, #f8fafc);
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+}
+
+.batch_region_header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 24px;
+  background: transparent;
+  border-bottom: 1px solid var(--region-color, #e2e8f0);
+}
+
+.batch_region_header h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--region-color, #0f172a);
+  letter-spacing: -0.01em;
+}
+
+.batch_count_badge {
+  background: #eff6ff;
+  color: #2563eb;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.batch_branches_container {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.batch_branch_section {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.batch_branch_title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.batch_cards_scroll_container {
+  display: flex;
+  overflow-x: auto;
+  gap: 16px;
+  padding-top: 6px;
+  padding-bottom: 16px;
+  /* Smooth scrolling */
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Custom scrollbar for webkit (Chrome, Safari, etc) */
+.batch_cards_scroll_container::-webkit-scrollbar {
+  height: 8px;
+}
+
+.batch_cards_scroll_container::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 4px;
+}
+
+.batch_cards_scroll_container::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+.batch_cards_scroll_container::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.batch_card_wrapper {
+  flex: 0 0 auto;
+  width: 280px; /* Fixed width to act like a horizontal banner */
+}
+
+.batch_card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-top: 4px solid var(--region-color, #e2e8f0);
+  border-radius: 12px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+  height: 100%;
+}
+
+.batch_card:hover {
+  border-color: var(--region-color, #cbd5e1);
+  box-shadow:
+    0 10px 15px -3px rgba(0, 0, 0, 0.08),
+    0 4px 6px -4px rgba(0, 0, 0, 0.04);
+  transform: translateY(-4px);
+}
+
+.batch_card_header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.batch_card_number {
+  font-size: 11px;
+  font-weight: 700;
+  color: #334155;
+  background: #f1f5f9;
+  padding: 4px 10px;
+  border-radius: 6px;
+  letter-spacing: 0.02em;
+}
+
+.batch_card_edit_icon {
+  color: #94a3b8;
+  transition: color 0.2s ease;
+  padding: 4px;
+  border-radius: 6px;
+}
+.batch_card_edit_icon:hover {
+  color: #2563eb;
+  background: #eff6ff;
+}
+.batch_card_delete_icon {
+  color: #94a3b8;
+  transition: color 0.2s ease;
+  padding: 4px;
+  border-radius: 6px;
+}
+.batch_card_delete_icon:hover {
+  color: #d32f2f;
+  background: #d32f2f1f;
+}
+.batch_card_body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-grow: 1;
+}
+
+.batch_card_title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.batch_card_icon {
+  color: #94a3b8;
+  margin-right: 6px;
+  font-size: 14px;
+}
+
+.batch_card_trainer,
+.batch_card_time {
+  font-size: 13px;
+  color: #475569;
+  display: flex;
+  align-items: center;
+  font-weight: 500;
+}
+
+.batch_card_status {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  margin-top: 6px;
+  letter-spacing: 0.03em;
+}
+.status_dot {
+  height: 6px;
+  width: 6px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.batch_card_footer {
+  border-top: 1px dashed #e2e8f0;
+  padding-top: 16px;
+  margin-top: 4px;
+}
+
+.batch_card_students {
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+  display: flex;
+  align-items: center;
+}

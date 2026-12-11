@@ -1,0 +1,1309 @@
+/* mui textinput field styles */
+.common_inputfield .MuiInputLabel-root {
+  font-family: "Poppins", sans-serif !important;
+  -webkit-tap-highlight-color: none;
+}
+.MuiInputBase-root.MuiOutlinedInput-root {
+  font-family: "Poppins", sans-serif !important;
+}
+.common_inputfield .MuiOutlinedInput-root:hover fieldset {
+  border-color: rgba(128, 128, 128, 0.712) !important;
+}
+.common_inputfield .MuiOutlinedInput-root.Mui-focused fieldset {
+  border-color: #5b69ca !important;
+  border-width: 1px !important;
+}
+.common_inputfield .MuiInputLabel-root.Mui-focused {
+  color: #5b69ca !important;
+}
+.common_inputfield .MuiInputLabel-root.Mui-error.Mui-focused {
+  color: #d32f2f !important;
+}
+.common_inputfield .MuiOutlinedInput-root.Mui-error fieldset {
+  border-color: #d32f2f !important;
+}
+.common_inputfield .MuiFormHelperText-root.Mui-error {
+  position: absolute;
+  top: 100%;
+  font-family: "Poppins", sans-serif !important;
+  line-height: 1.2 !important;
+  margin: 3px 14px 0 14px !important;
+}
+
+/* mui select field styles */
+.common_selectfield * {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.common_selectfield .MuiSelect-select {
+  font-family: "Poppins", sans-serif !important;
+}
+.common_selectfield .MuiSelect-select[aria-expanded="false"] {
+  color: rgba(0, 0, 0, 0.87);
+}
+.MuiMenuItem-root {
+  font-family: "Poppins", sans-serif !important;
+}
+.common_selectfield_errortext {
+  color: #d32f2f !important;
+  font-family: "Poppins", sans-serif !important;
+  margin-bottom: 0 !important;
+  position: absolute;
+}
+
+.common_selectfield .MuiInputLabel-root {
+  font-family: "Poppins", sans-serif !important;
+}
+.MuiInputBase-root.MuiOutlinedInput-root {
+  font-family: "Poppins", sans-serif !important;
+}
+.common_selectfield .MuiOutlinedInput-root:hover fieldset {
+  border-color: rgba(128, 128, 128, 0.712) !important;
+}
+.common_selectfield .MuiOutlinedInput-root.Mui-focused fieldset {
+  border-color: #5b69ca !important;
+  border-width: 1px !important;
+}
+.common_selectfield .MuiInputLabel-root.Mui-focused {
+  color: #5b69ca !important;
+}
+.common_selectfield .MuiInputLabel-root.Mui-error.Mui-focused {
+  color: #d32f2f !important;
+}
+.common_selectfield .MuiOutlinedInput-root.Mui-error fieldset {
+  border-color: #d32f2f !important;
+}
+.common_selectfield .MuiFormHelperText-root.Mui-error {
+  position: absolute;
+  top: 100%;
+  font-family: "Poppins", sans-serif !important;
+  line-height: 1.2 !important;
+  font-size: 11px !important;
+  margin: 3px 14px 0 14px !important;
+}
+
+/* antd datepicker styles */
+.common_singledatepicker {
+  border-radius: 5px !important;
+  border-color: rgba(0, 0, 0, 0.23) !important;
+  border-width: 1px !important;
+}
+.ant-picker .ant-picker-input > input::placeholder {
+  color: rgba(0, 0, 0, 0.6) !important;
+}
+.common_singledatepicker_error {
+  border-radius: 5px !important;
+  border-color: #d32f2f !important;
+  border-width: 1px !important;
+}
+.common_singledatepicker_errortext {
+  color: #d32f2f !important;
+  margin-top: 5px;
+  margin-left: 12px !important;
+  font-size: 11px !important;
+  font-family: "Poppins", sans-serif !important;
+}
+.common_singledatepicker .ant-picker-input > input::placeholder {
+  color: rgba(0, 0, 0, 0.6) !important;
+}
+.ant-btn-variant-solid {
+  background: #5b69ca !important;
+  font-size: 13px !important;
+}
+/* Red placeholder when error exists */
+.common_singledatepicker_error .ant-picker-input > input::placeholder {
+  color: #d32f2f !important;
+}
+.commontimepicker_errormessagediv {
+  position: absolute;
+  left: 0%;
+  opacity: 0;
+  top: 0%;
+}
+.commontimepicker_errormessage_activediv {
+  transform: translateX(2%);
+  font-size: 11px !important;
+  opacity: 1;
+  position: absolute;
+  transition:
+    transform 0.4s ease-in-out,
+    opacity 0.4s ease-in-out;
+}
+/* textarea label */
+.commontextarea_label {
+  font-size: 11px;
+  margin-bottom: 6px !important;
+}
+.commontextarea {
+  border-radius: 5px !important;
+  font-size: 12px !important;
+}
+.commontextarea:hover {
+  border-color: rgba(128, 128, 128, 0.712) !important;
+  box-shadow: none !important;
+}
+.commontextarea:focus {
+  border-color: #5b69ca !important;
+  box-shadow: none !important;
+}
+.commontextarea::placeholder,
+.commontextarea_error::placeholder {
+  font-size: 12px !important;
+  color: gray !important;
+  opacity: 1 !important;
+}
+/* common table styles */
+.commontable_paginationlabel {
+  color: gray;
+  font-size: 12px;
+  cursor: default !important;
+  margin-left: 6px !important;
+}
+.commontable_pagination_prevbutton {
+  /* border: 1px solid rgba(128, 128, 128, 0.548); */
+  border-radius: 6px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 25px;
+  color: #333;
+}
+.commontable_pagination_prevbutton:disabled {
+  /* border: 1px solid rgba(128, 128, 128, 0.178); */
+  opacity: 0.1;
+  cursor: not-allowed;
+  pointer-events: none;
+  color: red;
+}
+
+/* common daterangepicker styles */
+.commondaterangepicker_maincontainer {
+  border: 1px solid rgba(128, 128, 128, 0.281);
+  padding: 12px;
+  border-radius: 4px;
+  box-shadow: 0px 2px 30px #ccc6;
+  width: 100%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.common_rangepicker_footer {
+  display: flex;
+  justify-content: space-between;
+}
+.common_rangepicker_resetbutton {
+  border-radius: 6px;
+  border: 1px solid rgba(128, 128, 128, 0.548);
+  background-color: transparent;
+  padding: 5px 18px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 12px;
+  height: 28px;
+  color: #333;
+}
+.common_rangepicker_applybutton {
+  border-radius: 6px;
+  border: 1px solid #5b69ca;
+  background-color: #5b69ca;
+  padding: 5px 18px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 12px;
+  height: 28px;
+  color: #fff;
+}
+.daterangepicker_select .ant-select-selector {
+  font-size: 12px !important;
+}
+.custom-date-range-row {
+  display: flex;
+  flex-wrap: wrap;
+}
+.rdrStartEdge {
+  background: #5b69ca !important;
+}
+.rdrInRange {
+  background: #5b69ca !important;
+}
+.rdrEndEdge {
+  background: #5b69ca !important;
+}
+/* Change the border color of the selected range preview */
+.rdrDayStartPreview,
+.rdrDayInPreview,
+.rdrDayEndPreview {
+  border-color: #5b69ca !important; /* Change to any color you like */
+}
+.rdrDateDisplayItem input {
+  height: 25px !important;
+  font-size: 12px !important;
+}
+.rdrDateDisplayItemActive {
+  border-color: #5b69ca !important;
+}
+.rdrMonthAndYearWrapper {
+  height: 46px !important;
+  padding-top: 0px !important;
+}
+.rdrMonth {
+  padding: 4px 4px !important;
+}
+/* Reduce calendar height */
+.custom-daterange .rdrCalendarWrapper {
+  height: 100px; /* Adjust height as needed */
+}
+
+/* Reduce individual calendar size */
+.custom-daterange .rdrMonth {
+  width: 100%;
+  /* padding: 4px; */
+}
+
+/* Reduce navigation size */
+.custom-daterange .rdrMonthAndYearWrapper {
+  /* padding: 4px 8px; */
+  font-size: 12px;
+}
+
+/* Reduce day size */
+.custom-daterange .rdrDay {
+  height: 30px;
+}
+
+.custom-daterange .rdrDayNumber span {
+  font-size: 12px;
+}
+/* current date */
+.rdrDayToday .rdrDayNumber span {
+  border: 1px solid #5b69ca;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  background-color: #fff !important;
+  color: #333 !important;
+  border-radius: 4px !important;
+}
+.rdrDayToday .rdrDayNumber span:after {
+  height: 0px !important;
+  width: 0 !important;
+}
+
+/* common textarea styles */
+.commontextarea_error {
+  border-color: #d32f2f !important;
+}
+.commontextarea_error:hover {
+  border-color: #d32f2f !important;
+  box-shadow: none !important;
+}
+.commontextarea_error:focus {
+  border-color: #d32f2f !important;
+  box-shadow: none !important;
+}
+.commontextarea_errormessagediv {
+  position: absolute;
+  left: 0;
+  opacity: 0;
+  top: 100%;
+}
+.commontextarea_errormessage_activediv {
+  opacity: 1;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-left: 12px;
+  margin-top: 3px;
+  font-size: 10px !important;
+  transition: opacity 0.4s ease-in-out;
+}
+
+/* signature pad styles */
+.signature-wrapper {
+  width: 100%;
+  max-width: 100%;
+}
+.sigCanvas {
+  border: 1px solid rgba(128, 128, 128, 0.568);
+  border-radius: 6px;
+  margin-top: 12px;
+  /* height: auto !important; */
+}
+.signaturepad_clearbutton {
+  font-size: 13px !important;
+  border-radius: 6px !important;
+}
+.signaturepad_clearbutton:hover {
+  color: #5b69ca !important;
+  border-color: #5b69ca !important;
+}
+.signaturepad_downloadbutton {
+  background-color: #5b69ca;
+  color: #fff;
+  border-radius: 6px !important;
+  font-size: 13px !important;
+  border-color: #5b69ca !important;
+}
+.signaturepad_downloadbutton:hover {
+  background-color: #5b69ca !important;
+  color: #fff !important;
+  opacity: 0.7;
+}
+
+/* token expire modal styles */
+.sessionmodal_okbuttonContainer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.sessionmodal_okbutton {
+  color: #fff;
+  background-color: #5b69ca;
+  box-shadow: 0 2px 0 rgba(88, 5, 255, 0.06);
+  font-size: 14px;
+  height: 30px;
+  width: 64px;
+  border-radius: 6px;
+  margin-top: 10px;
+}
+.sessionmodal_okbutton:hover {
+  background-color: #5b69ca !important;
+  border-color: #5b69ca !important;
+  color: #fff !important;
+  opacity: 0.7;
+}
+
+/* imagecrop styles */
+.imgcrop_label {
+  position: absolute;
+  top: -48%;
+  color: #333;
+}
+.imgcrop_label_withvalue {
+  position: absolute;
+  top: -26%;
+}
+.imgcrop_uploadbutton {
+  font-size: 11px !important;
+}
+.imgcrop_uploadbutton:hover {
+  border-color: #5b69ca !important;
+  color: #5b69ca !important;
+}
+
+.imgcrop_uploadbutton_subtext {
+  font-size: 10px;
+}
+
+@media (max-width: 1024px) {
+  .imgcrop_uploadbutton {
+    font-size: 9px !important;
+    padding: 2px 4px !important;
+    white-space: nowrap !important;
+  }
+  .imgcrop_uploadbutton_subtext {
+    font-size: 8px !important;
+  }
+}
+
+/* ========================================================
+   COMMON MUI CUSTOM DATEPICKER STYLES (MODERN REDESIGN)
+======================================================== */
+
+/* Trigger / Input Button */
+.common_muicustomdatepicker_daterange_button {
+  position: relative !important;
+  border: 1px solid #d0d5dd !important;
+  height: 35px !important;
+  padding: 0 10px !important;
+  border-radius: 5px !important;
+  background-color: #ffffff !important;
+  color: #1e293b !important;
+  font-weight: 500 !important;
+  font-size: 13px !important;
+  font-family: "Poppins", sans-serif !important;
+  text-transform: none !important;
+  box-shadow: none !important;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  cursor: pointer !important;
+  outline: none !important;
+}
+
+.common_muicustomdatepicker_daterange_button:hover {
+  background-color: #ffffff !important;
+  border-color: #a4a4a4 !important;
+  opacity: 1 !important;
+}
+
+.common_muicustomdatepicker_daterange_button.is-active,
+.common_muicustomdatepicker_daterange_button:focus,
+.common_muicustomdatepicker_daterange_button:focus-visible,
+.common_muicustomdatepicker_daterange_button.Mui-focusVisible,
+.common_muicustomdatepicker_daterange_button:active {
+  background-color: #ffffff !important;
+}
+
+.common_muicustomdatepicker_daterange_button.is-disabled {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+  color: #94a3b8 !important;
+  cursor: not-allowed !important;
+  box-shadow: none !important;
+}
+
+/* Floating Label */
+.common_muicustomdatepicker_floating_label {
+  position: absolute !important;
+  top: -9px !important;
+  left: 10px !important;
+  z-index: 2 !important;
+  padding: 0 5px !important;
+  background-color: #ffffff !important;
+  color: #64748b !important;
+  font-size: 9px !important;
+  font-weight: 500 !important;
+  font-family: "Poppins", sans-serif !important;
+  line-height: 14px !important;
+  text-transform: none !important;
+  white-space: nowrap !important;
+  width: max-content !important;
+  max-width: none !important;
+  border-radius: 3px !important;
+  transition:
+    color 0.2s ease,
+    font-weight 0.2s ease !important;
+  pointer-events: none !important;
+}
+
+.common_muicustomdatepicker_floating_label.is-focused,
+.common_muicustomdatepicker_daterange_button:hover
+  .common_muicustomdatepicker_floating_label,
+.common_muicustomdatepicker_daterange_button.is-active
+  .common_muicustomdatepicker_floating_label {
+  /* color: #5b69ca !important; */
+  font-weight: 500 !important;
+}
+
+/* Content inside Input Button */
+.common_muicustomdatepicker_content {
+  display: flex !important;
+  width: 100% !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+
+.common_muicustomdatepicker_left {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex: 1 !important;
+  min-width: 0 !important;
+}
+
+.common_muicustomdatepicker_calendar_icon {
+  color: #5b69ca !important;
+  flex-shrink: 0 !important;
+  transition:
+    transform 0.2s ease,
+    color 0.2s ease !important;
+}
+
+.common_muicustomdatepicker_daterange_button:hover
+  .common_muicustomdatepicker_calendar_icon {
+  transform: scale(1.08) !important;
+}
+
+.common_muicustomdatepicker_dates {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex: 1 !important;
+  min-width: 0 !important;
+  gap: 6px !important;
+}
+
+.common_muicustomdatepicker_date_text {
+  color: #1e293b !important;
+  font-weight: 500 !important;
+  font-family: "Poppins", sans-serif !important;
+  letter-spacing: -0.2px !important;
+  white-space: nowrap !important;
+  line-height: 1.2 !important;
+}
+
+.common_muicustomdatepicker_separator {
+  color: #94a3b8 !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  user-select: none !important;
+  padding: 0 2px !important;
+}
+
+.common_muicustomdatepicker_right {
+  display: flex !important;
+  align-items: center !important;
+  flex-shrink: 0 !important;
+}
+
+.common_muicustomdatepicker_chevron {
+  color: #94a3b8 !important;
+  transition:
+    transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.2s ease !important;
+}
+
+.common_muicustomdatepicker_chevron.is-open {
+  transform: rotate(180deg) !important;
+  color: #5b69ca !important;
+}
+
+/* Dashboard trigger enhancements */
+.dashboard_scorecard_dateiconContainer {
+  transition: all 0.2s ease !important;
+  user-select: none !important;
+}
+
+.dashboard_scorecard_dateiconContainer:hover,
+.dashboard_scorecard_dateiconContainer.is-active {
+  background-color: rgba(91, 105, 202, 0.08) !important;
+  color: #5b69ca !important;
+}
+
+.dashboard_scorecard_dateiconContainer:hover svg,
+.dashboard_scorecard_dateiconContainer.is-active svg {
+  color: #5b69ca !important;
+}
+
+/* Popover Paper */
+.common_muicustomdatepicker_popover_paper {
+  border-radius: 12px !important;
+  box-shadow:
+    0 12px 32px rgba(15, 23, 42, 0.12),
+    0 2px 6px rgba(15, 23, 42, 0.04) !important;
+  border: 1px solid #e2e8f0 !important;
+  background-color: #ffffff !important;
+  width: 320px !important;
+  max-width: calc(100vw - 24px) !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+
+.common_muicustomdatepicker_popover_content {
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+/* Popover Header */
+.common_muicustomdatepicker_popover_header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 12px 16px !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+  background: linear-gradient(180deg, #fbfcfe 0%, #f8faff 100%) !important;
+}
+
+.common_muicustomdatepicker_header_title_wrapper {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+.common_muicustomdatepicker_header_icon {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 6px !important;
+  background-color: #eef0fb !important;
+  color: #5b69ca !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+}
+
+.common_muicustomdatepicker_header_title {
+  margin: 0 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: #1e293b !important;
+  font-family: "Poppins", sans-serif !important;
+  line-height: 1.2 !important;
+}
+
+.common_muicustomdatepicker_header_subtitle {
+  margin: 2px 0 0 0 !important;
+  font-size: 11px !important;
+  color: #64748b !important;
+  font-family: "Poppins", sans-serif !important;
+  line-height: 1.2 !important;
+}
+
+.common_muicustomdatepicker_close_btn {
+  background: transparent !important;
+  border: none !important;
+  padding: 4px !important;
+  border-radius: 6px !important;
+  color: #94a3b8 !important;
+  cursor: pointer !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: all 0.2s ease !important;
+}
+
+.common_muicustomdatepicker_close_btn:hover {
+  background-color: #f1f5f9 !important;
+  color: #1e293b !important;
+}
+
+/* Popover Body */
+.common_muicustomdatepicker_popover_body {
+  padding: 14px 16px 16px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+}
+
+.common_muicustomdatepicker_select_wrapper {
+  width: 100% !important;
+}
+
+/* Custom Range Section */
+.common_muicustomdatepicker_custom_section {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  padding-top: 12px !important;
+  border-top: 1px dashed #e2e8f0 !important;
+  animation: commonDatePickerFadeIn 0.2s ease-in-out !important;
+}
+
+@keyframes commonDatePickerFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.common_muicustomdatepicker_custom_header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+}
+
+.common_muicustomdatepicker_custom_title {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  color: #5b69ca !important;
+  font-family: "Poppins", sans-serif !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.4px !important;
+}
+
+.common_muicustomdatepicker_pickers_row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  width: 100% !important;
+  margin-top: 4px;
+}
+
+.common_muicustomdatepicker_picker_col {
+  flex: 1 !important;
+  min-width: 0 !important;
+}
+
+.common_muicustomdatepicker_picker_arrow {
+  color: #94a3b8 !important;
+  font-size: 11px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  user-select: none !important;
+  flex-shrink: 0 !important;
+}
+
+.common_muicustomdatepicker_custom_footer {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  margin-top: 2px !important;
+}
+
+.common_muicustomdatepicker_apply_btn {
+  background-color: #5b69ca !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 6px !important;
+  padding: 5px 14px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  font-family: "Poppins", sans-serif !important;
+  cursor: pointer !important;
+  box-shadow: 0 1px 3px rgba(91, 105, 202, 0.25) !important;
+  transition: all 0.2s ease !important;
+}
+
+.common_muicustomdatepicker_apply_btn:hover {
+  background-color: #4a58b0 !important;
+  box-shadow: 0 2px 6px rgba(91, 105, 202, 0.35) !important;
+  transform: translateY(-1px) !important;
+}
+
+/* ========================================================
+   GLOBAL MUI DATE PICKER POPUP STYLES & CALENDAR ENHANCEMENTS
+======================================================== */
+
+/* Ant Design Message Toast on top of all modals/popovers */
+.ant-message {
+  z-index: 9999999999999999 !important;
+}
+
+/* Calendar Popper Container */
+.MuiPickersPopper-root {
+  z-index: 999999999999999 !important;
+  max-height: calc(100vh - 16px) !important;
+}
+
+.MuiPickersPopper-paper {
+  border-radius: 12px !important;
+  box-shadow:
+    0 12px 32px rgba(15, 23, 42, 0.14),
+    0 2px 6px rgba(15, 23, 42, 0.05) !important;
+  border: 1px solid #eef0f5 !important;
+  background-color: #ffffff !important;
+  font-family: "Poppins", sans-serif !important;
+  max-height: calc(100vh - 20px) !important;
+  overflow: hidden !important;
+}
+
+/* Calendar Header */
+.MuiPickersCalendarHeader-root {
+  padding: 12px 14px 6px 16px !important;
+  margin-top: 0 !important;
+  margin-bottom: 4px !important;
+}
+
+.MuiPickersCalendarHeader-label {
+  font-family: "Poppins", sans-serif !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  color: #1e293b !important;
+}
+
+.MuiPickersArrowSwitcher-button {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 6px !important;
+  color: #5b69ca !important;
+  transition: all 0.2s ease !important;
+}
+
+.MuiPickersArrowSwitcher-button:hover {
+  background-color: rgba(91, 105, 202, 0.1) !important;
+}
+
+/* Weekday Labels */
+.MuiDayCalendar-weekDayLabel {
+  font-family: "Poppins", sans-serif !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  color: #94a3b8 !important;
+  width: 34px !important;
+  height: 34px !important;
+}
+
+/* Day Buttons */
+.MuiPickersDay-root {
+  font-family: "Poppins", sans-serif !important;
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+  color: #334155 !important;
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 8px !important;
+  margin: 1px !important;
+  transition: all 0.15s ease !important;
+}
+
+.MuiPickersDay-root:hover:not(.Mui-selected) {
+  background-color: rgba(91, 105, 202, 0.08) !important;
+  color: #5b69ca !important;
+  font-weight: 500 !important;
+}
+
+/* Today's Date Highlighting (Unselected) */
+.MuiPickersDay-root.MuiPickersDay-today:not(.Mui-selected) {
+  background-color: rgba(91, 105, 202, 0.08) !important;
+  border: 1.5px solid #5b69ca !important;
+  color: #5b69ca !important;
+  font-weight: 600 !important;
+}
+
+/* Selected Date Highlighting */
+.MuiPickersDay-root.Mui-selected {
+  border-radius: 50% !important;
+  background-color: #5b69ca !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 6px rgba(91, 105, 202, 0.35) !important;
+}
+
+.MuiPickersDay-root.Mui-selected:hover {
+  background-color: #4a58b0 !important;
+}
+
+/* Disabled Days */
+.MuiPickersDay-root.Mui-disabled {
+  color: #cbd5e1 !important;
+  opacity: 0.55 !important;
+}
+
+/* Month and Year Views */
+.MuiMonthCalendar-root {
+  max-height: 280px !important;
+  height: 280px !important;
+  overflow-y: auto !important;
+  padding: 6px 4px !important;
+}
+
+.MuiYearCalendar-root {
+  max-height: 280px !important;
+  height: 280px !important;
+  overflow-y: auto !important;
+  padding: 6px 4px !important;
+}
+
+.MuiPickersMonth-monthButton,
+.MuiMonthCalendar-root button {
+  font-family: "Poppins", sans-serif !important;
+  font-size: 12.5px !important;
+  border-radius: 16px !important;
+  transition: all 0.15s ease !important;
+}
+
+.MuiPickersMonth-monthButton.Mui-selected,
+.MuiMonthCalendar-root button.Mui-selected {
+  background-color: #5b69ca !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+
+.MuiPickersMonth-monthButton:hover:not(.Mui-selected),
+.MuiMonthCalendar-root button:hover:not(.Mui-selected) {
+  background-color: rgba(91, 105, 202, 0.1) !important;
+  color: #5b69ca !important;
+}
+
+.MuiYearCalendar-button,
+.MuiYearCalendar-root button {
+  font-family: "Poppins", sans-serif !important;
+  font-size: 13px !important;
+  border-radius: 18px !important;
+  transition: all 0.15s ease !important;
+}
+
+.MuiYearCalendar-button.Mui-selected,
+.MuiYearCalendar-root button.Mui-selected {
+  background-color: #5b69ca !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+
+.MuiYearCalendar-button:hover:not(.Mui-selected),
+.MuiYearCalendar-root button:hover:not(.Mui-selected) {
+  background-color: rgba(91, 105, 202, 0.1) !important;
+  color: #5b69ca !important;
+}
+
+/* Reduce gap between calendar dates and CLEAR button */
+.MuiPickersLayout-root {
+  display: flex !important;
+  flex-direction: column !important;
+  height: auto !important;
+  min-height: auto !important;
+}
+
+.MuiPickersLayout-contentWrapper {
+  flex: 1 1 auto !important;
+  height: auto !important;
+  min-height: auto !important;
+}
+
+.MuiDateCalendar-root {
+  height: auto !important;
+  min-height: auto !important;
+  max-height: none !important;
+}
+
+.MuiDayCalendar-root {
+  height: auto !important;
+  min-height: auto !important;
+}
+
+/* .MuiPickersSlideTransition-root {
+  display: block !important;
+  position: relative !important;
+  overflow: hidden !important;
+  min-height: 200px !important;
+  height: 200px !important;
+} */
+
+/* .MuiDayCalendar-monthContainer {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+} */
+
+.MuiPickersLayout-actionBar,
+.MuiPickersPopper-paper .MuiDialogActions-root {
+  padding: 0px 8px 4px 8px !important;
+  margin-top: 0px !important;
+  min-height: auto !important;
+}
+
+.MuiPickersLayout-actionBar .MuiButton-root,
+.MuiPickersPopper-paper .MuiDialogActions-root .MuiButton-root {
+  font-family: "Poppins", sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: #5b69ca !important;
+  padding: 8px 12px !important;
+  min-width: unset !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.5px !important;
+  margin-bottom: 6px !important;
+}
+
+.MuiPickersLayout-actionBar .MuiButton-root:hover,
+.MuiPickersPopper-paper .MuiDialogActions-root .MuiButton-root:hover {
+  background-color: rgba(91, 105, 202, 0.08) !important;
+}
+
+/* Responsive adjustments */
+@media (max-width: 600px) {
+  .common_muicustomdatepicker_popover_paper {
+    width: 94vw !important;
+  }
+  .common_muicustomdatepicker_date_text {
+    font-size: 11.5px !important;
+  }
+  .common_muicustomdatepicker_popover_header {
+    padding: 10px 12px !important;
+  }
+  .common_muicustomdatepicker_popover_body {
+    padding: 12px !important;
+  }
+}
+
+/* view invoice styles */
+.invoice-container table {
+  border: none; /* or your invoice-specific border */
+}
+
+.invoice-container table th,
+.invoice-container table td {
+  border: none !important;
+  padding: 8px !important;
+  text-align: center !important;
+}
+
+/* common certificate viewer styles */
+.common_certviewer_certificate {
+  width: 794px;
+  height: 1123px;
+  margin: 0;
+  padding: 0;
+  position: relative;
+  background: transparent;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: geometricPrecision;
+  font-family: Arial, sans-serif;
+}
+.common_certviewer_downloadbutton_container {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 30px;
+  width: 97%;
+}
+/* common delete modal styles */
+.common_deletemodalContainer {
+  margin-top: 12px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+}
+.common_deletemodal_iconContainer {
+  border-radius: 50%;
+  width: 50px;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #fde2e2;
+}
+.common_deletemodal_confirmdeletetext {
+  font-weight: 600;
+  margin-top: 12px !important;
+  font-size: 16px;
+}
+.common_deletemodal_text {
+  color: gray;
+  margin-top: 6px !important;
+  line-height: 24px !important;
+  text-align: center;
+}
+.common_deletemodal_footerContainer {
+  display: flex;
+  margin-top: 22px;
+  gap: 24px;
+}
+.common_deletemodal_cancelbutton {
+  width: 85px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.common_deletemodal_cancelbutton:hover {
+  border-color: #5b69ca !important;
+  color: #5b69ca !important;
+}
+.common_deletemodal_deletebutton {
+  width: 85px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.common_deletemodal_loading_deletebutton {
+  width: 85px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+/* antd multiselect styles */
+.commonantdmultiselect_label {
+  /* position: absolute; */
+  font-size: 10px;
+  margin-bottom: 6px !important;
+  color: rgb(105, 105, 105);
+}
+.commonMultiselectfield .ant-select-selector {
+  min-height: 36px;
+  max-height: 120px;
+  overflow-y: auto;
+  border-radius: 4px !important;
+  scrollbar-width: thin;
+  border-width: 1px !important;
+  border-color: rgba(128, 128, 128, 0.56) !important;
+  box-shadow: none !important;
+}
+.commonMultiselectfield:hover.ant-select:not(.ant-select-disabled):not(
+    .ant-select-customize-input
+  ):not(.ant-pagination-size-changer)
+  .ant-select-selector {
+  border-color: rgba(128, 128, 128, 0.705) !important;
+  box-shadow: none !important;
+}
+.common_antdmultiselectfield_error:hover.ant-select:not(
+    .ant-select-disabled
+  ):not(.ant-select-customize-input):not(.ant-pagination-size-changer)
+  .ant-select-selector {
+  border-color: #d32f2f !important;
+  box-shadow: none !important;
+}
+.common_antdmultiselectfield_error .ant-select-selector {
+  min-height: 36px;
+  max-height: 80px;
+  overflow-y: auto;
+  border-radius: 4px !important;
+  scrollbar-width: thin;
+  border-width: 1px !important;
+  border-color: rgba(128, 128, 128, 0.56) !important;
+}
+.ant-select-outlined.ant-select-multiple .ant-select-selection-item {
+  height: 26px;
+  font-size: 11.5px;
+  padding: 2px 9px !important;
+  margin: 2px 2px 8px 2px !important;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+}
+.commonantdmultifield_errortext {
+  font-size: 10px;
+  color: #d32f2f;
+  margin-top: 4px !important;
+}
+.ant-select-dropdown
+  .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
+  background-color: #5b6aca2e !important;
+}
+.ant-select-dropdown
+  .ant-select-item-option-selected:not(.ant-select-item-option-disabled)
+  .ant-select-item-option-state {
+  color: #5b69ca !important;
+}
+.common_antdmultiselect_checkbox .ant-checkbox-checked .ant-checkbox-inner {
+  background-color: #5b69ca !important;
+  border-color: #5b69ca !important;
+}
+
+/* donut chart styles */
+.apexcharts-legend-series.legend-inactive {
+  opacity: 0.3;
+}
+
+.apexcharts-legend-series.legend-active {
+  opacity: 1;
+  font-weight: 600;
+}
+
+/* ---- DONUT HOVER GLOW RING ---- */
+.apexcharts-pie-series path {
+  transition:
+    stroke-width 0.25s ease,
+    stroke-opacity 0.25s ease;
+}
+
+/* real glowing ring */
+/* remove old ring styles */
+.apexcharts-pie-series path.slice-hover {
+  stroke: none !important;
+}
+
+/* ring clone */
+.apexcharts-pie-series path.slice-ring {
+  fill: none !important;
+  stroke-width: 10px;
+  stroke-opacity: 0.35;
+  pointer-events: none;
+}
+
+/* .apexcharts-pie-series path.slice-hover {
+  filter: drop-shadow(0 0 0 rgba(0, 0, 0, 0));
+} */
+
+.apexcharts-pie-series path.slice-hover::before {
+  content: "";
+}
+
+/* Outer ring illusion */
+.apexcharts-pie-series path.slice-hover {
+  stroke-width: 10px !important;
+  stroke-opacity: 0.25;
+  stroke: currentColor;
+}
+
+/* Legend sync */
+.legend-active {
+  font-weight: 600;
+  opacity: 1;
+}
+
+.legend-inactive {
+  opacity: 0.35;
+}
+
+/* ellipsis tooltip styles */
+.ellipsistooltip_smalltext {
+  color: gray;
+  font-size: 13px;
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.view-lead-details-ellipsis-text {
+  font-size: 13px;
+  color: rgb(15, 23, 42);
+  font-weight: 600;
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Fix double horizontal scrollbar in antd tables with sticky enabled */
+.ant-table-sticky-scroll {
+  display: none !important;
+}
+
+/* WhatsApp Tooltip Styles */
+.whatsapp-tooltip-container {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.whatsapp-tooltip-icon-bg {
+  background: linear-gradient(135deg, #25d366 0%, #128c7e 100%);
+  padding: 6px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 10px rgba(37, 211, 102, 0.35);
+}
+
+.whatsapp-tooltip-text-wrapper {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.whatsapp-tooltip-label {
+  font-size: 11px;
+  color: rgba(100, 116, 139);
+  font-weight: 500;
+  /* text-transform: uppercase; */
+  line-height: 1.1;
+}
+
+.whatsapp-tooltip-number {
+  font-size: 12px;
+  font-weight: 700;
+  color: #111827;
+  margin-top: 5px;
+  letter-spacing: 0.2px;
+}
+
+.whatsapp-tooltip-number {
+  font-size: 12px;
+  font-weight: 700;
+  color: #111827;
+  margin-top: 5px;
+  letter-spacing: 0.2px;
+}
+/* double month picker styles */
+.commonInputfield .ant-picker-input > input {
+  font-size: 13px !important;
+}
+
+/* Smooth horizontal table scroll */
+.ant-table-content,
+.ant-table-body,
+.custom-horizontal-scrollbar {
+  scroll-behavior: auto !important;
+  overscroll-behavior-x: contain;
+}
