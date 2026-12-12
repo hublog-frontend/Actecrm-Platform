@@ -14,6 +14,7 @@ import {
 import {
   storeAdmissionsModulePermissionList,
   storeAllUsersList,
+  storeAssessmentModulePermissionList,
   storeBulkSearchModulePermissionList,
   storeCommonModulePermissionList,
   storeCustomersModulePermissionList,
@@ -206,6 +207,24 @@ export default function Settings() {
       });
 
       dispatch(storeCommonModulePermissionList(updateCommonModule));
+
+      //filter assessment module
+      const assessmentModule = allPermissions.filter(
+        (f) => f.section === "Assessment Module",
+      );
+      const assessmentCustomOrder = ["Assessment Page", "Manage Assessments"];
+
+      const assessmentSortedArray = assessmentModule.sort(
+        (a, b) =>
+          assessmentCustomOrder.indexOf(a.permission_name) -
+          assessmentCustomOrder.indexOf(b.permission_name),
+      );
+
+      const updateAssessmentModule = assessmentSortedArray.map((u) => {
+        return { ...u, checked: false };
+      });
+
+      dispatch(storeAssessmentModulePermissionList(updateAssessmentModule));
 
       //filter dashboard module
       const dashboardModule = allPermissions.filter(

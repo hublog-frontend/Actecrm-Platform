@@ -5,7 +5,11 @@ import { Menu } from "antd";
 import { GrAppsRounded } from "react-icons/gr";
 import { PiUsersThreeBold } from "react-icons/pi";
 import { PiHandCoins } from "react-icons/pi";
-import { MdOutlineGroupAdd, MdOutlineCampaign } from "react-icons/md";
+import {
+  MdOutlineGroupAdd,
+  MdOutlineCampaign,
+  MdOutlineQuiz,
+} from "react-icons/md";
 import { FaChalkboardTeacher, FaHandshake } from "react-icons/fa";
 import { FaRegHandshake } from "react-icons/fa";
 import { IoServerOutline } from "react-icons/io5";
@@ -115,6 +119,11 @@ export default function SideMenu() {
       icon: <MdOutlineCampaign size={17} />,
       path: "marketing",
     },
+    16: {
+      title: "Assessments",
+      icon: <MdOutlineQuiz size={17} />,
+      path: "assessments",
+    },
     // 14: {
     //   title: "Accounts",
     //   icon: <BiRupee size={17} />,
@@ -198,6 +207,11 @@ export default function SideMenu() {
       icon: <MdOutlineCampaign size={17} />,
       path: "marketing",
     },
+    16: {
+      title: "Assessments",
+      icon: <MdOutlineQuiz size={17} />,
+      path: "assessments",
+    },
     // 14: {
     //   title: "Accounts",
     //   icon: <BiRupee size={17} />,
@@ -251,6 +265,10 @@ export default function SideMenu() {
 
     if (!permissions.includes("Marketing Page")) {
       delete updatedMenu[15];
+    }
+
+    if (!permissions.includes("Assessments Page")) {
+      delete updatedMenu[16];
     }
 
     setSideMenuOptions(updatedMenu);
@@ -355,6 +373,10 @@ export default function SideMenu() {
 
       if (!permissions.includes("Marketing Page")) {
         delete updatedMenu[15];
+      }
+
+      if (!permissions.includes("Assessments Page")) {
+        delete updatedMenu[16];
       }
 
       setSideMenuOptions(updatedMenu);

@@ -23,6 +23,7 @@ const UploadController = require("../controller/UploadController");
 const AdmissionController = require("../controller/AdmissionController");
 const WhatsAppController = require("../controller/WhatsAppController");
 const WhatsAppPlacementController = require("../controller/WhatsAppPlacementController");
+const OnlineTestController = require("../controller/OnlineTestController");
 router.post("/login", LoginController.login);
 
 // User start
@@ -929,4 +930,96 @@ router.post(
   LeadController.dormantToInterested,
 );
 router.post("/leadSelfAssign", verifyToken, LeadController.leadSelfAssign);
+
+// Online Test / Assessment Module Start
+router.get(
+  "/online-test/dashboard-stats",
+  verifyToken,
+  OnlineTestController.getDashboardStats,
+);
+router.post("/online-test/papers", verifyToken, OnlineTestController.savePaper);
+router.get("/online-test/papers", verifyToken, OnlineTestController.getPapers);
+router.get(
+  "/online-test/papers/:paperId",
+  verifyToken,
+  OnlineTestController.getPaperDetails,
+);
+router.put(
+  "/online-test/papers/:paperId/status",
+  verifyToken,
+  OnlineTestController.updatePaperStatus,
+);
+router.delete(
+  "/online-test/papers/:paperId",
+  verifyToken,
+  OnlineTestController.deletePaper,
+);
+router.post(
+  "/online-test/papers/:paperId/duplicate",
+  verifyToken,
+  OnlineTestController.duplicatePaper,
+);
+router.post(
+  "/online-test/sections",
+  verifyToken,
+  OnlineTestController.saveSection,
+);
+router.delete(
+  "/online-test/sections/:sectionId",
+  verifyToken,
+  OnlineTestController.deleteSection,
+);
+router.post(
+  "/online-test/questions",
+  verifyToken,
+  OnlineTestController.saveQuestion,
+);
+router.delete(
+  "/online-test/questions/:questionId",
+  verifyToken,
+  OnlineTestController.deleteQuestion,
+);
+router.get(
+  "/online-test/available-for-user",
+  verifyToken,
+  OnlineTestController.getAvailablePapersForUser,
+);
+router.post(
+  "/online-test/attempts/list",
+  verifyToken,
+  OnlineTestController.getAttempts,
+);
+router.get(
+  "/online-test/attempts/:attemptId",
+  verifyToken,
+  OnlineTestController.getAttemptDetails,
+);
+router.post(
+  "/online-test/attempts/:attemptId/evaluate",
+  verifyToken,
+  OnlineTestController.evaluateAttempt,
+);
+router.post(
+  "/online-test/attempts/grant-extra",
+  verifyToken,
+  OnlineTestController.grantExtraAttempt,
+);
+
+// Public / Candidate & Test-Taking Routes (No CRM token required for interview candidates)
+router.get(
+  "/online-test/public/paper/:testCode",
+  OnlineTestController.getPaperByTestCode,
+);
+router.post("/online-test/attempts/start", OnlineTestController.startAttempt);
+router.post(
+  "/online-test/attempts/save-answer",
+  OnlineTestController.saveAnswer,
+);
+router.post(
+  "/online-test/attempts/track-tab-switch",
+  OnlineTestController.trackTabSwitch,
+);
+router.post("/online-test/attempts/submit", OnlineTestController.submitAttempt);
+// Online Test / Assessment Module End
+
 module.exports = router;

@@ -1,0 +1,1323 @@
+/* =========================================================
+   Online Test & Assessment Module Styles (NewReports Inspired)
+   ========================================================= */
+
+.ot-container {
+  padding: 6px 2px 40px;
+  color: #1e293b;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Executive Header Card (Dark Navy-Indigo Gradient Hero) */
+.ot-header-card {
+  background: linear-gradient(135deg, #0d1c40 0%, #2b3a7c 55%, #5b69ca 100%);
+  border-radius: 16px;
+  border: none;
+  padding: 20px 26px;
+  box-shadow: 0 8px 24px rgba(13, 28, 64, 0.14);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: #ffffff;
+}
+
+.ot-header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ot-header-icon-box {
+  width: 46px;
+  height: 46px;
+  min-width: 46px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+}
+
+.ot-header-title {
+  font-size: 19px;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0;
+  letter-spacing: -0.3px;
+}
+
+.ot-header-subtitle {
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.82);
+  margin: 3px 0 0;
+  font-weight: 400;
+}
+
+.ot-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ot-portal-link-pill {
+  background: rgba(255, 255, 255, 0.13);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 10px;
+  padding: 5px 8px 5px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.ot-hero-icon-btn {
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  border-radius: 8px !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  transition: all 0.2s ease !important;
+}
+
+.ot-hero-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.26) !important;
+  border-color: rgba(255, 255, 255, 0.45) !important;
+  color: #ffffff !important;
+}
+
+.ot-btn-hero-white {
+  background: #ffffff !important;
+  border: none !important;
+  color: #0d1c40 !important;
+  border-radius: 9px !important;
+  font-weight: 600 !important;
+  font-size: 13px !important;
+  box-shadow: 0 4px 12px rgba(13, 28, 64, 0.2) !important;
+  transition: all 0.2s ease !important;
+}
+
+.ot-btn-hero-white:hover {
+  background: #f1f5f9 !important;
+  color: #0d1c40 !important;
+  transform: translateY(-1px);
+}
+
+.ot-icon-btn {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  border-radius: 8px !important;
+  border: 1px solid #e2e8f0 !important;
+  background: #ffffff !important;
+  color: #5b69ca !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  transition: all 0.2s ease !important;
+}
+
+.ot-icon-btn:hover {
+  background: #f0f3ff !important;
+  border-color: #5b69ca !important;
+  color: #5b69ca !important;
+}
+
+/* Primary & Accent Buttons (Overriding commonstyles .ant-btn-variant-solid cleanly) */
+.ot-btn-primary {
+  background: linear-gradient(135deg, #6366f1 0%, #5b69ca 100%) !important;
+  border: 1px solid #5b69ca !important;
+  color: #ffffff !important;
+  border-radius: 9px !important;
+  font-weight: 600 !important;
+  font-size: 12.5px !important;
+  box-shadow: 0 3px 10px rgba(91, 105, 202, 0.25) !important;
+  transition: all 0.2s ease !important;
+}
+
+.ot-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #4f46e5 0%, #4c58b8 100%) !important;
+  border-color: #4c58b8 !important;
+  color: #ffffff !important;
+  transform: translateY(-1px);
+  box-shadow: 0 5px 14px rgba(91, 105, 202, 0.34) !important;
+}
+
+.ot-btn-emerald {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+  border: 1px solid #059669 !important;
+  color: #ffffff !important;
+  border-radius: 9px !important;
+  font-weight: 600 !important;
+  font-size: 12.5px !important;
+  box-shadow: 0 3px 10px rgba(16, 185, 129, 0.25) !important;
+  transition: all 0.2s ease !important;
+}
+
+.ot-btn-emerald:hover:not(:disabled) {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+  border-color: #047857 !important;
+  color: #ffffff !important;
+  transform: translateY(-1px);
+  box-shadow: 0 5px 14px rgba(16, 185, 129, 0.34) !important;
+}
+
+.ot-btn-violet {
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%) !important;
+  border: 1px solid #7c3aed !important;
+  color: #ffffff !important;
+  border-radius: 9px !important;
+  font-weight: 600 !important;
+  font-size: 12.5px !important;
+  box-shadow: 0 3px 10px rgba(124, 58, 237, 0.25) !important;
+}
+
+.ot-btn-outline,
+.ot-container .ant-btn-default,
+.ot-runner-shell .ant-btn-default,
+.ot-runner-embedded .ant-btn-default,
+.ot-briefing-card .ant-btn-default,
+.ot-drawer .ant-btn-default {
+  background: #ffffff !important;
+  border: 1px solid #d5dce6 !important;
+  color: #334155 !important;
+  border-radius: 9px !important;
+  font-weight: 500 !important;
+  font-size: 12.5px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  transition: all 0.2s ease !important;
+}
+
+.ot-btn-outline:hover:not(:disabled),
+.ot-container .ant-btn-default:hover:not(:disabled),
+.ot-runner-shell .ant-btn-default:hover:not(:disabled),
+.ot-runner-embedded .ant-btn-default:hover:not(:disabled),
+.ot-briefing-card .ant-btn-default:hover:not(:disabled),
+.ot-drawer .ant-btn-default:hover:not(:disabled) {
+  border-color: #5b69ca !important;
+  color: #5b69ca !important;
+  background: #f5f7ff !important;
+  box-shadow: 0 2px 8px rgba(91, 105, 202, 0.14) !important;
+}
+
+.ot-container .ant-btn-default:disabled,
+.ot-runner-shell .ant-btn-default:disabled,
+.ot-runner-embedded .ant-btn-default:disabled {
+  background: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+  color: #94a3b8 !important;
+  box-shadow: none !important;
+}
+
+.ot-container .ant-btn-dangerous.ant-btn-default:hover:not(:disabled),
+.ot-drawer .ant-btn-dangerous.ant-btn-default:hover:not(:disabled) {
+  border-color: #ef4444 !important;
+  color: #dc2626 !important;
+  background: #fef2f2 !important;
+}
+
+/* KPI Stat Cards (NewReports presales_stat_card & mgmt_card style) */
+.ot-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 16px;
+}
+
+.ot-kpi-card {
+  background: #ffffff;
+  border-radius: 14px;
+  border: 1px solid #e8eef5;
+  padding: 16px 18px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+  transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.ot-kpi-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.ot-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07);
+}
+
+.ot-kpi-card:hover::after {
+  opacity: 1;
+}
+
+.ot-kpi-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ot-kpi-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+
+.ot-kpi-value {
+  font-size: 24px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.25;
+  letter-spacing: -0.5px;
+}
+
+.ot-kpi-icon {
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  transition: transform 0.2s ease;
+}
+
+.ot-kpi-card:hover .ot-kpi-icon {
+  transform: scale(1.06);
+}
+
+.ot-kpi-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  margin-top: 12px;
+  border-top: 1px solid #f1f5f9;
+  font-size: 11.5px;
+  color: #64748b;
+}
+
+.ot-kpi-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* KPI Themes */
+.ot-theme-indigo::after {
+  background: linear-gradient(90deg, #6366f1 0%, #4f46e5 100%);
+}
+.ot-theme-indigo .ot-kpi-icon {
+  background: #eef2ff;
+  color: #4f46e5;
+}
+.ot-theme-indigo .ot-kpi-pill {
+  background: #eef2ff;
+  color: #4f46e5;
+}
+
+.ot-theme-sky::after {
+  background: linear-gradient(90deg, #38bdf8 0%, #0284c7 100%);
+}
+.ot-theme-sky .ot-kpi-icon {
+  background: #e0f2fe;
+  color: #0284c7;
+}
+.ot-theme-sky .ot-kpi-pill {
+  background: #e0f2fe;
+  color: #0284c7;
+}
+
+.ot-theme-amber::after {
+  background: linear-gradient(90deg, #fbbf24 0%, #d97706 100%);
+}
+.ot-theme-amber .ot-kpi-icon {
+  background: #fffbeb;
+  color: #d97706;
+}
+.ot-theme-amber .ot-kpi-pill {
+  background: #fffbeb;
+  color: #d97706;
+}
+
+.ot-theme-emerald {
+  background: linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%);
+  border-color: #bbf7d0;
+}
+.ot-theme-emerald::after {
+  background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+  opacity: 1;
+}
+.ot-theme-emerald .ot-kpi-icon {
+  background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 10px rgba(16, 185, 129, 0.25);
+}
+.ot-theme-emerald .ot-kpi-value {
+  color: #047857;
+}
+.ot-theme-emerald .ot-kpi-pill {
+  background: #dcfce7;
+  color: #047857;
+}
+
+/* Segmented Tabs Bar (matching NewReports presales_preset_tabs) */
+.ot-main-card {
+  background: #ffffff;
+  border: 1px solid #e8eef5;
+  border-radius: 14px;
+  padding: 18px 22px 22px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+}
+
+.ot-tabs-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 16px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.ot-preset-tabs {
+  display: inline-flex;
+  align-items: center;
+  background: #f1f5f9;
+  padding: 4px;
+  border-radius: 10px;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.ot-preset-tab {
+  padding: 7px 15px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #64748b;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  outline: none;
+}
+
+.ot-preset-tab:hover {
+  color: #0f172a;
+}
+
+.ot-preset-tab.active {
+  background: #ffffff;
+  color: #4f46e5;
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.09);
+}
+
+.ot-tab-count-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+}
+
+.ot-preset-tab.active .ot-tab-count-badge {
+  background: #eef2ff;
+  color: #4f46e5;
+}
+
+.ot-tab-count-badge.amber {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+/* Assessment Cards Grid (Take Test Tab & Public Portal) */
+.ot-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 16px;
+}
+
+.ot-test-card {
+  background: #ffffff;
+  border: 1px solid #e8eef5;
+  border-radius: 14px;
+  padding: 18px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+  transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.ot-test-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #6366f1 0%, #4f46e5 100%);
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.ot-test-card:hover {
+  border-color: #c7d2fe;
+  box-shadow: 0 10px 24px -6px rgba(79, 70, 229, 0.14);
+  transform: translateY(-2px);
+}
+
+.ot-test-card:hover::after {
+  opacity: 1;
+}
+
+.ot-test-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ot-test-code-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: #4338ca;
+  background: #eef2ff;
+  border: 1px solid #e0e7ff;
+  padding: 3px 9px;
+  border-radius: 6px;
+  letter-spacing: 0.35px;
+  font-family: "Consolas", "Monaco", monospace;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Sleek Modern Pill Badges (Replacing clunky AntD Tags) */
+.ot-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.15px;
+  white-space: nowrap;
+}
+
+.ot-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.ot-badge-indigo {
+  background: #eef2ff;
+  color: #4338ca;
+  border: 1px solid #e0e7ff;
+}
+
+.ot-badge-violet {
+  background: #f5f3ff;
+  color: #6d28d9;
+  border: 1px solid #ede9fe;
+}
+
+.ot-badge-sky {
+  background: #f0f9ff;
+  color: #0369a1;
+  border: 1px solid #e0f2fe;
+}
+
+.ot-badge-teal {
+  background: #f0fdfa;
+  color: #0f766e;
+  border: 1px solid #ccfbf1;
+}
+
+.ot-badge-emerald {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #d1fae5;
+}
+
+.ot-badge-amber {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.ot-badge-rose {
+  background: #fff1f2;
+  color: #be123c;
+  border: 1px solid #fecdd3;
+}
+
+.ot-badge-slate {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+
+.ot-test-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 10px 0 4px 0;
+  letter-spacing: -0.2px;
+}
+
+.ot-test-desc {
+  font-size: 12.5px;
+  color: #64748b;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ot-meta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.ot-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: #334155;
+  background: #f8fafc;
+  border: 1px solid #eef2f7;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+/* Question Paper Builder Layout */
+.ot-builder-header {
+  background: #ffffff;
+  border: 1px solid #edf2f7;
+  border-radius: 14px;
+  padding: 18px 22px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.ot-builder-grid {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 992px) {
+  .ot-builder-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ot-sections-sidebar {
+  background: #ffffff;
+  border: 1px solid #e8eef5;
+  border-radius: 14px;
+  padding: 16px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+  position: sticky;
+  top: 84px;
+}
+
+.ot-section-item {
+  border: 1px solid #e8eef5;
+  border-radius: 11px;
+  padding: 11px 12px;
+  margin-bottom: 10px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  background: #ffffff;
+  position: relative;
+}
+
+.ot-section-item:hover {
+  border-color: #c7d2fe;
+  background: #fafbff;
+}
+
+.ot-section-item.active {
+  border-color: #5b69ca;
+  background: linear-gradient(135deg, #f5f7ff 0%, #eef2ff 100%);
+  box-shadow: 0 3px 10px rgba(91, 105, 202, 0.12);
+}
+
+.ot-question-card {
+  background: #ffffff;
+  border: 1px solid #e8eef5;
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ot-question-card:hover {
+  border-color: #c7d2fe;
+  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.06);
+}
+
+.ot-code-block {
+  background: #0f172a;
+  color: #e2e8f0;
+  font-family: "Consolas", "Courier New", monospace;
+  font-size: 12.5px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  margin: 10px 0;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.ot-option-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid #e8eef5;
+  background: #f8fafc;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.ot-option-preview.correct {
+  border-color: #22c55e;
+  background: #f0fdf4;
+  color: #166534;
+  font-weight: 500;
+}
+
+/* Question Type Selector Cards inside Add/Edit Question Drawer */
+.ot-qtype-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.ot-qtype-card {
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  background: #ffffff;
+  transition: all 0.18s ease;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ot-qtype-card:hover {
+  border-color: #a5b4fc;
+  background: #fafbff;
+}
+
+.ot-qtype-card.active {
+  border-color: #5b69ca;
+  background: #f5f7ff;
+  box-shadow: 0 2px 10px rgba(91, 105, 202, 0.14);
+}
+
+.ot-qtype-icon {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  border-radius: 9px;
+  background: #eef2ff;
+  color: #4f46e5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+}
+
+.ot-qtype-card.active .ot-qtype-icon {
+  background: #5b69ca;
+  color: #ffffff;
+}
+
+/* Table Action Icon Buttons */
+.ot-table-icon-btn {
+  width: 29px !important;
+  height: 29px !important;
+  min-width: 29px !important;
+  padding: 0 !important;
+  border-radius: 7px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* =========================================================
+   Online Test Runner (Exam Interface)
+   ========================================================= */
+
+.ot-runner-shell {
+  min-height: 100vh;
+  background: #f4f6fb;
+  display: flex;
+  flex-direction: column;
+}
+
+.ot-runner-embedded {
+  background: #f4f6fb;
+  border-radius: 16px;
+  border: 1px solid #e5e7eb;
+  overflow: hidden;
+  min-height: calc(100vh - 120px);
+  display: flex;
+  flex-direction: column;
+}
+
+.ot-runner-topbar {
+  background: #0d1c40;
+  color: #ffffff;
+  padding: 14px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  box-shadow: 0 4px 14px rgba(13, 28, 64, 0.16);
+}
+
+.ot-timer-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  padding: 6px 14px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-timer-badge.warning {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: #fbbf24;
+  color: #fde68a;
+}
+
+.ot-timer-badge.danger {
+  background: rgba(239, 68, 68, 0.25);
+  border-color: #f87171;
+  color: #fecaca;
+  animation: otPulse 1.2s infinite;
+}
+
+@keyframes otPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+.ot-section-tabs-bar {
+  background: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 10px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ot-section-tab-btn {
+  padding: 7px 14px;
+  border-radius: 20px;
+  font-size: 12.5px;
+  font-weight: 500;
+  border: 1px solid #e5e7eb;
+  background: #f9fafb;
+  color: #374151;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ot-section-tab-btn:hover {
+  border-color: #5b69ca;
+  color: #5b69ca;
+}
+
+.ot-section-tab-btn.active {
+  background: #5b69ca;
+  border-color: #5b69ca;
+  color: #ffffff;
+}
+
+.ot-runner-body {
+  display: grid;
+  grid-template-columns: 1fr 290px;
+  gap: 20px;
+  padding: 22px 24px;
+  max-width: 1380px;
+  width: 100%;
+  margin: 0 auto;
+  flex: 1;
+  align-items: start;
+}
+
+@media (max-width: 992px) {
+  .ot-runner-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ot-exam-question-box {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 4px 16px rgba(13, 28, 64, 0.04);
+}
+
+.ot-exam-option-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1.5px solid #e5e7eb;
+  background: #ffffff;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  margin-bottom: 10px;
+}
+
+.ot-exam-option-card:hover {
+  border-color: #8b96e4;
+  background: #fafbff;
+}
+
+.ot-exam-option-card.selected {
+  border-color: #5b69ca;
+  background: #f1f3ff;
+  box-shadow: 0 2px 10px rgba(91, 105, 202, 0.12);
+}
+
+.ot-option-letter {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #f3f4f6;
+  color: #374151;
+  font-weight: 600;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ot-exam-option-card.selected .ot-option-letter {
+  background: #5b69ca;
+  color: #ffffff;
+}
+
+.ot-palette-card {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  padding: 18px;
+  position: sticky;
+  top: 84px;
+  box-shadow: 0 4px 16px rgba(13, 28, 64, 0.04);
+}
+
+.ot-palette-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.ot-palette-btn {
+  height: 36px;
+  border-radius: 9px;
+  border: 1.5px solid #d1d5db;
+  background: #ffffff;
+  color: #374151;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+  padding: 0;
+}
+
+.ot-palette-btn.answered {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #ffffff;
+}
+
+.ot-palette-btn.review {
+  background: #7c3aed;
+  border-color: #7c3aed;
+  color: #ffffff;
+}
+
+.ot-palette-btn.current {
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #5b69ca;
+  border-color: #5b69ca;
+}
+
+.ot-palette-scroll {
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 5px 6px;
+  margin: 0 -6px;
+}
+
+/* Confirm Submission Drawer Styles */
+.ot-submit-hero {
+  background: linear-gradient(135deg, #f5f7ff 0%, #eef2ff 100%);
+  border: 1px solid #e0e7ff;
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.ot-submit-hero-icon {
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+}
+
+.ot-submit-stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.ot-submit-stat-card {
+  background: #ffffff;
+  border: 1px solid #e8eef5;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+}
+
+.ot-submit-stat-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+}
+
+.ot-submit-section-list {
+  background: #f8fafc;
+  border: 1px solid #e8eef5;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ot-submit-section-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #ffffff;
+  border: 1px solid #edf2f7;
+  border-radius: 9px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+}
+
+/* Pre-test Briefing & Candidate Portal */
+.ot-public-wrapper {
+  min-height: 100vh;
+  background: linear-gradient(180deg, #f3f5fc 0%, #eef2ff 100%);
+  padding: 28px 16px 48px;
+}
+
+.ot-briefing-card {
+  max-width: 920px;
+  margin: 0 auto;
+  background: #ffffff;
+  border-radius: 20px;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 12px 36px rgba(13, 28, 64, 0.08);
+  overflow: hidden;
+}
+
+/* Assessment Completed Screen */
+.ot-completed-card {
+  max-width: 640px;
+  margin: 18px auto;
+  background: #ffffff;
+  border-radius: 20px;
+  border: 1px solid #e8eef5;
+  box-shadow: 0 14px 38px rgba(15, 23, 42, 0.07);
+  overflow: hidden;
+  text-align: center;
+}
+
+.ot-completed-accent {
+  height: 4px;
+  background: linear-gradient(90deg, #10b981 0%, #5b69ca 100%);
+}
+
+.ot-completed-icon-wrap {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  border: 5px solid #f0fdf4;
+  color: #059669;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 14px;
+  font-size: 28px;
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.16);
+}
+
+.ot-completed-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin: 0 auto 22px;
+}
+
+.ot-completed-stat-pill {
+  background: #ffffff;
+  border: 1px solid #e8eef5;
+  border-radius: 12px;
+  padding: 11px 16px;
+  min-width: 155px;
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+.ot-completed-stat-icon {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+}
+
+.ot-completed-notice-card {
+  background: linear-gradient(135deg, #f8faff 0%, #f1f4ff 100%);
+  border: 1px solid #dfe5fb;
+  border-radius: 14px;
+  padding: 16px 18px;
+  max-width: 520px;
+  margin: 0 auto 24px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  text-align: left;
+}
+
+.ot-completed-notice-icon {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #6366f1 0%, #5b69ca 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  box-shadow: 0 4px 10px rgba(91, 105, 202, 0.24);
+}
+
+/* Tab Switch Warning Modal */
+.ot-tab-warning-modal .ant-modal-content {
+  padding: 0 !important;
+  border-radius: 16px !important;
+  overflow: hidden !important;
+  border: 1px solid #e8eef5 !important;
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18) !important;
+}
+
+.ot-tab-warning-modal .ant-modal-body {
+  padding: 0 !important;
+}
+
+.ot-tab-warning-accent {
+  height: 3.5px;
+  background: linear-gradient(90deg, #f59e0b 0%, #ef4444 100%);
+}
+
+.ot-tab-warning-body {
+  padding: 22px 22px 18px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ot-tab-warning-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 4px solid #fff7ed;
+  color: #d97706;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+  box-shadow: 0 4px 12px rgba(217, 119, 6, 0.16);
+}
+
+.ot-strike-tracker {
+  width: 100%;
+  background: #f8fafc;
+  border: 1px solid #e8eef5;
+  border-radius: 10px;
+  padding: 9px 12px;
+  margin: 10px 0 12px;
+}
+
+.ot-strike-bars {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.ot-strike-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  transition: all 0.2s ease;
+}
+
+.ot-strike-bar.used {
+  background: linear-gradient(90deg, #f59e0b 0%, #ef4444 100%);
+}
+
+.ot-tab-warning-note {
+  width: 100%;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 9px;
+  padding: 8px 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #92400e;
+  font-weight: 500;
+}
+
+.ot-tab-warning-footer {
+  padding: 12px 20px;
+  background: #f8fafc;
+  border-top: 1px solid #f1f5f9;
+}
+
+.ot-autosubmit-alert-card {
+  background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+  border: 1px solid #fecdd3;
+  border-radius: 14px;
+  padding: 14px 18px;
+  max-width: 540px;
+  margin: 0 auto 20px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  text-align: left;
+}

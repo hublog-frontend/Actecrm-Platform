@@ -2768,3 +2768,193 @@ export const getTicketsDetailsReportsCounts = async (payload) => {
     throw error;
   }
 };
+
+// ================= Online Test / Assessment APIs =================
+export const getOnlineTestDashboardStats = async () => {
+  try {
+    return await api.get(`/api/online-test/dashboard-stats`);
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const saveTestPaper = async (payload) => {
+  try {
+    return await api.post(`/api/online-test/papers`, payload);
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const getTestPapers = async (params = {}) => {
+  try {
+    return await api.get(`/api/online-test/papers`, { params });
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const getTestPaperDetails = async (paperId) => {
+  try {
+    return await api.get(`/api/online-test/papers/${paperId}`);
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const updateTestPaperStatus = async (paperId, status) => {
+  try {
+    return await api.put(`/api/online-test/papers/${paperId}/status`, {
+      status,
+    });
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const deleteTestPaper = async (paperId) => {
+  try {
+    return await api.delete(`/api/online-test/papers/${paperId}`);
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const duplicateTestPaper = async (paperId, payload = {}) => {
+  try {
+    return await api.post(
+      `/api/online-test/papers/${paperId}/duplicate`,
+      payload,
+    );
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const saveTestSection = async (payload) => {
+  try {
+    return await api.post(`/api/online-test/sections`, payload);
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const deleteTestSection = async (sectionId) => {
+  try {
+    return await api.delete(`/api/online-test/sections/${sectionId}`);
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const saveTestQuestion = async (payload) => {
+  try {
+    return await api.post(`/api/online-test/questions`, payload);
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const deleteTestQuestion = async (questionId) => {
+  try {
+    return await api.delete(`/api/online-test/questions/${questionId}`);
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const getAvailableTestsForUser = async (crmUserId) => {
+  try {
+    return await api.get(`/api/online-test/available-for-user`, {
+      params: { crm_user_id: crmUserId },
+    });
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const getTestAttemptsList = async (payload = {}) => {
+  try {
+    return await api.post(`/api/online-test/attempts/list`, payload);
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const getTestAttemptDetails = async (attemptId) => {
+  try {
+    return await api.get(`/api/online-test/attempts/${attemptId}`);
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const evaluateTestAttempt = async (attemptId, payload) => {
+  try {
+    return await api.post(
+      `/api/online-test/attempts/${attemptId}/evaluate`,
+      payload,
+    );
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const grantExtraTestAttempt = async (payload) => {
+  try {
+    return await api.post(`/api/online-test/attempts/grant-extra`, payload);
+  } catch (error) {
+    throw error;
+  }
+};
+
+// Public / Candidate endpoints (also used by CRM users taking tests)
+const publicApi = axios.create({
+  baseURL: import.meta.env.VITE_API_URL,
+  headers: {
+    "Content-Type": "application/json",
+  },
+});
+
+export const getPublicPaperByCode = async (testCode) => {
+  try {
+    return await publicApi.get(`/api/online-test/public/paper/${testCode}`);
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const startOnlineTestAttempt = async (payload) => {
+  try {
+    return await publicApi.post(`/api/online-test/attempts/start`, payload);
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const saveOnlineTestAnswer = async (payload) => {
+  try {
+    return await publicApi.post(`/api/online-test/attempts/save-answer`, payload);
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const trackOnlineTestTabSwitch = async (attemptId) => {
+  try {
+    return await publicApi.post(
+      `/api/online-test/attempts/track-tab-switch`,
+      { attempt_id: attemptId },
+    );
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const submitOnlineTestAttempt = async (payload) => {
+  try {
+    return await publicApi.post(`/api/online-test/attempts/submit`, payload);
+  } catch (error) {
+    throw error;
+  }
+};

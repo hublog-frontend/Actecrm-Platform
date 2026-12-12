@@ -57,6 +57,9 @@ import Marketing from "../Marketing/Marketing";
 import ServerAcknowledge from "../Server/ServerAcknowledge";
 //New Reports
 import NewReports from "../NewReports/NewReports";
+import OnlineTestPortal from "../OnlineTest/OnlineTestPortal";
+import CandidateTestPage from "../OnlineTest/CandidateTestPage";
+import CrmUserTestPage from "../OnlineTest/CrmUserTestPage";
 
 const { Sider, Content, Header } = Layout;
 
@@ -84,8 +87,15 @@ export default function Pages() {
       lowerPath === "/claim-success" ||
       lowerPath.startsWith("/acknowledge-class-completion") ||
       lowerPath.startsWith("/acknowledge-server-request") ||
-      lowerPath === "/helpdesk"
+      lowerPath === "/helpdesk" ||
+      lowerPath === "/online-test" ||
+      lowerPath.startsWith("/online-test/")
     );
+  };
+
+  const isFullScreenPrivateRoute = (path) => {
+    const lowerPath = path.toLowerCase();
+    return lowerPath.startsWith("/take-assessment/");
   };
 
   // Token expiration listener
@@ -119,6 +129,11 @@ export default function Pages() {
     }
 
     // Private routes → token exists
+    if (isFullScreenPrivateRoute(path)) {
+      setShowSidebar(false);
+      return;
+    }
+
     setShowSidebar(true);
   }, [location.pathname, navigate]);
 
@@ -201,6 +216,22 @@ export default function Pages() {
           element={<ServerAcknowledge />}
         />
         <Route path="/helpdesk" element={<Helpdesk />} />
+        <Route path="/online-test" element={<CandidateTestPage />} />
+        <Route path="/online-test/:testCode" element={<CandidateTestPage />} />
+      </Routes>
+    );
+  }
+
+  // Full-screen private layout (e.g., CRM User taking an assessment without sidebar)
+  if (isFullScreenPrivateRoute(location.pathname)) {
+    const token = localStorage.getItem("AccessToken");
+    if (!token) return null;
+    return (
+      <Routes>
+        <Route
+          path="/take-assessment/:testCode"
+          element={<CrmUserTestPage />}
+        />
       </Routes>
     );
   }
@@ -313,6 +344,7 @@ export default function Pages() {
             <Route element={<Marketing />} path="/whatsapp-campaigns" />
             <Route element={<Marketing />} path="/marketing/campaigns" />
             <Route element={<NewReports />} path="/newreports" />
+            <Route element={<OnlineTestPortal />} path="/assessments" />
             <Route element={<Navigate to={"/dashboard"} />} path="*" />
           </Routes>
         </Content>

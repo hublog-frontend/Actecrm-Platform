@@ -1043,61 +1043,177 @@
   width: 97%;
 }
 /* common delete modal styles */
+.common_deletemodal_root .ant-modal-content {
+  padding: 0 !important;
+  border-radius: 14px !important;
+  overflow: hidden !important;
+  border: 1px solid #e8eef5;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.16) !important;
+  position: relative;
+}
+
+.common_deletemodal_accent {
+  height: 3px;
+  background: linear-gradient(90deg, #fb7185 0%, #e11d48 100%);
+}
+
+.common_deletemodal_closebtn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.18s ease;
+}
+
+.common_deletemodal_closebtn:hover {
+  border-color: #5b69ca !important;
+  color: #5b69ca !important;
+  background: #f5f7ff !important;
+}
+
 .common_deletemodalContainer {
-  margin-top: 12px;
+  padding: 18px 20px 14px;
   display: flex;
   justify-content: center;
   align-items: center;
   flex-direction: column;
 }
+
 .common_deletemodal_iconContainer {
   border-radius: 50%;
-  width: 50px;
-  height: 50px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: #fde2e2;
+  background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+  border: 3px solid #fff5f6;
+  box-shadow: 0 4px 12px rgba(225, 29, 72, 0.14);
 }
+
 .common_deletemodal_confirmdeletetext {
-  font-weight: 600;
-  margin-top: 12px !important;
-  font-size: 16px;
-}
-.common_deletemodal_text {
-  color: gray;
-  margin-top: 6px !important;
-  line-height: 24px !important;
+  font-weight: 700;
+  margin-top: 10px !important;
+  font-size: 15.5px;
+  color: #0f172a;
+  letter-spacing: -0.2px;
   text-align: center;
 }
+
+.common_deletemodal_itemchip {
+  display: inline-block;
+  max-width: 100%;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.common_deletemodal_text {
+  color: #475569;
+  font-size: 12.5px;
+  margin-top: 6px !important;
+  line-height: 1.45 !important;
+  text-align: center;
+}
+
+.common_deletemodal_warningbox {
+  width: 100%;
+  margin-top: 10px;
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  border-radius: 8px;
+  padding: 7px 10px;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  text-align: left;
+  font-size: 11.5px;
+  color: #be123c;
+  font-weight: 500;
+}
+
 .common_deletemodal_footerContainer {
   display: flex;
-  margin-top: 22px;
-  gap: 24px;
+  gap: 8px;
+  padding: 11px 18px;
+  background: #f8fafc;
+  border-top: 1px solid #f1f5f9;
 }
+
 .common_deletemodal_cancelbutton {
-  width: 85px;
+  flex: 1;
+  height: 34px !important;
   display: flex;
   justify-content: center;
   align-items: center;
+  background: #ffffff !important;
+  border: 1px solid #d5dce6 !important;
+  color: #334155 !important;
+  border-radius: 8px !important;
+  font-weight: 600 !important;
+  font-size: 12.5px !important;
+  transition: all 0.2s ease !important;
 }
-.common_deletemodal_cancelbutton:hover {
+
+.common_deletemodal_cancelbutton:hover:not(:disabled) {
   border-color: #5b69ca !important;
   color: #5b69ca !important;
+  background: #f5f7ff !important;
 }
+
 .common_deletemodal_deletebutton {
-  width: 85px;
+  flex: 1;
+  height: 34px !important;
   display: flex;
   justify-content: center;
   align-items: center;
+  background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%) !important;
+  border: 1px solid #e11d48 !important;
+  color: #ffffff !important;
+  border-radius: 8px !important;
+  font-weight: 600 !important;
+  font-size: 12.5px !important;
+  box-shadow: 0 3px 10px rgba(225, 29, 72, 0.22) !important;
+  transition: all 0.2s ease !important;
 }
+
+.common_deletemodal_deletebutton:hover:not(:disabled) {
+  background: linear-gradient(135deg, #e11d48 0%, #be123c 100%) !important;
+  border-color: #be123c !important;
+  color: #ffffff !important;
+  transform: translateY(-1px);
+  box-shadow: 0 5px 14px rgba(225, 29, 72, 0.32) !important;
+}
+
 .common_deletemodal_loading_deletebutton {
-  width: 85px;
+  flex: 1;
+  height: 34px !important;
   display: flex;
   justify-content: center;
   align-items: center;
+  background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%) !important;
+  border: 1px solid #e11d48 !important;
+  border-radius: 8px !important;
   cursor: not-allowed;
-  opacity: 0.7;
+  opacity: 0.78;
 }
 
 /* antd multiselect styles */

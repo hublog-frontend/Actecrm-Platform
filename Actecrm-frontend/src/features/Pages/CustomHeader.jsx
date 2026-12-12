@@ -793,7 +793,10 @@ Course Advisor
                                             : location.pathname === "/tickets"
                                               ? "Tickets"
                                               : location.pathname ===
-                                                  "/settings"
+                                                  "/assessments"
+                                                ? "Assessments"
+                                                : location.pathname ===
+                                                    "/settings"
                                                 ? "Settings"
                                                 : location.pathname ===
                                                       "/reports" ||

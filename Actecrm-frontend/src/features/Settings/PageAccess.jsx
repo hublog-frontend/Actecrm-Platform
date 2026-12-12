@@ -61,6 +61,7 @@ import {
   storePlacementModulePermissionList,
   storeMarketingModulePermissionList,
   storeCommonModulePermissionList,
+  storeAssessmentModulePermissionList,
 } from "../Redux/Slice";
 import CommonDeleteModal from "../Common/CommonDeleteModal";
 import CommonSelectField from "../Common/CommonSelectField";
@@ -78,6 +79,9 @@ export default function PageAccess({
   const rolesData = useSelector((state) => state.rolelist);
   const roleSearchValue = useSelector((state) => state.rolesearchvalue);
   const usersData = useSelector((state) => state.userslist);
+  const assessmentModulePermissionData = useSelector(
+    (state) => state.assessmentmodulepermissionlist,
+  );
   const commonModulePermissionData = useSelector(
     (state) => state.commonmodulepermissionlist,
   );
@@ -416,6 +420,19 @@ export default function PageAccess({
       );
       dispatch(storeCommonModulePermissionList(updatedCommonPermissions));
 
+      //assessment module
+      const updatedAssessmentPermissions = (
+        assessmentModulePermissionData || []
+      ).map((lp) => ({
+        ...lp,
+        checked: role_permissions.some(
+          (rp) => rp.permission_id === lp.permission_id,
+        ),
+      }));
+      dispatch(
+        storeAssessmentModulePermissionList(updatedAssessmentPermissions),
+      );
+
       //dashboard module
       const updatedDashboardPermissions = (
         dashboardModulePermissionData || []
@@ -622,6 +639,7 @@ export default function PageAccess({
   const handleInsertRolePermissions = async () => {
     const merged = [
       ...commonModulePermissionData,
+      ...assessmentModulePermissionData,
       ...dashboardModulePermissionData,
       ...leadsModulePermissionData,
       ...leadFollowupModulePermissionData,
@@ -2028,6 +2046,47 @@ export default function PageAccess({
               })}
             </Row>
           </div>
+
+          <Divider className="settings_addgroupdrawer_divider" />
+          <p className="settings_permission_subheading">Assessment Page</p>
+          <div className="settings_permission_rowcontainer">
+            <Row>
+              {assessmentModulePermissionData.map((item) => {
+                return (
+                  <Col
+                    span={8}
+                    style={{
+                      marginTop: "16px",
+                    }}
+                  >
+                    <Checkbox
+                      className="settings_pageaccess_checkbox"
+                      checked={item.checked}
+                      onChange={(e) => {
+                        const { checked } = e.target;
+                        const updateItem = assessmentModulePermissionData.map(
+                          (i) => {
+                            if (i.permission_id === item.permission_id) {
+                              return { ...i, checked: checked };
+                            } else {
+                              return { ...i };
+                            }
+                          },
+                        );
+                        console.log("updateItem", updateItem);
+                        dispatch(
+                          storeAssessmentModulePermissionList(updateItem),
+                        );
+                      }}
+                    >
+                      {item.permission_name}
+                    </Checkbox>{" "}
+                  </Col>
+                );
+              })}
+            </Row>
+          </div>
+
           <div className="leadmanager_tablefiler_footer">
             <div className="leadmanager_submitlead_buttoncontainer">
               {permissionButtonLoading ? (

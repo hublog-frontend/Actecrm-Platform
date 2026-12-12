@@ -161,6 +161,17 @@ const commonModulePermissionListSlice = createSlice({
   },
 });
 
+const assessmentModulePermissionListSlice = createSlice({
+  name: "assessmentmodulepermissionlist",
+  initialState,
+  reducers: {
+    storeAssessmentModulePermissionList(state, action) {
+      state = action.payload;
+      return state;
+    },
+  },
+});
+
 const dashboardModulePermissionListSlice = createSlice({
   name: "dashboardmodulepermissionlist",
   initialState,
@@ -572,6 +583,8 @@ export const { storeRoleSearchValue } = roleSearchValueSlice.actions;
 export const { storePermissionsList } = permissionsListSlice.actions;
 export const { storeCommonModulePermissionList } =
   commonModulePermissionListSlice.actions;
+export const { storeAssessmentModulePermissionList } =
+  assessmentModulePermissionListSlice.actions;
 export const { storeDashboardModulePermissionList } =
   dashboardModulePermissionListSlice.actions;
 export const { storeLeadsModulePermissionList } =
@@ -643,6 +656,8 @@ export const downlineUsersReducer = downlineUsersSlice.reducer;
 export const userPermissionsReducer = userPermissionsSlice.reducer;
 export const commonModulePermissionListReducer =
   commonModulePermissionListSlice.reducer;
+export const assessmentModulePermissionListReducer =
+  assessmentModulePermissionListSlice.reducer;
 export const dashboardModulePermissionListReducer =
   dashboardModulePermissionListSlice.reducer;
 export const leadsModulePermissionListReducer =
