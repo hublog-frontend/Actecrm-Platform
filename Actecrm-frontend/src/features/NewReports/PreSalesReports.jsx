@@ -36,7 +36,9 @@ import {
   FiCheckCircle,
   FiFileText,
   FiTable,
+  FiBarChart2,
 } from "react-icons/fi";
+import PreSalesDetailsReport from "./PreSalesDetailsReport";
 import { TbReportAnalytics, TbTargetArrow } from "react-icons/tb";
 import { HiOutlineSparkles, HiOutlineAcademicCap } from "react-icons/hi2";
 import {
@@ -3590,6 +3592,7 @@ export default function PreSalesReports({
   const [selectedBranchId, setSelectedBranchId] = useState(null);
   const [filterBranchOptions, setFilterBranchOptions] = useState([]);
 
+  const [activeTab, setActiveTab] = useState("summary"); // "summary" | "detailed"
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -3809,6 +3812,49 @@ export default function PreSalesReports({
         user_ids: fallbackUserIds,
       });
     }
+  };
+
+  const handleSwitchTab = (nextTab, updatedFilters = null) => {
+    if (nextTab === "summary" && updatedFilters) {
+      const nextDates =
+        Array.isArray(updatedFilters.selectedDates) &&
+        updatedFilters.selectedDates.length === 2
+          ? updatedFilters.selectedDates
+          : selectedDates;
+      const nextReg =
+        updatedFilters.selectedRegionId !== undefined
+          ? updatedFilters.selectedRegionId
+          : selectedRegionId;
+      const nextBranch =
+        updatedFilters.selectedBranchId !== undefined
+          ? updatedFilters.selectedBranchId
+          : selectedBranchId;
+      const nextUsers = Array.isArray(updatedFilters.selectedUserId)
+        ? updatedFilters.selectedUserId
+        : [];
+
+      setSelectedDates(nextDates);
+      setSelectedRegionId(nextReg);
+      setSelectedBranchId(nextBranch);
+      selectedUserIdRef.current = nextUsers;
+      prevSelectedUserIdRef.current = JSON.stringify(nextUsers);
+      setSelectedUserId(nextUsers);
+
+      if (nextReg) {
+        getBranchesData(nextReg);
+      } else {
+        setFilterBranchOptions([]);
+      }
+
+      fetchSalesUsersData({
+        startDate: nextDates?.[0],
+        endDate: nextDates?.[1],
+        regionId: nextReg,
+        branchId: nextBranch,
+        user_ids: nextUsers,
+      });
+    }
+    setActiveTab(nextTab);
   };
 
   const fetchPreSalesData = (overrides = {}) => {
@@ -4863,12 +4909,27 @@ export default function PreSalesReports({
     ? roleRegionConfig.viewUserId
     : "";
 
+  if (activeTab === "detailed") {
+    return (
+      <PreSalesDetailsReport
+        onBack={onBack}
+        onSwitchTab={handleSwitchTab}
+        summaryStartAndEndDate={selectedDates}
+        saleRoleId={saleRoleId}
+        roleIds={roleIds}
+        initialRegionId={selectedRegionId}
+        initialBranchId={selectedBranchId}
+        initialSelectedUsers={selectedUserId}
+      />
+    );
+  }
+
   return (
     <div className="presales_report_wrapper">
       {/* ====================================================================
           1. Header & Controls
           ==================================================================== */}
-      <div className="presales_header_card">
+      <div className="presales_header_card" style={{ marginBottom: 14 }}>
         <div className="presales_header_left">
           {onBack && (
             <Tooltip placement="top" title="Back to Summary">
@@ -4930,6 +4991,28 @@ export default function PreSalesReports({
             </Button>
           </Tooltip>
         </div>
+      </div>
+
+      {/* ====================================================================
+          Pre-Sales Top-Level Tabs: Summary | Detailed
+          ==================================================================== */}
+      <div className="accounts_main_tabs_bar">
+        <button
+          type="button"
+          className="accounts_main_tab_btn active"
+          onClick={() => setActiveTab("summary")}
+        >
+          <FiBarChart2 size={15} />
+          <span>Summary</span>
+        </button>
+        <button
+          type="button"
+          className="accounts_main_tab_btn"
+          onClick={() => setActiveTab("detailed")}
+        >
+          <FiFileText size={15} />
+          <span>Detailed</span>
+        </button>
       </div>
 
       {/* ====================================================================

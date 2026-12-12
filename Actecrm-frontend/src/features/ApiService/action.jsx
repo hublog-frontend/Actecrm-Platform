@@ -2643,6 +2643,18 @@ export const getPreSalesReportsCounts = async (payload) => {
   }
 };
 
+export const getPreSalesDetailsReportsCounts = async (payload) => {
+  try {
+    const response = await api.post(
+      `/api/getPreSalesDetailsReportsCounts`,
+      payload,
+    );
+    return response;
+  } catch (error) {
+    throw error;
+  }
+};
+
 export const getNewReportsSummaryCounts = async (payload) => {
   try {
     const response = await api.post(

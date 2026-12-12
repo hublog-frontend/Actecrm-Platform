@@ -3288,455 +3288,295 @@ const ReportModel = {
     region,
   ) => {
     try {
-      const bucketCountQueryParams = [];
-      const openLeadsCountQueryParams = [];
-      const followupQueryParams = [];
-      const assignAndAwaitingParam = [];
-      const consignedParam = [];
-      const userWiseQueryParams = [];
-      const followupsNewQueryParams = [];
+      const hasDateRange = Boolean(start_date && end_date);
+      const hasUserFilter = Array.isArray(user_ids) && user_ids.length > 0;
+      const userPlaceholders = hasUserFilter
+        ? user_ids.map(() => "?").join(", ")
+        : "";
 
-      let dateFilterAll = "1 = 1";
-      let dateFilterInterested = "1 = 1";
-      let dateFilterFollwUp = "1 = 1";
-      let dateReAsign = "1 = 1";
+      const appendUserBranchRegion = (
+        sql,
+        params,
+        {
+          withReassignAck = false,
+          includeUserFilter = true,
+          userCol = "l.assigned_to",
+          branchCol = "aub.id",
+          regionCol = "aur.id",
+        } = {},
+      ) => {
+        let out = sql;
+        if (includeUserFilter && hasUserFilter) {
+          out += ` AND ${userCol} IN (${userPlaceholders})`;
+          if (withReassignAck) {
+            out += ` AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`;
+          }
+          params.push(...user_ids);
+        }
+        if (branch) {
+          out += ` AND ${branchCol} = ?`;
+          params.push(branch);
+        }
+        if (region) {
+          out += ` AND ${regionCol} = ?`;
+          params.push(region);
+        }
+        return out;
+      };
 
-      if (start_date && end_date) {
-        dateFilterAll =
-          "l.created_date >= ? AND l.created_date < DATE_ADD(?, INTERVAL 1 DAY)";
-        dateFilterInterested =
-          "(lh.next_follow_up_date >= ? AND lh.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY) OR lh.today_followup_date >= ? AND lh.today_followup_date < DATE_ADD(?, INTERVAL 1 DAY))";
+      const dateFilterCreated = hasDateRange
+        ? "l.created_date >= ? AND l.created_date < DATE_ADD(?, INTERVAL 1 DAY)"
+        : "1 = 1";
+      const dateFilterInterested = hasDateRange
+        ? "(lh.next_follow_up_date >= ? AND lh.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY) OR lh.today_followup_date >= ? AND lh.today_followup_date < DATE_ADD(?, INTERVAL 1 DAY))"
+        : "1 = 1";
+      const dateFilterFollowup = hasDateRange
+        ? "AND CAST(lf.next_follow_up_date AS DATE) BETWEEN ? AND ?"
+        : "";
+      const dateFilterReassign = hasDateRange
+        ? "l.re_assigned_date >= ? AND l.re_assigned_date < DATE_ADD(?, INTERVAL 1 DAY)"
+        : "1 = 1";
 
-        dateFilterFollwUp = `AND CAST(lf.next_follow_up_date AS DATE) BETWEEN ? AND ?`;
+      // 1A. Created-date scoped bucket counts (eliminates full-table scan & global history GROUP BY)
+      const createdBucketParams = hasDateRange
+        ? [start_date, end_date, start_date, end_date]
+        : [];
+      const maxLhScopeClause = hasDateRange
+        ? `INNER JOIN lead_master AS lm ON lm.id = lfh.lead_id
+           WHERE lm.created_date >= ? AND lm.created_date < DATE_ADD(?, INTERVAL 1 DAY)`
+        : "";
 
-        dateReAsign = ` l.re_assigned_date >= ? AND l.re_assigned_date < DATE_ADD(?, INTERVAL 1 DAY)`;
-        // all_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // valid_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // validated_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // need_screening (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // junk_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // eligible_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        bucketCountQueryParams.push(start_date, end_date);
-        bucketCountQueryParams.push(start_date, end_date);
-        bucketCountQueryParams.push(start_date, end_date);
-        bucketCountQueryParams.push(start_date, end_date);
-        bucketCountQueryParams.push(start_date, end_date);
-        bucketCountQueryParams.push(start_date, end_date);
-
-        bucketCountQueryParams.push(start_date, end_date);
-        bucketCountQueryParams.push(start_date, end_date);
-        bucketCountQueryParams.push(start_date, end_date);
-        bucketCountQueryParams.push(start_date, end_date);
-        bucketCountQueryParams.push(start_date, end_date);
-        bucketCountQueryParams.push(start_date, end_date);
-        bucketCountQueryParams.push(start_date, end_date);
-        bucketCountQueryParams.push(start_date, end_date);
-        // communicated_eligible_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // not_communicated_eligible_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // no_response_eligible_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // interested_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // joinings (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // super_hot (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // hot (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // warm (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // cold (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // dormant (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // not_interested (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // follow_up
-        bucketCountQueryParams.push(start_date, end_date, start_date, end_date);
-        // Sales Ready (4)
-        bucketCountQueryParams.push(start_date, end_date, start_date, end_date);
-        // Highly Interested (4)
-        bucketCountQueryParams.push(start_date, end_date, start_date, end_date);
-        // Interested (4)
-        bucketCountQueryParams.push(start_date, end_date, start_date, end_date);
-        // Exploring (4)
-        bucketCountQueryParams.push(start_date, end_date, start_date, end_date);
-        // Not Responding (4)
-        bucketCountQueryParams.push(start_date, end_date, start_date, end_date);
-        // Not Interested (4)
-        bucketCountQueryParams.push(start_date, end_date, start_date, end_date);
-        // open_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        bucketCountQueryParams.push(start_date, end_date);
-        bucketCountQueryParams.push(start_date, end_date);
-        bucketCountQueryParams.push(start_date, end_date);
-        bucketCountQueryParams.push(start_date, end_date);
-        bucketCountQueryParams.push(start_date, end_date);
-        bucketCountQueryParams.push(start_date, end_date);
-
-        openLeadsCountQueryParams.push(start_date, end_date);
-
-        followupQueryParams.push(start_date, end_date);
-        followupsNewQueryParams.push(start_date, end_date);
-
-        assignAndAwaitingParam.push(start_date, end_date);
-        assignAndAwaitingParam.push(start_date, end_date);
-        assignAndAwaitingParam.push(start_date, end_date);
-        consignedParam.push(start_date, end_date);
-      }
-
-      let bucketCountQuery = `SELECT 
-          IFNULL(SUM(CASE WHEN ${dateFilterAll} THEN 1 ELSE 0 END), 0) as all_leads,
-          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as valid_leads,
-          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as validated_leads,
-          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name = 'Data Incorrect' OR l.primary_course_id IS NULL OR l.lead_type_id IS NULL) AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as need_screening,
-          IFNULL(SUM(CASE WHEN ls.name = 'Dormant' AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as junk_leads,
-          IFNULL(SUM(CASE WHEN l.lead_type_id = 4 AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as website_leads,
-          IFNULL(SUM(CASE WHEN l.lead_type_id = 1 AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as 'call',
-          IFNULL(SUM(CASE WHEN l.lead_type_id = 2 AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as direct,
-          IFNULL(SUM(CASE WHEN l.lead_type_id = 3 AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as live_chat,
-          IFNULL(SUM(CASE WHEN l.lead_type_id = 4 AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as website,
-          IFNULL(SUM(CASE WHEN l.lead_type_id = 5 AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as smo,
-          IFNULL(SUM(CASE WHEN l.lead_type_id = 6 AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as reference,
-          IFNULL(SUM(CASE WHEN l.lead_sub_source = 1 AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as ivr,
-          IFNULL(SUM(CASE WHEN l.lead_sub_source = 2 AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as branch,
-          IFNULL(SUM(CASE WHEN l.lead_sub_source = 3 AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as enquiry_form,
-          IFNULL(SUM(CASE WHEN l.lead_sub_source = 4 AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as whatsapp_website,
-          IFNULL(SUM(CASE WHEN l.lead_sub_source = 5 AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as instant_form,
-          IFNULL(SUM(CASE WHEN l.lead_sub_source = 6 AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as 'call_sub',
-          IFNULL(SUM(CASE WHEN l.lead_sub_source = 7 AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as whatsapp_smo,
-          IFNULL(SUM(CASE WHEN l.lead_sub_source = 8 AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as google_ads,
-
-
-
-          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name IS NULL OR cm1.name != 'Data Incorrect') AND ${dateFilterAll} AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL THEN 1 ELSE 0 END), 0) as eligible_leads,
-
-          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name IS NULL OR cm1.name != 'Data Incorrect') AND ${dateFilterAll} AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL AND (cm.name = 'Communicated' OR cm.name IS NULL) THEN 1 ELSE 0 END), 0) as communicated_eligible_leads,
-
-          IFNULL(SUM(CASE WHEN (ls.name = 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name IS NULL OR cm1.name NOT IN ('Data Incorrect', 'Data Correct But No Response')) AND ${dateFilterAll} AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL AND (cm.name = 'Not Communicated' OR cm.name IS NULL) THEN 1 ELSE 0 END), 0) as not_communicated_eligible_leads,
-          
-          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name IS NULL OR cm1.name NOT IN ('Data Incorrect', 'Incorrect Data')) AND ${dateFilterAll} AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL AND (cm.name = 'Not Communicated' OR cm.name IS NULL) AND cm1.name = 'Data Correct But No Response' THEN 1 ELSE 0 END), 0) as no_response_eligible_leads,
-
-
-          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as interested_leads,
-          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Super Hot' AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as super_hot,
-          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Hot' AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as hot,
-          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Warm' AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as warm,
-          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Cold' AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as cold,
-          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Dormant' AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as dormant,
-          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Not Interested' AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as not_interested,
-          IFNULL(SUM(CASE WHEN lh.is_updated = 0 AND c.id IS NULL AND ${dateFilterInterested} THEN 1 ELSE 0 END), 0) as followup_leads,
-          IFNULL(SUM(CASE WHEN lh.is_updated = 0 AND c.id IS NULL AND ula.name = 'Sales Ready' AND ${dateFilterInterested} THEN 1 ELSE 0 END), 0) as sales_ready_leads,
-          IFNULL(SUM(CASE WHEN lh.is_updated = 0 AND c.id IS NULL AND ula.name = 'Highly Interested' AND ${dateFilterInterested} THEN 1 ELSE 0 END), 0) as highly_interested_leads,
-          IFNULL(SUM(CASE WHEN lh.is_updated = 0 AND c.id IS NULL AND ula.name = 'Interested' AND ${dateFilterInterested} THEN 1 ELSE 0 END), 0) as followup_interested_leads,
-          IFNULL(SUM(CASE WHEN lh.is_updated = 0 AND c.id IS NULL AND ula.name = 'Exploring' AND ${dateFilterInterested} THEN 1 ELSE 0 END), 0) as exploring_leads,
-          IFNULL(SUM(CASE WHEN lh.is_updated = 0 AND c.id IS NULL AND ula.name = 'Not Responding' AND ${dateFilterInterested} THEN 1 ELSE 0 END), 0) as not_responding_leads,
-          IFNULL(SUM(CASE WHEN lh.is_updated = 0 AND c.id IS NULL AND ula.name = 'Not Interested' AND ${dateFilterInterested} THEN 1 ELSE 0 END), 0) as not_interested_leads,
-          IFNULL(SUM(CASE WHEN c.id IS NOT NULL AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as joinings,
-
-          IFNULL(SUM(CASE WHEN l.domain_origin = 'acte.in' AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as 'acte.in',
-          IFNULL(SUM(CASE WHEN l.domain_origin = 'learnovita.com' AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as 'learnovita.com',
-          IFNULL(SUM(CASE WHEN l.domain_origin = 'acte.co.in' AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as 'acte.co.in',
-          IFNULL(SUM(CASE WHEN l.domain_origin = 'acte.courses' AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as 'acte.courses',
-          IFNULL(SUM(CASE WHEN l.domain_origin = 'Google Ads' AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as 'Google Ads',
-          IFNULL(SUM(CASE WHEN l.domain_origin = 'careerfast.in' AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as 'careerfast.in'
-          
+      let createdBucketQuery = `
+        SELECT
+          COUNT(*) AS all_leads,
+          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) THEN 1 ELSE 0 END), 0) AS valid_leads,
+          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) THEN 1 ELSE 0 END), 0) AS validated_leads,
+          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name = 'Data Incorrect' OR l.primary_course_id IS NULL OR l.lead_type_id IS NULL) THEN 1 ELSE 0 END), 0) AS need_screening,
+          IFNULL(SUM(CASE WHEN ls.name = 'Dormant' THEN 1 ELSE 0 END), 0) AS junk_leads,
+          IFNULL(SUM(CASE WHEN l.lead_type_id = 4 THEN 1 ELSE 0 END), 0) AS website_leads,
+          IFNULL(SUM(CASE WHEN l.lead_type_id = 1 THEN 1 ELSE 0 END), 0) AS 'call',
+          IFNULL(SUM(CASE WHEN l.lead_type_id = 2 THEN 1 ELSE 0 END), 0) AS direct,
+          IFNULL(SUM(CASE WHEN l.lead_type_id = 3 THEN 1 ELSE 0 END), 0) AS live_chat,
+          IFNULL(SUM(CASE WHEN l.lead_type_id = 4 THEN 1 ELSE 0 END), 0) AS website,
+          IFNULL(SUM(CASE WHEN l.lead_type_id = 5 THEN 1 ELSE 0 END), 0) AS smo,
+          IFNULL(SUM(CASE WHEN l.lead_type_id = 6 THEN 1 ELSE 0 END), 0) AS reference,
+          IFNULL(SUM(CASE WHEN l.lead_sub_source = 1 THEN 1 ELSE 0 END), 0) AS ivr,
+          IFNULL(SUM(CASE WHEN l.lead_sub_source = 2 THEN 1 ELSE 0 END), 0) AS branch,
+          IFNULL(SUM(CASE WHEN l.lead_sub_source = 3 THEN 1 ELSE 0 END), 0) AS enquiry_form,
+          IFNULL(SUM(CASE WHEN l.lead_sub_source = 4 THEN 1 ELSE 0 END), 0) AS whatsapp_website,
+          IFNULL(SUM(CASE WHEN l.lead_sub_source = 5 THEN 1 ELSE 0 END), 0) AS instant_form,
+          IFNULL(SUM(CASE WHEN l.lead_sub_source = 6 THEN 1 ELSE 0 END), 0) AS 'call_sub',
+          IFNULL(SUM(CASE WHEN l.lead_sub_source = 7 THEN 1 ELSE 0 END), 0) AS whatsapp_smo,
+          IFNULL(SUM(CASE WHEN l.lead_sub_source = 8 THEN 1 ELSE 0 END), 0) AS google_ads,
+          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name IS NULL OR cm1.name != 'Data Incorrect') AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL THEN 1 ELSE 0 END), 0) AS eligible_leads,
+          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name IS NULL OR cm1.name != 'Data Incorrect') AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL AND (cm.name = 'Communicated' OR cm.name IS NULL) THEN 1 ELSE 0 END), 0) AS communicated_eligible_leads,
+          IFNULL(SUM(CASE WHEN (ls.name = 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name IS NULL OR cm1.name NOT IN ('Data Incorrect', 'Data Correct But No Response')) AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL AND (cm.name = 'Not Communicated' OR cm.name IS NULL) THEN 1 ELSE 0 END), 0) AS not_communicated_eligible_leads,
+          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name IS NULL OR cm1.name NOT IN ('Data Incorrect', 'Incorrect Data')) AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL AND (cm.name = 'Not Communicated' OR cm.name IS NULL) AND cm1.name = 'Data Correct But No Response' THEN 1 ELSE 0 END), 0) AS no_response_eligible_leads,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL THEN 1 ELSE 0 END), 0) AS interested_leads,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Super Hot' THEN 1 ELSE 0 END), 0) AS super_hot,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Hot' THEN 1 ELSE 0 END), 0) AS hot,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Warm' THEN 1 ELSE 0 END), 0) AS warm,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Cold' THEN 1 ELSE 0 END), 0) AS cold,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Dormant' THEN 1 ELSE 0 END), 0) AS dormant,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Not Interested' THEN 1 ELSE 0 END), 0) AS not_interested,
+          IFNULL(SUM(CASE WHEN c.id IS NOT NULL THEN 1 ELSE 0 END), 0) AS joinings,
+          IFNULL(SUM(CASE WHEN l.domain_origin = 'acte.in' THEN 1 ELSE 0 END), 0) AS 'acte.in',
+          IFNULL(SUM(CASE WHEN l.domain_origin = 'learnovita.com' THEN 1 ELSE 0 END), 0) AS 'learnovita.com',
+          IFNULL(SUM(CASE WHEN l.domain_origin = 'acte.co.in' THEN 1 ELSE 0 END), 0) AS 'acte.co.in',
+          IFNULL(SUM(CASE WHEN l.domain_origin = 'acte.courses' THEN 1 ELSE 0 END), 0) AS 'acte.courses',
+          IFNULL(SUM(CASE WHEN l.domain_origin = 'Google Ads' THEN 1 ELSE 0 END), 0) AS 'Google Ads',
+          IFNULL(SUM(CASE WHEN l.domain_origin = 'careerfast.in' THEN 1 ELSE 0 END), 0) AS 'careerfast.in'
         FROM lead_master AS l
         LEFT JOIN users AS au ON au.user_id = l.assigned_to
-        left join branches as brss on brss.id = l.assigned_branch_id
-        left join region as regn on regn.id = brss.region_id
         LEFT JOIN branches AS aub ON aub.id = au.branch_id
         LEFT JOIN region AS aur ON aur.id = aub.region_id
         LEFT JOIN customers AS c ON c.lead_id = l.id
         LEFT JOIN (
-          SELECT lead_id, MAX(id) AS max_id, MAX(CASE WHEN is_updated = 1 THEN id END) AS max_updated_id
-          FROM lead_follow_up_history 
-          GROUP BY lead_id
+          SELECT lfh.lead_id, MAX(lfh.id) AS max_id, MAX(CASE WHEN lfh.is_updated = 1 THEN lfh.id END) AS max_updated_id
+          FROM lead_follow_up_history AS lfh
+          ${maxLhScopeClause}
+          GROUP BY lfh.lead_id
         ) AS max_lh ON max_lh.lead_id = l.id
         LEFT JOIN lead_follow_up_history AS lh ON lh.id = max_lh.max_id
         LEFT JOIN lead_follow_up_history AS luh ON luh.id = max_lh.max_updated_id
-        LEFT JOIN lead_action AS ula ON ula.id = luh.lead_action_id
         LEFT JOIN communication_master AS cm ON luh.communication_status = cm.id
         LEFT JOIN contact_mode AS cm1 ON luh.contact_mode = cm1.id
         LEFT JOIN lead_status AS ls ON ls.id = l.lead_status_id
-        LEFT JOIN technologies AS pt ON pt.id = l.primary_course_id
-        WHERE 1 = 1`;
+        WHERE ${dateFilterCreated}
+      `;
+      createdBucketQuery = appendUserBranchRegion(
+        createdBucketQuery,
+        createdBucketParams,
+        { withReassignAck: true },
+      );
 
-      let openLeadsCountQuery = `SELECT 
-          IFNULL(SUM(CASE WHEN ((DATEDIFF(NOW(), COALESCE(l.re_assigned_date, l.created_date)) > 45 AND DATEDIFF(NOW(), l.next_follow_up_date) > 14) OR ls.name IN('Dormant', 'Not Interested')) AND c.id IS NULL AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as open_leads
+      // 1B. Followup-date scoped action counts (aggregates directly in SQL)
+      const followupActionParams = hasDateRange
+        ? [start_date, end_date, start_date, end_date]
+        : [];
+      let followupActionQuery = `
+        SELECT
+          COUNT(*) AS followup_leads,
+          IFNULL(SUM(CASE WHEN ula.name = 'Sales Ready' THEN 1 ELSE 0 END), 0) AS sales_ready_leads,
+          IFNULL(SUM(CASE WHEN ula.name = 'Highly Interested' THEN 1 ELSE 0 END), 0) AS highly_interested_leads,
+          IFNULL(SUM(CASE WHEN ula.name = 'Interested' THEN 1 ELSE 0 END), 0) AS followup_interested_leads,
+          IFNULL(SUM(CASE WHEN ula.name = 'Exploring' THEN 1 ELSE 0 END), 0) AS exploring_leads,
+          IFNULL(SUM(CASE WHEN ula.name = 'Not Responding' THEN 1 ELSE 0 END), 0) AS not_responding_leads,
+          IFNULL(SUM(CASE WHEN ula.name = 'Not Interested' THEN 1 ELSE 0 END), 0) AS not_interested_leads
+        FROM lead_follow_up_history AS lh
+        INNER JOIN lead_master AS l ON l.id = lh.lead_id
+        LEFT JOIN users AS au ON au.user_id = l.assigned_to
+        LEFT JOIN branches AS aub ON aub.id = au.branch_id
+        LEFT JOIN region AS aur ON aur.id = aub.region_id
+        LEFT JOIN customers AS c ON c.lead_id = l.id
+        LEFT JOIN lead_follow_up_history AS luh
+          ON luh.id = (
+            SELECT MAX(lfh_u.id)
+            FROM lead_follow_up_history AS lfh_u
+            WHERE lfh_u.lead_id = l.id AND lfh_u.is_updated = 1
+          )
+        LEFT JOIN lead_action AS ula ON ula.id = luh.lead_action_id
+        WHERE lh.is_updated = 0
+          AND c.id IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM lead_follow_up_history AS newer
+            WHERE newer.lead_id = lh.lead_id AND newer.id > lh.id
+          )
+          AND ${dateFilterInterested}
+      `;
+      followupActionQuery = appendUserBranchRegion(
+        followupActionQuery,
+        followupActionParams,
+        { withReassignAck: true },
+      );
+
+      // 2. Open Leads Count (matches original behavior: branch/region only)
+      const openLeadsCountQueryParams = hasDateRange
+        ? [start_date, end_date]
+        : [];
+      let openLeadsCountQuery = `
+        SELECT COUNT(*) AS open_leads
         FROM lead_master AS l
         LEFT JOIN users AS au ON au.user_id = l.assigned_to
         LEFT JOIN branches AS aub ON aub.id = au.branch_id
         LEFT JOIN region AS aur ON aur.id = aub.region_id
         LEFT JOIN customers AS c ON c.lead_id = l.id
         LEFT JOIN lead_status AS ls ON ls.id = l.lead_status_id
-        LEFT JOIN technologies AS pt ON pt.id = l.primary_course_id
-         left join branches as brss on brss.id = l.assigned_branch_id
-        left join region as regn on regn.id = brss.region_id
-        WHERE 1 = 1`;
+        WHERE ${dateFilterCreated}
+          AND c.id IS NULL
+          AND (
+            (DATEDIFF(NOW(), COALESCE(l.re_assigned_date, l.created_date)) > 45 AND DATEDIFF(NOW(), l.next_follow_up_date) > 14)
+            OR ls.name IN ('Dormant', 'Not Interested')
+          )
+      `;
+      openLeadsCountQuery = appendUserBranchRegion(
+        openLeadsCountQuery,
+        openLeadsCountQueryParams,
+        { includeUserFilter: false },
+      );
 
-      let followupQuery = `SELECT COUNT(lf.id) AS total_followups, SUM(CASE WHEN lf.is_updated = 1 THEN 1 ELSE 0 END) AS follow_up_handled,
-         SUM(CASE WHEN lf.is_updated = 0 THEN 1 ELSE 0 END) AS follow_up_unhandled, ROUND(((SUM(CASE WHEN lf.is_updated = 1 THEN 1 ELSE 0 END) / COUNT(lf.id)) * 100), 2) AS percentage
-          FROM lead_follow_up_history AS lf INNER JOIN lead_master AS l ON l.id = lf.lead_id
-           LEFT JOIN customers AS c ON c.lead_id = l.id
-            left join branches as brss on brss.id = l.assigned_branch_id
-        left join region as regn on regn.id = brss.region_id
+      // 3. Follow-ups (single combined query produces both summary totals & user/branch/region breakdown)
+      const followupsNewQueryParams = hasDateRange
+        ? [start_date, end_date]
+        : [];
+      let followupsNewQuery = `
+        SELECT
+          aur.id AS region_id,
+          aur.name AS region_name,
+          aub.id AS branch_id,
+          aub.name AS branch_name,
+          l.assigned_to AS user_id,
+          au.user_name AS user_name,
+          COUNT(lf.id) AS total_followups,
+          SUM(CASE WHEN lf.is_updated = 1 THEN 1 ELSE 0 END) AS follow_up_handled,
+          SUM(CASE WHEN lf.is_updated = 0 THEN 1 ELSE 0 END) AS follow_up_unhandled
+        FROM lead_follow_up_history AS lf
+        INNER JOIN lead_master AS l ON l.id = lf.lead_id
+        LEFT JOIN customers AS c ON c.lead_id = l.id
         LEFT JOIN users AS au ON au.user_id = l.assigned_to
         LEFT JOIN branches AS aub ON aub.id = au.branch_id
         LEFT JOIN region AS aur ON aur.id = aub.region_id
-          WHERE c.id IS NULL ${dateFilterFollwUp} `;
-
-      let followupsNewQuery = `
-  SELECT
-    aur.id AS region_id,
-    aur.name AS region_name,
-
-    aub.id AS branch_id,
-    aub.name AS branch_name,
-
-    l.assigned_to AS user_id,
-    au.user_name AS user_name,
-
-    COUNT(lf.id) AS total_followups,
-
-    SUM(
-      CASE
-        WHEN lf.is_updated = 1 THEN 1
-        ELSE 0
-      END
-    ) AS follow_up_handled,
-
-    SUM(
-      CASE
-        WHEN lf.is_updated = 0 THEN 1
-        ELSE 0
-      END
-    ) AS follow_up_unhandled
-
-  FROM lead_follow_up_history AS lf
-
-  INNER JOIN lead_master AS l
-    ON l.id = lf.lead_id
-
-  LEFT JOIN customers AS c
-    ON c.lead_id = l.id
-
-  LEFT JOIN branches AS brss
-    ON brss.id = l.assigned_branch_id
-
-  LEFT JOIN region AS regn
-    ON regn.id = brss.region_id
-
-  LEFT JOIN users AS au
-    ON au.user_id = l.assigned_to
-
-  LEFT JOIN branches AS aub
-    ON aub.id = au.branch_id
-
-  LEFT JOIN region AS aur
-    ON aur.id = aub.region_id
-
-  WHERE c.id IS NULL ${dateFilterFollwUp}
-`;
-
-      if (Array.isArray(user_ids) && user_ids.length > 0) {
-        const placeholders = user_ids.map(() => "?").join(", ");
-
-        followupsNewQuery += `
-    AND l.assigned_to IN (${placeholders})
-  `;
-
-        followupsNewQueryParams.push(...user_ids);
-      }
-
-      if (branch) {
-        followupsNewQuery += ` AND aub.id = ?`;
-        followupsNewQueryParams.push(branch);
-      }
-
-      if (region) {
-        followupsNewQuery += ` AND aur.id = ?`;
-        followupsNewQueryParams.push(region);
-      }
-
+        WHERE c.id IS NULL ${dateFilterFollowup}
+      `;
+      followupsNewQuery = appendUserBranchRegion(
+        followupsNewQuery,
+        followupsNewQueryParams,
+        { withReassignAck: false },
+      );
       followupsNewQuery += `
-  GROUP BY
-    aur.id,
-    aur.name,
-    aub.id,
-    aub.name,
-    l.assigned_to,
-    au.user_name
+        GROUP BY
+          aur.id,
+          aur.name,
+          aub.id,
+          aub.name,
+          l.assigned_to,
+          au.user_name
+        ORDER BY
+          aur.id,
+          aub.id,
+          l.assigned_to
+      `;
 
-  ORDER BY
-    aur.id,
-    aub.id,
-    l.assigned_to
-`;
-
-      let assignAndAwaitingQuery = `SELECT COUNT(l.id) AS total,
-          IFNULL(SUM(CASE WHEN  l.is_reassigned = 1 AND ${dateReAsign} THEN 1 ELSE 0 END), 0) as assign_leads,
-          IFNULL(SUM(CASE WHEN  l.is_reassigned = 1 AND l.is_acknowledged = 0 and ${dateReAsign} THEN 1 ELSE 0 END), 0) as awaiting_leads,
-          IFNULL(SUM(CASE WHEN  l.is_self_assigned = 1  and ${dateReAsign} THEN 1 ELSE 0 END), 0) as open_leads
-                      FROM
-                          lead_master AS l
-                      LEFT JOIN technologies AS t ON
-                          l.primary_course_id = t.id
-                      LEFT JOIN lead_status AS ls ON
-                          ls.id = l.lead_status_id
-                      LEFT JOIN lead_type AS lt ON
-                          lt.id = l.lead_type_id
-                      LEFT JOIN users AS u ON
-                          u.user_id = l.assigned_to
-                      LEFT JOIN branches AS aub ON aub.id = u.branch_id
+      // 4. Assigned & Awaiting Leads
+      const assignAndAwaitingParam = hasDateRange ? [start_date, end_date] : [];
+      let assignAndAwaitingQuery = `
+        SELECT
+          IFNULL(SUM(CASE WHEN l.is_reassigned = 1 THEN 1 ELSE 0 END), 0) AS assign_leads,
+          IFNULL(SUM(CASE WHEN l.is_reassigned = 1 AND l.is_acknowledged = 0 THEN 1 ELSE 0 END), 0) AS awaiting_leads
+        FROM lead_master AS l
+        LEFT JOIN users AS u ON u.user_id = l.assigned_to
+        LEFT JOIN branches AS aub ON aub.id = u.branch_id
         LEFT JOIN region AS aur ON aur.id = aub.region_id
-                      LEFT JOIN users AS ab ON
-                          ab.user_id = l.user_id
-                       left join branches as brss on brss.id = l.assigned_branch_id
-        left join region as regn on regn.id = brss.region_id
-                      WHERE 1 = 1`;
+        WHERE ${dateFilterReassign}
+      `;
+      assignAndAwaitingQuery = appendUserBranchRegion(
+        assignAndAwaitingQuery,
+        assignAndAwaitingParam,
+        { withReassignAck: false },
+      );
 
-      let consignedQuery = `SELECT COUNT(l.id) AS total,
-          IFNULL(SUM(CASE WHEN l.consigned_id IS NOT NULL and ${dateReAsign} THEN 1 ELSE 0 END), 0) as consigned_leads
-                      FROM
-                          lead_master AS l
-                      LEFT JOIN technologies AS t ON
-                          l.primary_course_id = t.id
-                      LEFT JOIN lead_status AS ls ON
-                          ls.id = l.lead_status_id
-                      LEFT JOIN lead_type AS lt ON
-                          lt.id = l.lead_type_id
-                      LEFT JOIN users AS u ON
-                          u.user_id = l.assigned_to
-                      LEFT JOIN branches AS aub ON aub.id = u.branch_id
+      // 5. Consigned Leads (uses l.consigned_id when user_ids provided)
+      const consignedParam = hasDateRange ? [start_date, end_date] : [];
+      let consignedQuery = `
+        SELECT COUNT(*) AS consigned_leads
+        FROM lead_master AS l
+        LEFT JOIN users AS u ON u.user_id = l.assigned_to
+        LEFT JOIN branches AS aub ON aub.id = u.branch_id
         LEFT JOIN region AS aur ON aur.id = aub.region_id
-                      LEFT JOIN users AS ab ON
-                          ab.user_id = l.user_id
-                       left join branches as brss on brss.id = l.assigned_branch_id
-        left join region as regn on regn.id = brss.region_id
-                      WHERE 1 = 1`;
+        WHERE l.consigned_id IS NOT NULL
+          AND ${dateFilterReassign}
+      `;
+      consignedQuery = appendUserBranchRegion(consignedQuery, consignedParam, {
+        withReassignAck: false,
+        userCol: "l.consigned_id",
+      });
 
-      // -----------------------------------------
-      // USER WISE: SAME LOGIC AS ORIGINAL BUCKET QUERY
-      // -----------------------------------------
-
+      // 6. User-Wise Leads & Joinings (removes unused max_lh/lh/ls joins & scopes created_date)
+      const userWiseQueryParams = hasDateRange ? [start_date, end_date] : [];
       let userWiseQuery = `
         SELECT
           aur.id AS region_id,
           aur.name AS region_name,
-
           aub.id AS branch_id,
           aub.name AS branch_name,
-
           l.assigned_to AS user_id,
           au.user_name AS user_name,
-
-          IFNULL(
-            SUM(
-              CASE
-                WHEN ${dateFilterAll} THEN 1
-                ELSE 0
-              END
-            ), 0
-          ) AS all_total,
-
-          IFNULL(
-            SUM(
-              CASE
-                WHEN c.id IS NOT NULL AND ${dateFilterAll} THEN 1
-                ELSE 0
-              END
-            ), 0
-          ) AS joinings_total
-
-
+          COUNT(*) AS all_total,
+          IFNULL(SUM(CASE WHEN c.id IS NOT NULL THEN 1 ELSE 0 END), 0) AS joinings_total
         FROM lead_master AS l
-
-        LEFT JOIN users AS au
-          ON au.user_id = l.assigned_to
-
-        LEFT JOIN branches AS brss
-          ON brss.id = l.assigned_branch_id
-
-        LEFT JOIN region AS regn
-          ON regn.id = brss.region_id
-
-        LEFT JOIN branches AS aub
-          ON aub.id = au.branch_id
-
-        LEFT JOIN region AS aur
-          ON aur.id = aub.region_id
-
-        LEFT JOIN customers AS c
-          ON c.lead_id = l.id
-
-        LEFT JOIN (
-          SELECT
-            lead_id,
-            MAX(id) AS max_id
-          FROM lead_follow_up_history 
-          GROUP BY lead_id
-        ) AS max_lh
-          ON max_lh.lead_id = l.id
-
-        LEFT JOIN lead_follow_up_history AS lh
-          ON lh.id = max_lh.max_id
-
-        LEFT JOIN lead_status AS ls
-          ON ls.id = l.lead_status_id
-
-        WHERE 1 = 1
+        LEFT JOIN users AS au ON au.user_id = l.assigned_to
+        LEFT JOIN branches AS aub ON aub.id = au.branch_id
+        LEFT JOIN region AS aur ON aur.id = aub.region_id
+        LEFT JOIN customers AS c ON c.lead_id = l.id
+        WHERE ${dateFilterCreated}
       `;
-
-      // SELECT date parameters: same order as SELECT placeholders
-      if (start_date && end_date) {
-        userWiseQueryParams.push(
-          start_date,
-          end_date,
-
-          start_date,
-          end_date,
-        );
-      }
-
-      // Same user + reassignment condition as original bucketCountQuery
-      if (Array.isArray(user_ids) && user_ids.length > 0) {
-        const placeholders = user_ids.map(() => "?").join(", ");
-
-        userWiseQuery += `
-          AND l.assigned_to IN (${placeholders})
-          AND (
-            IFNULL(l.is_reassigned, 0) = 0
-            OR (
-              l.is_reassigned = 1
-              AND l.is_acknowledged = 1
-            )
-          )
-        `;
-
-        userWiseQueryParams.push(...user_ids);
-      }
-
-      // Same branch condition as original bucketCountQuery
-      if (branch) {
-        userWiseQuery += ` AND aub.id = ?`;
-        userWiseQueryParams.push(branch);
-      }
-
-      // Same region condition as original bucketCountQuery
-      if (region) {
-        userWiseQuery += ` AND aur.id = ?`;
-        userWiseQueryParams.push(region);
-      }
-
+      userWiseQuery = appendUserBranchRegion(
+        userWiseQuery,
+        userWiseQueryParams,
+        {
+          withReassignAck: true,
+        },
+      );
       userWiseQuery += `
         GROUP BY
           aur.id,
@@ -3745,154 +3585,69 @@ const ReportModel = {
           aub.name,
           l.assigned_to,
           au.user_name
-
         ORDER BY
           aur.id,
           aub.id,
           l.assigned_to
       `;
 
-      // -----------------------------------------
-      // ZERO COUNT USERS
-      // Separate query only for displaying users
-      // It does NOT calculate any lead totals
-      // -----------------------------------------
-
-      let userDirectoryQuery = `
-  SELECT
-    aur1.id AS region_id,
-    aur1.name AS region_name,
-    aub1.id AS branch_id,
-    aub1.name AS branch_name,
-    u.user_id,
-    u.user_name
-  FROM users AS u
-
-  LEFT JOIN branches AS aub1
-    ON aub1.id = u.branch_id
-
-  LEFT JOIN region AS aur1
-    ON aur1.id = aub1.region_id
-
-  WHERE
-    JSON_CONTAINS(
-      u.roles,
-      '{"role_id": 2}',
-      '$'
-    ) = 1
-
-    AND u.is_active = 1
-
-    AND (
-      u.user_id LIKE '%${CONSTANT_STATUS.CHENNAI}%'
-      OR u.user_id LIKE '%${CONSTANT_STATUS.BANGALORE}%'
-      OR u.user_id LIKE '%${CONSTANT_STATUS.ONLINE}%'
-    )
-`;
-
+      // 7. Zero-count user directory
       const userDirectoryParams = [];
-
-      if (Array.isArray(user_ids) && user_ids.length > 0) {
-        const placeholders = user_ids.map(() => "?").join(", ");
-
-        userDirectoryQuery += `
-          AND u.user_id IN (${placeholders})
-        `;
-
+      let userDirectoryQuery = `
+        SELECT
+          aur1.id AS region_id,
+          aur1.name AS region_name,
+          aub1.id AS branch_id,
+          aub1.name AS branch_name,
+          u.user_id,
+          u.user_name
+        FROM users AS u
+        LEFT JOIN branches AS aub1 ON aub1.id = u.branch_id
+        LEFT JOIN region AS aur1 ON aur1.id = aub1.region_id
+        WHERE JSON_CONTAINS(u.roles, '{"role_id": 2}', '$') = 1
+          AND u.is_active = 1
+          AND (
+            u.user_id LIKE '%${CONSTANT_STATUS.CHENNAI}%'
+            OR u.user_id LIKE '%${CONSTANT_STATUS.BANGALORE}%'
+            OR u.user_id LIKE '%${CONSTANT_STATUS.ONLINE}%'
+          )
+      `;
+      if (hasUserFilter) {
+        userDirectoryQuery += ` AND u.user_id IN (${userPlaceholders})`;
         userDirectoryParams.push(...user_ids);
       }
-
       if (branch) {
         userDirectoryQuery += ` AND aub1.id = ?`;
         userDirectoryParams.push(branch);
       }
-
       if (region) {
         userDirectoryQuery += ` AND aur1.id = ?`;
         userDirectoryParams.push(region);
       }
-
-      userDirectoryQuery += `
-        ORDER BY aur1.id, aub1.id, u.user_id
-      `;
-
-      if (user_ids) {
-        if (Array.isArray(user_ids) && user_ids.length > 0) {
-          const placeholders = user_ids.map(() => "?").join(", ");
-          bucketCountQuery += ` AND l.assigned_to IN (${placeholders}) AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`;
-          // openLeadsCountQuery += ` AND l.assigned_to IN (${placeholders}) AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`;
-          followupQuery += ` AND l.assigned_to IN (${placeholders})`;
-          assignAndAwaitingQuery += ` AND l.assigned_to IN (${placeholders})`;
-          consignedQuery += ` AND (l.consigned_id IN (${placeholders}))`;
-          bucketCountQueryParams.push(...user_ids);
-          //  openLeadsCountQueryParams.push(...user_ids);
-          followupQueryParams.push(...user_ids);
-          assignAndAwaitingParam.push(...user_ids);
-          consignedParam.push(...user_ids);
-        }
-      }
-
-      if (branch) {
-        bucketCountQuery += ` AND aub.id = ?`;
-        openLeadsCountQuery += ` AND aub.id  = ?`;
-        followupQuery += ` AND aub.id   = ?`;
-        assignAndAwaitingQuery += ` AND aub.id  = ?`;
-        consignedQuery += ` AND aub.id   = ?`;
-        bucketCountQueryParams.push(branch);
-        openLeadsCountQueryParams.push(branch);
-        followupQueryParams.push(branch);
-        assignAndAwaitingParam.push(branch);
-        consignedParam.push(branch);
-      }
-
-      if (region) {
-        bucketCountQuery += ` AND aur.id = ?`;
-        openLeadsCountQuery += ` AND aur.id  = ?`;
-        followupQuery += ` AND aur.id   = ?`;
-        assignAndAwaitingQuery += ` AND aur.id = ?`;
-        consignedQuery += ` AND aur.id = ?`;
-        bucketCountQueryParams.push(region);
-        openLeadsCountQueryParams.push(region);
-        followupQueryParams.push(region);
-        assignAndAwaitingParam.push(region);
-        consignedParam.push(region);
-      }
-
-      let bucketCountResult;
-      let openLeadsCountResult;
-      let follwUpCountsResult;
-      let assignAndAwaitingResult;
-      let consignedResult;
+      userDirectoryQuery += ` ORDER BY aur1.id, aub1.id, u.user_id`;
 
       const [
-        bucketRes,
-        openRes,
-        followUp,
-        assign,
-        consigned,
-        userWiseRes,
-        userDirectoryRes,
-        followupsNewRes,
+        [createdBucketRes],
+        [followupActionRes],
+        [openLeadsCountResult],
+        [followupsNewRows],
+        [assignAndAwaitingResult],
+        [consignedResult],
+        [userWiseRows],
+        [userDirectoryRows],
       ] = await Promise.all([
-        pool.query(bucketCountQuery, bucketCountQueryParams),
+        pool.query(createdBucketQuery, createdBucketParams),
+        pool.query(followupActionQuery, followupActionParams),
         pool.query(openLeadsCountQuery, openLeadsCountQueryParams),
-        pool.query(followupQuery, followupQueryParams),
+        pool.query(followupsNewQuery, followupsNewQueryParams),
         pool.query(assignAndAwaitingQuery, assignAndAwaitingParam),
         pool.query(consignedQuery, consignedParam),
         pool.query(userWiseQuery, userWiseQueryParams),
         pool.query(userDirectoryQuery, userDirectoryParams),
-        pool.query(followupsNewQuery, followupsNewQueryParams),
       ]);
 
-      bucketCountResult = bucketRes[0];
-      openLeadsCountResult = openRes[0];
-      follwUpCountsResult = followUp[0];
-      assignAndAwaitingResult = assign[0];
-      consignedResult = consigned[0];
-
-      const userWiseRows = userWiseRes[0];
-      const userDirectoryRows = userDirectoryRes[0];
-      const followupsNewRows = followupsNewRes[0];
+      const bucketRow = createdBucketRes[0] || {};
+      const fActRow = followupActionRes[0] || {};
 
       // Add zero-count directory users.
       // Actual counts come ONLY from userWiseRows.
@@ -3912,13 +3667,8 @@ const ReportModel = {
           follow_up_handled: 0,
           follow_up_unhandled: 0,
         })),
-
         ...followupsNewRows,
       ];
-
-      // -----------------------------------------
-      // BUILD USER WISE HIERARCHY
-      // -----------------------------------------
 
       const buildUserWiseHierarchy = (countKey) => {
         const regionMap = new Map();
@@ -3953,7 +3703,6 @@ const ReportModel = {
           }
 
           const branchData = regionData.branchMap.get(branchKey);
-
           const userKey = row.user_id;
 
           if (!branchData.userMap.has(userKey)) {
@@ -3970,28 +3719,22 @@ const ReportModel = {
           const userData = branchData.userMap.get(userKey);
           const count = Number(row[countKey] || 0);
 
-          // userData.total += count;
           userData.leads_count += count;
-
-          //branchData.total += count;
           branchData.leads_count += count;
-
           regionData.total += count;
         }
 
         return {
           total: [...regionMap.values()].reduce(
-            (sum, region) => sum + region.total,
+            (sum, regionItem) => sum + regionItem.total,
             0,
           ),
-
-          user_leads_counts: [...regionMap.values()].map((region) => {
-            const { branchMap, ...regionResult } = region;
-
+          user_leads_counts: [...regionMap.values()].map((regionItem) => {
+            const { branchMap, ...regionResult } = regionItem;
             return {
               ...regionResult,
-              branches: region.branches.map((branch) => {
-                const { userMap, ...branchResult } = branch;
+              branches: regionItem.branches.map((branchItem) => {
+                const { userMap, ...branchResult } = branchItem;
                 return branchResult;
               }),
             };
@@ -4000,7 +3743,6 @@ const ReportModel = {
       };
 
       const allNewResult = buildUserWiseHierarchy("all_total");
-
       const joiningsNewResult = buildUserWiseHierarchy("joinings_total");
 
       const buildFollowupsNewHierarchy = () => {
@@ -4015,11 +3757,9 @@ const ReportModel = {
             regionMap.set(regionKey, {
               region_id: row.region_id,
               region_name: row.region_name,
-
               total_followups: 0,
               follow_up_handled: 0,
               follow_up_unhandled: 0,
-
               branches: [],
               branchMap: new Map(),
             });
@@ -4031,11 +3771,9 @@ const ReportModel = {
             const branchData = {
               branch_id: row.branch_id,
               branch_name: row.branch_name,
-
               total_followups: 0,
               follow_up_handled: 0,
               follow_up_unhandled: 0,
-
               users: [],
               userMap: new Map(),
             };
@@ -4050,7 +3788,6 @@ const ReportModel = {
             const userData = {
               user_id: row.user_id,
               user_name: row.user_name,
-
               total_followups: 0,
               follow_up_handled: 0,
               follow_up_unhandled: 0,
@@ -4061,36 +3798,29 @@ const ReportModel = {
           }
 
           const userData = branchData.userMap.get(userKey);
-
           const totalFollowups = Number(row.total_followups || 0);
           const handled = Number(row.follow_up_handled || 0);
           const unhandled = Number(row.follow_up_unhandled || 0);
 
-          // USER TOTALS
           userData.total_followups += totalFollowups;
           userData.follow_up_handled += handled;
           userData.follow_up_unhandled += unhandled;
 
-          // BRANCH TOTALS
           branchData.total_followups += totalFollowups;
           branchData.follow_up_handled += handled;
           branchData.follow_up_unhandled += unhandled;
 
-          // REGION TOTALS
           regionData.total_followups += totalFollowups;
           regionData.follow_up_handled += handled;
           regionData.follow_up_unhandled += unhandled;
         }
 
-        const userLeadsCounts = [...regionMap.values()].map((region) => {
-          const { branchMap, ...regionResult } = region;
-
+        const userLeadsCounts = [...regionMap.values()].map((regionItem) => {
+          const { branchMap, ...regionResult } = regionItem;
           return {
             ...regionResult,
-
-            branches: region.branches.map((branch) => {
-              const { userMap, ...branchResult } = branch;
-
+            branches: regionItem.branches.map((branchItem) => {
+              const { userMap, ...branchResult } = branchItem;
               return branchResult;
             }),
           };
@@ -4098,37 +3828,49 @@ const ReportModel = {
 
         return {
           total_followups: userLeadsCounts.reduce(
-            (sum, region) => sum + region.total_followups,
+            (sum, regionItem) => sum + regionItem.total_followups,
             0,
           ),
-
           follow_up_handled: userLeadsCounts.reduce(
-            (sum, region) => sum + region.follow_up_handled,
+            (sum, regionItem) => sum + regionItem.follow_up_handled,
             0,
           ),
-
           follow_up_unhandled: userLeadsCounts.reduce(
-            (sum, region) => sum + region.follow_up_unhandled,
+            (sum, regionItem) => sum + regionItem.follow_up_unhandled,
             0,
           ),
-
           user_leads_counts: userLeadsCounts,
         };
       };
 
       const followupsNewResult = buildFollowupsNewHierarchy();
 
+      const totalFollowupsSum = followupsNewRows.reduce(
+        (s, r) => s + Number(r.total_followups || 0),
+        0,
+      );
+      const handledFollowupsSum = followupsNewRows.reduce(
+        (s, r) => s + Number(r.follow_up_handled || 0),
+        0,
+      );
+      const unhandledFollowupsSum = followupsNewRows.reduce(
+        (s, r) => s + Number(r.follow_up_unhandled || 0),
+        0,
+      );
+      const followupPct =
+        totalFollowupsSum > 0
+          ? Number(((handledFollowupsSum / totalFollowupsSum) * 100).toFixed(2))
+          : 0;
+
       const response = {
         bucket_counts: {
-          all: parseInt(bucketCountResult[0]?.all_leads || 0),
-          website_leads: parseInt(bucketCountResult[0]?.website_leads || 0),
-          valid_leads: parseInt(bucketCountResult[0]?.valid_leads || 0),
-          eligible_leads: parseInt(bucketCountResult[0]?.eligible_leads || 0),
-          interested_leads: parseInt(
-            bucketCountResult[0]?.interested_leads || 0,
-          ),
-          followup_leads: parseInt(bucketCountResult[0]?.followup_leads || 0),
-          joinings: parseInt(bucketCountResult[0]?.joinings || 0),
+          all: parseInt(bucketRow.all_leads || 0),
+          website_leads: parseInt(bucketRow.website_leads || 0),
+          valid_leads: parseInt(bucketRow.valid_leads || 0),
+          eligible_leads: parseInt(bucketRow.eligible_leads || 0),
+          interested_leads: parseInt(bucketRow.interested_leads || 0),
+          followup_leads: parseInt(fActRow.followup_leads || 0),
+          joinings: parseInt(bucketRow.joinings || 0),
           open_leads: parseInt(openLeadsCountResult[0]?.open_leads || 0),
         },
 
@@ -4137,87 +3879,69 @@ const ReportModel = {
         followup_leads_new: followupsNewResult,
 
         source_counts: {
-          call: parseInt(bucketCountResult[0]?.call || 0),
-          direct: parseInt(bucketCountResult[0]?.direct || 0),
-          live_chat: parseInt(bucketCountResult[0]?.live_chat || 0),
-          website: parseInt(bucketCountResult[0]?.website || 0),
-          smo: parseInt(bucketCountResult[0]?.smo || 0),
-          reference: parseInt(bucketCountResult[0]?.reference || 0),
+          call: parseInt(bucketRow.call || 0),
+          direct: parseInt(bucketRow.direct || 0),
+          live_chat: parseInt(bucketRow.live_chat || 0),
+          website: parseInt(bucketRow.website || 0),
+          smo: parseInt(bucketRow.smo || 0),
+          reference: parseInt(bucketRow.reference || 0),
         },
         sub_source_counts: {
-          ivr: parseInt(bucketCountResult[0]?.ivr || 0),
-          branch: parseInt(bucketCountResult[0]?.branch || 0),
-          enquiry_form: parseInt(bucketCountResult[0]?.enquiry_form || 0),
-          whatsapp_website: parseInt(
-            bucketCountResult[0]?.whatsapp_website || 0,
-          ),
-          instant_form: parseInt(bucketCountResult[0]?.instant_form || 0),
-          call: parseInt(bucketCountResult[0]?.call_sub || 0),
-          whatsapp_smo: parseInt(bucketCountResult[0]?.whatsapp_smo || 0),
-          google_ads: parseInt(bucketCountResult[0]?.google_ads || 0),
+          ivr: parseInt(bucketRow.ivr || 0),
+          branch: parseInt(bucketRow.branch || 0),
+          enquiry_form: parseInt(bucketRow.enquiry_form || 0),
+          whatsapp_website: parseInt(bucketRow.whatsapp_website || 0),
+          instant_form: parseInt(bucketRow.instant_form || 0),
+          call: parseInt(bucketRow.call_sub || 0),
+          whatsapp_smo: parseInt(bucketRow.whatsapp_smo || 0),
+          google_ads: parseInt(bucketRow.google_ads || 0),
         },
 
         domain_origins: {
-          "acte.in": parseInt(bucketCountResult[0]?.["acte.in"] || 0),
-          "learnovita.com": parseInt(
-            bucketCountResult[0]?.["learnovita.com"] || 0,
-          ),
-          "acte.co.in": parseInt(bucketCountResult[0]?.["acte.co.in"] || 0),
-          "acte.courses": parseInt(bucketCountResult[0]?.["acte.courses"] || 0),
-          "Google Ads": parseInt(bucketCountResult[0]?.["Google Ads"] || 0),
-          "careerfast.in": parseInt(
-            bucketCountResult[0]?.["careerfast.in"] || 0,
-          ),
+          "acte.in": parseInt(bucketRow["acte.in"] || 0),
+          "learnovita.com": parseInt(bucketRow["learnovita.com"] || 0),
+          "acte.co.in": parseInt(bucketRow["acte.co.in"] || 0),
+          "acte.courses": parseInt(bucketRow["acte.courses"] || 0),
+          "Google Ads": parseInt(bucketRow["Google Ads"] || 0),
+          "careerfast.in": parseInt(bucketRow["careerfast.in"] || 0),
         },
 
         valid_lead_actions: {
-          validated: parseInt(bucketCountResult[0]?.validated_leads || 0),
-          need_screening: parseInt(bucketCountResult[0]?.need_screening || 0),
-          junk: parseInt(bucketCountResult[0]?.junk_leads || 0),
+          validated: parseInt(bucketRow.validated_leads || 0),
+          need_screening: parseInt(bucketRow.need_screening || 0),
+          junk: parseInt(bucketRow.junk_leads || 0),
         },
         eligible_lead_actions: {
-          communicated: parseInt(
-            bucketCountResult[0]?.communicated_eligible_leads || 0,
-          ),
+          communicated: parseInt(bucketRow.communicated_eligible_leads || 0),
           not_communicated: parseInt(
-            bucketCountResult[0]?.not_communicated_eligible_leads || 0,
+            bucketRow.not_communicated_eligible_leads || 0,
           ),
-          no_response: parseInt(
-            bucketCountResult[0]?.no_response_eligible_leads || 0,
-          ),
+          no_response: parseInt(bucketRow.no_response_eligible_leads || 0),
         },
         interested_lead_actions: {
-          all: parseInt(bucketCountResult[0]?.interested_leads || 0),
-          super_hot: parseInt(bucketCountResult[0]?.super_hot || 0),
-          hot: parseInt(bucketCountResult[0]?.hot || 0),
-          warm: parseInt(bucketCountResult[0]?.warm || 0),
-          cold: parseInt(bucketCountResult[0]?.cold || 0),
-          dormant: parseInt(bucketCountResult[0]?.dormant || 0),
-          not_interested: parseInt(bucketCountResult[0]?.not_interested || 0),
+          all: parseInt(bucketRow.interested_leads || 0),
+          super_hot: parseInt(bucketRow.super_hot || 0),
+          hot: parseInt(bucketRow.hot || 0),
+          warm: parseInt(bucketRow.warm || 0),
+          cold: parseInt(bucketRow.cold || 0),
+          dormant: parseInt(bucketRow.dormant || 0),
+          not_interested: parseInt(bucketRow.not_interested || 0),
         },
         followup_actions: {
-          sales_ready_leads: parseInt(
-            bucketCountResult[0]?.sales_ready_leads || 0,
-          ),
+          sales_ready_leads: parseInt(fActRow.sales_ready_leads || 0),
           highly_interested_leads: parseInt(
-            bucketCountResult[0]?.highly_interested_leads || 0,
+            fActRow.highly_interested_leads || 0,
           ),
-          interested_leads: parseInt(
-            bucketCountResult[0]?.followup_interested_leads || 0,
-          ),
-          exploring_leads: parseInt(bucketCountResult[0]?.exploring_leads || 0),
-          not_responding_leads: parseInt(
-            bucketCountResult[0]?.not_responding_leads || 0,
-          ),
-          not_interested_leads: parseInt(
-            bucketCountResult[0]?.not_interested_leads || 0,
-          ),
+          interested_leads: parseInt(fActRow.followup_interested_leads || 0),
+          exploring_leads: parseInt(fActRow.exploring_leads || 0),
+          not_responding_leads: parseInt(fActRow.not_responding_leads || 0),
+          not_interested_leads: parseInt(fActRow.not_interested_leads || 0),
         },
         followup_leads: {
-          total_followups: follwUpCountsResult[0].total_followups || 0,
-          follow_up_handled: follwUpCountsResult[0].follow_up_handled || 0,
-          follow_up_unhandled: follwUpCountsResult[0].follow_up_unhandled || 0,
-          follow_up_percentage: follwUpCountsResult[0].percentage || 0,
+          total_followups: totalFollowupsSum,
+          follow_up_handled: handledFollowupsSum,
+          follow_up_unhandled: unhandledFollowupsSum,
+          follow_up_percentage: followupPct,
         },
         assign_leads_counts: {
           assign_leads: parseInt(assignAndAwaitingResult[0]?.assign_leads || 0),
@@ -4249,7 +3973,6 @@ const ReportModel = {
               (response.bucket_counts.website_leads / totalDays).toFixed(2),
             )
           : null,
-
         assign_leads: totalDays
           ? Number(
               (response.assign_leads_counts.assign_leads / totalDays).toFixed(
@@ -4269,7 +3992,6 @@ const ReportModel = {
               ),
             )
           : 0,
-
         eligible_leads: totalLeads
           ? Number(
               (
@@ -4278,7 +4000,6 @@ const ReportModel = {
               ).toFixed(2),
             )
           : 0,
-
         interested_leads: totalLeads
           ? Number(
               (
@@ -4287,7 +4008,6 @@ const ReportModel = {
               ).toFixed(2),
             )
           : 0,
-
         joinings: totalLeads
           ? Number(
               ((response.bucket_counts.joinings / totalLeads) * 100).toFixed(2),
@@ -4298,7 +4018,7 @@ const ReportModel = {
       return {
         ...response,
         average: averagePerDay,
-        percentage: percentage,
+        percentage,
       };
     } catch (error) {
       throw new Error(error.message);
@@ -4345,147 +4065,930 @@ const ReportModel = {
       }
 
       // -----------------------------------------
-      // 2. CONCURRENCY HELPER
+      // 2. BUILD PERIOD LIST (DAY OR CUSTOM MONTH 26th-25th)
       // -----------------------------------------
 
-      const CONCURRENCY_LIMIT = 4;
-
-      const runWithConcurrency = async (items, concurrency, worker) => {
-        const results = new Array(items.length);
-        let nextIndex = 0;
-
-        const workerCount = Math.min(concurrency, items.length);
-
-        const workers = Array.from({ length: workerCount }, async () => {
-          while (true) {
-            const index = nextIndex++;
-
-            if (index >= items.length) {
-              break;
-            }
-
-            results[index] = await worker(items[index], index);
-          }
-        });
-
-        await Promise.all(workers);
-
-        return results;
-      };
-
-      // -----------------------------------------
-      // 3. DATE-WISE REPORT
-      // -----------------------------------------
-
+      const periods = [];
       if (reportType === "day") {
-        const datePeriods = [];
-
         const currentDate = new Date(requestedStart);
-
         while (currentDate <= requestedEnd) {
-          datePeriods.push(currentDate.toISOString().slice(0, 10));
-
+          const dStr = currentDate.toISOString().slice(0, 10);
+          periods.push({
+            key: dStr,
+            date: dStr,
+            start_date: dStr,
+            end_date: dStr,
+          });
           currentDate.setUTCDate(currentDate.getUTCDate() + 1);
         }
-
-        const dateWiseReports = await runWithConcurrency(
-          datePeriods,
-          CONCURRENCY_LIMIT,
-          async (formattedDate) => {
-            const report = await ReportModel.getPreSalesReportsCounts(
-              formattedDate,
-              formattedDate,
-              user_ids,
-              branch,
-              region,
-            );
-
-            return {
-              date: formattedDate,
-              ...report,
-            };
-          },
-        );
-
-        return {
-          date_wise_reports: dateWiseReports,
-        };
-      }
-
-      // -----------------------------------------
-      // 4. MONTH-WISE REPORT
-      // CUSTOM MONTH: 26TH TO 25TH
-      // -----------------------------------------
-
-      const monthPeriods = [];
-
-      let monthStart = new Date(requestedStart);
-
-      if (monthStart.getUTCDate() < 26) {
-        monthStart.setUTCMonth(monthStart.getUTCMonth() - 1);
-      }
-
-      monthStart.setUTCDate(26);
-
-      while (monthStart <= requestedEnd) {
-        const monthEnd = new Date(monthStart);
-
-        monthEnd.setUTCMonth(monthEnd.getUTCMonth() + 1);
-        monthEnd.setUTCDate(25);
-
-        const actualStart =
-          monthStart < requestedStart ? requestedStart : monthStart;
-
-        const actualEnd = monthEnd > requestedEnd ? requestedEnd : monthEnd;
-
-        const formattedStart = actualStart.toISOString().slice(0, 10);
-
-        const formattedEnd = actualEnd.toISOString().slice(0, 10);
-
-        const monthLabel = monthEnd.toLocaleString("en-US", {
-          month: "long",
-          year: "numeric",
-          timeZone: "UTC",
-        });
-
-        monthPeriods.push({
-          month: monthLabel,
-          start_date: formattedStart,
-          end_date: formattedEnd,
-        });
-
-        monthStart = new Date(monthEnd);
+      } else {
+        let monthStart = new Date(requestedStart);
+        if (monthStart.getUTCDate() < 26) {
+          monthStart.setUTCMonth(monthStart.getUTCMonth() - 1);
+        }
         monthStart.setUTCDate(26);
+
+        while (monthStart <= requestedEnd) {
+          const monthEnd = new Date(monthStart);
+          monthEnd.setUTCMonth(monthEnd.getUTCMonth() + 1);
+          monthEnd.setUTCDate(25);
+
+          const actualStart =
+            monthStart < requestedStart ? requestedStart : monthStart;
+          const actualEnd = monthEnd > requestedEnd ? requestedEnd : monthEnd;
+
+          const formattedStart = actualStart.toISOString().slice(0, 10);
+          const formattedEnd = actualEnd.toISOString().slice(0, 10);
+          const monthLabel = monthEnd.toLocaleString("en-US", {
+            month: "long",
+            year: "numeric",
+            timeZone: "UTC",
+          });
+
+          periods.push({
+            key: `${monthLabel}|${formattedStart}|${formattedEnd}`,
+            month: monthLabel,
+            start_date: formattedStart,
+            end_date: formattedEnd,
+          });
+
+          monthStart = new Date(monthEnd);
+          monthStart.setUTCDate(26);
+        }
       }
 
+      const overallStart =
+        periods.length > 0 ? periods[0].start_date : start_date;
+      const overallEnd =
+        periods.length > 0 ? periods[periods.length - 1].end_date : end_date;
+
+      const toDateKey = (value) => {
+        if (!value) return null;
+        return value instanceof Date
+          ? value.toISOString().slice(0, 10)
+          : String(value).slice(0, 10);
+      };
+
+      const findPeriodForDate = (dateStr) => {
+        if (!dateStr) return null;
+        if (reportType === "day") {
+          return dateStr;
+        }
+        const found = periods.find(
+          (p) => dateStr >= p.start_date && dateStr <= p.end_date,
+        );
+        return found ? found.key : null;
+      };
+
       // -----------------------------------------
-      // 5. EXECUTE MONTHS
+      // 3. FILTER HELPERS (EXACT SAME LOGIC AS getPreSalesReportsCounts)
       // -----------------------------------------
 
-      const monthWiseReports = await runWithConcurrency(
-        monthPeriods,
-        CONCURRENCY_LIMIT,
-        async (period) => {
-          const report = await ReportModel.getPreSalesReportsCounts(
-            period.start_date,
-            period.end_date,
-            user_ids,
-            branch,
-            region,
-          );
+      const hasUserFilter = Array.isArray(user_ids) && user_ids.length > 0;
+      const userPlaceholders = hasUserFilter
+        ? user_ids.map(() => "?").join(", ")
+        : "";
 
-          return {
-            month: period.month,
-            start_date: period.start_date,
-            end_date: period.end_date,
-            ...report,
-          };
-        },
+      const appendReassignedUserBranchRegion = (
+        sql,
+        params,
+        {
+          withReassignAck = false,
+          userCol = "l.assigned_to",
+          branchCol = "aub.id",
+          regionCol = "aur.id",
+        } = {},
+      ) => {
+        let out = sql;
+        if (hasUserFilter) {
+          out += ` AND ${userCol} IN (${userPlaceholders})`;
+          if (withReassignAck) {
+            out += ` AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`;
+          }
+          params.push(...user_ids);
+        }
+        if (branch) {
+          out += ` AND ${branchCol} = ?`;
+          params.push(branch);
+        }
+        if (region) {
+          out += ` AND ${regionCol} = ?`;
+          params.push(region);
+        }
+        return out;
+      };
+
+      // -----------------------------------------
+      // 4. EXECUTE ALL 8 BATCHED QUERIES ONCE OVER [overallStart, overallEnd]
+      // -----------------------------------------
+
+      // 4A. Created-date bucket metrics (all 38 created_date-scoped columns)
+      const createdBucketParams = [
+        overallStart,
+        overallEnd,
+        overallStart,
+        overallEnd,
+      ];
+      let createdBucketQuery = `
+        SELECT
+          DATE(l.created_date) AS report_date,
+          COUNT(*) AS all_leads,
+          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) THEN 1 ELSE 0 END), 0) AS valid_leads,
+          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) THEN 1 ELSE 0 END), 0) AS validated_leads,
+          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name = 'Data Incorrect' OR l.primary_course_id IS NULL OR l.lead_type_id IS NULL) THEN 1 ELSE 0 END), 0) AS need_screening,
+          IFNULL(SUM(CASE WHEN ls.name = 'Dormant' THEN 1 ELSE 0 END), 0) AS junk_leads,
+          IFNULL(SUM(CASE WHEN l.lead_type_id = 4 THEN 1 ELSE 0 END), 0) AS website_leads,
+          IFNULL(SUM(CASE WHEN l.lead_type_id = 1 THEN 1 ELSE 0 END), 0) AS 'call',
+          IFNULL(SUM(CASE WHEN l.lead_type_id = 2 THEN 1 ELSE 0 END), 0) AS direct,
+          IFNULL(SUM(CASE WHEN l.lead_type_id = 3 THEN 1 ELSE 0 END), 0) AS live_chat,
+          IFNULL(SUM(CASE WHEN l.lead_type_id = 4 THEN 1 ELSE 0 END), 0) AS website,
+          IFNULL(SUM(CASE WHEN l.lead_type_id = 5 THEN 1 ELSE 0 END), 0) AS smo,
+          IFNULL(SUM(CASE WHEN l.lead_type_id = 6 THEN 1 ELSE 0 END), 0) AS reference,
+          IFNULL(SUM(CASE WHEN l.lead_sub_source = 1 THEN 1 ELSE 0 END), 0) AS ivr,
+          IFNULL(SUM(CASE WHEN l.lead_sub_source = 2 THEN 1 ELSE 0 END), 0) AS branch,
+          IFNULL(SUM(CASE WHEN l.lead_sub_source = 3 THEN 1 ELSE 0 END), 0) AS enquiry_form,
+          IFNULL(SUM(CASE WHEN l.lead_sub_source = 4 THEN 1 ELSE 0 END), 0) AS whatsapp_website,
+          IFNULL(SUM(CASE WHEN l.lead_sub_source = 5 THEN 1 ELSE 0 END), 0) AS instant_form,
+          IFNULL(SUM(CASE WHEN l.lead_sub_source = 6 THEN 1 ELSE 0 END), 0) AS 'call_sub',
+          IFNULL(SUM(CASE WHEN l.lead_sub_source = 7 THEN 1 ELSE 0 END), 0) AS whatsapp_smo,
+          IFNULL(SUM(CASE WHEN l.lead_sub_source = 8 THEN 1 ELSE 0 END), 0) AS google_ads,
+          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name IS NULL OR cm1.name != 'Data Incorrect') AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL THEN 1 ELSE 0 END), 0) AS eligible_leads,
+          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name IS NULL OR cm1.name != 'Data Incorrect') AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL AND (cm.name = 'Communicated' OR cm.name IS NULL) THEN 1 ELSE 0 END), 0) AS communicated_eligible_leads,
+          IFNULL(SUM(CASE WHEN (ls.name = 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name IS NULL OR cm1.name NOT IN ('Data Incorrect', 'Data Correct But No Response')) AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL AND (cm.name = 'Not Communicated' OR cm.name IS NULL) THEN 1 ELSE 0 END), 0) AS not_communicated_eligible_leads,
+          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name IS NULL OR cm1.name NOT IN ('Data Incorrect', 'Incorrect Data')) AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL AND (cm.name = 'Not Communicated' OR cm.name IS NULL) AND cm1.name = 'Data Correct But No Response' THEN 1 ELSE 0 END), 0) AS no_response_eligible_leads,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL THEN 1 ELSE 0 END), 0) AS interested_leads,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Super Hot' THEN 1 ELSE 0 END), 0) AS super_hot,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Hot' THEN 1 ELSE 0 END), 0) AS hot,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Warm' THEN 1 ELSE 0 END), 0) AS warm,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Cold' THEN 1 ELSE 0 END), 0) AS cold,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Dormant' THEN 1 ELSE 0 END), 0) AS dormant,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Not Interested' THEN 1 ELSE 0 END), 0) AS not_interested,
+          IFNULL(SUM(CASE WHEN c.id IS NOT NULL THEN 1 ELSE 0 END), 0) AS joinings,
+          IFNULL(SUM(CASE WHEN l.domain_origin = 'acte.in' THEN 1 ELSE 0 END), 0) AS 'acte.in',
+          IFNULL(SUM(CASE WHEN l.domain_origin = 'learnovita.com' THEN 1 ELSE 0 END), 0) AS 'learnovita.com',
+          IFNULL(SUM(CASE WHEN l.domain_origin = 'acte.co.in' THEN 1 ELSE 0 END), 0) AS 'acte.co.in',
+          IFNULL(SUM(CASE WHEN l.domain_origin = 'acte.courses' THEN 1 ELSE 0 END), 0) AS 'acte.courses',
+          IFNULL(SUM(CASE WHEN l.domain_origin = 'Google Ads' THEN 1 ELSE 0 END), 0) AS 'Google Ads',
+          IFNULL(SUM(CASE WHEN l.domain_origin = 'careerfast.in' THEN 1 ELSE 0 END), 0) AS 'careerfast.in'
+        FROM lead_master AS l
+        LEFT JOIN users AS au ON au.user_id = l.assigned_to
+        LEFT JOIN branches AS aub ON aub.id = au.branch_id
+        LEFT JOIN region AS aur ON aur.id = aub.region_id
+        LEFT JOIN customers AS c ON c.lead_id = l.id
+        LEFT JOIN (
+          SELECT lfh.lead_id, MAX(lfh.id) AS max_id, MAX(CASE WHEN lfh.is_updated = 1 THEN lfh.id END) AS max_updated_id
+          FROM lead_follow_up_history AS lfh
+          INNER JOIN lead_master AS lm ON lm.id = lfh.lead_id
+          WHERE lm.created_date >= ? AND lm.created_date < DATE_ADD(?, INTERVAL 1 DAY)
+          GROUP BY lfh.lead_id
+        ) AS max_lh ON max_lh.lead_id = l.id
+        LEFT JOIN lead_follow_up_history AS lh ON lh.id = max_lh.max_id
+        LEFT JOIN lead_follow_up_history AS luh ON luh.id = max_lh.max_updated_id
+        LEFT JOIN communication_master AS cm ON luh.communication_status = cm.id
+        LEFT JOIN contact_mode AS cm1 ON luh.contact_mode = cm1.id
+        LEFT JOIN lead_status AS ls ON ls.id = l.lead_status_id
+        WHERE l.created_date >= ? AND l.created_date < DATE_ADD(?, INTERVAL 1 DAY)
+      `;
+      createdBucketQuery = appendReassignedUserBranchRegion(
+        createdBucketQuery,
+        createdBucketParams,
+        { withReassignAck: true },
+      );
+      createdBucketQuery += ` GROUP BY report_date ORDER BY report_date`;
+
+      // 4B. Followup-date-scoped Interested/Action counts (7 followup action columns)
+      const followupActionParams = [
+        overallStart,
+        overallEnd,
+        overallStart,
+        overallEnd,
+      ];
+      let followupActionQuery = `
+        SELECT
+          DATE(lh.next_follow_up_date) AS nf_date,
+          DATE(lh.today_followup_date) AS tf_date,
+          ula.name AS ula_name
+        FROM lead_follow_up_history AS lh
+        INNER JOIN lead_master AS l ON l.id = lh.lead_id
+        LEFT JOIN users AS au ON au.user_id = l.assigned_to
+        LEFT JOIN branches AS aub ON aub.id = au.branch_id
+        LEFT JOIN region AS aur ON aur.id = aub.region_id
+        LEFT JOIN customers AS c ON c.lead_id = l.id
+        LEFT JOIN lead_follow_up_history AS luh
+          ON luh.id = (
+            SELECT MAX(lfh_u.id)
+            FROM lead_follow_up_history AS lfh_u
+            WHERE lfh_u.lead_id = l.id AND lfh_u.is_updated = 1
+          )
+        LEFT JOIN lead_action AS ula ON ula.id = luh.lead_action_id
+        WHERE lh.is_updated = 0
+          AND c.id IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM lead_follow_up_history AS newer
+            WHERE newer.lead_id = lh.lead_id AND newer.id > lh.id
+          )
+          AND (
+            (lh.next_follow_up_date >= ? AND lh.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY))
+            OR (lh.today_followup_date >= ? AND lh.today_followup_date < DATE_ADD(?, INTERVAL 1 DAY))
+          )
+      `;
+      followupActionQuery = appendReassignedUserBranchRegion(
+        followupActionQuery,
+        followupActionParams,
+        { withReassignAck: true },
       );
 
-      return {
-        month_wise_reports: monthWiseReports,
+      // 4C. Open Leads Query (note: matches getPreSalesReportsCounts where user_ids filter is omitted for openLeadsCountQuery)
+      const openLeadsParams = [overallStart, overallEnd];
+      let openLeadsQuery = `
+        SELECT
+          DATE(l.created_date) AS report_date,
+          COUNT(*) AS open_leads
+        FROM lead_master AS l
+        LEFT JOIN users AS au ON au.user_id = l.assigned_to
+        LEFT JOIN branches AS aub ON aub.id = au.branch_id
+        LEFT JOIN region AS aur ON aur.id = aub.region_id
+        LEFT JOIN customers AS c ON c.lead_id = l.id
+        LEFT JOIN lead_status AS ls ON ls.id = l.lead_status_id
+        WHERE l.created_date >= ? AND l.created_date < DATE_ADD(?, INTERVAL 1 DAY)
+          AND c.id IS NULL
+          AND (
+            (DATEDIFF(NOW(), COALESCE(l.re_assigned_date, l.created_date)) > 45 AND DATEDIFF(NOW(), l.next_follow_up_date) > 14)
+            OR ls.name IN ('Dormant', 'Not Interested')
+          )
+      `;
+      if (branch) {
+        openLeadsQuery += ` AND aub.id = ?`;
+        openLeadsParams.push(branch);
+      }
+      if (region) {
+        openLeadsQuery += ` AND aur.id = ?`;
+        openLeadsParams.push(region);
+      }
+      openLeadsQuery += ` GROUP BY report_date ORDER BY report_date`;
+
+      // 4D. Combined Follow-up Summary + User/Branch/Region Follow-up Breakdown Query
+      const followupsParams = [overallStart, overallEnd];
+      let followupsQuery = `
+        SELECT
+          CAST(lf.next_follow_up_date AS DATE) AS report_date,
+          aur.id AS region_id,
+          aur.name AS region_name,
+          aub.id AS branch_id,
+          aub.name AS branch_name,
+          l.assigned_to AS user_id,
+          au.user_name AS user_name,
+          COUNT(lf.id) AS total_followups,
+          SUM(CASE WHEN lf.is_updated = 1 THEN 1 ELSE 0 END) AS follow_up_handled,
+          SUM(CASE WHEN lf.is_updated = 0 THEN 1 ELSE 0 END) AS follow_up_unhandled
+        FROM lead_follow_up_history AS lf
+        INNER JOIN lead_master AS l ON l.id = lf.lead_id
+        LEFT JOIN customers AS c ON c.lead_id = l.id
+        LEFT JOIN users AS au ON au.user_id = l.assigned_to
+        LEFT JOIN branches AS aub ON aub.id = au.branch_id
+        LEFT JOIN region AS aur ON aur.id = aub.region_id
+        WHERE c.id IS NULL
+          AND CAST(lf.next_follow_up_date AS DATE) BETWEEN ? AND ?
+      `;
+      followupsQuery = appendReassignedUserBranchRegion(
+        followupsQuery,
+        followupsParams,
+        { withReassignAck: false },
+      );
+      followupsQuery += `
+        GROUP BY
+          report_date,
+          aur.id,
+          aur.name,
+          aub.id,
+          aub.name,
+          l.assigned_to,
+          au.user_name
+        ORDER BY
+          report_date,
+          aur.id,
+          aub.id,
+          l.assigned_to
+      `;
+
+      // 4E. Assigned & Awaiting Leads Query
+      const assignParams = [overallStart, overallEnd];
+      let assignQuery = `
+        SELECT
+          DATE(l.re_assigned_date) AS report_date,
+          IFNULL(SUM(CASE WHEN l.is_reassigned = 1 THEN 1 ELSE 0 END), 0) AS assign_leads,
+          IFNULL(SUM(CASE WHEN l.is_reassigned = 1 AND l.is_acknowledged = 0 THEN 1 ELSE 0 END), 0) AS awaiting_leads
+        FROM lead_master AS l
+        LEFT JOIN users AS u ON u.user_id = l.assigned_to
+        LEFT JOIN branches AS aub ON aub.id = u.branch_id
+        LEFT JOIN region AS aur ON aur.id = aub.region_id
+        WHERE l.re_assigned_date >= ? AND l.re_assigned_date < DATE_ADD(?, INTERVAL 1 DAY)
+      `;
+      assignQuery = appendReassignedUserBranchRegion(
+        assignQuery,
+        assignParams,
+        {
+          withReassignAck: false,
+        },
+      );
+      assignQuery += ` GROUP BY report_date ORDER BY report_date`;
+
+      // 4F. Consigned Leads Query (matches l.consigned_id filter when user_ids provided)
+      const consignedParams = [overallStart, overallEnd];
+      let consignedQuery = `
+        SELECT
+          DATE(l.re_assigned_date) AS report_date,
+          COUNT(*) AS consigned_leads
+        FROM lead_master AS l
+        LEFT JOIN users AS u ON u.user_id = l.assigned_to
+        LEFT JOIN branches AS aub ON aub.id = u.branch_id
+        LEFT JOIN region AS aur ON aur.id = aub.region_id
+        WHERE l.consigned_id IS NOT NULL
+          AND l.re_assigned_date >= ? AND l.re_assigned_date < DATE_ADD(?, INTERVAL 1 DAY)
+      `;
+      consignedQuery = appendReassignedUserBranchRegion(
+        consignedQuery,
+        consignedParams,
+        { withReassignAck: false, userCol: "l.consigned_id" },
+      );
+      consignedQuery += ` GROUP BY report_date ORDER BY report_date`;
+
+      // 4G. User-wise Leads & Joinings Query
+      const userWiseParams = [overallStart, overallEnd];
+      let userWiseQuery = `
+        SELECT
+          DATE(l.created_date) AS report_date,
+          aur.id AS region_id,
+          aur.name AS region_name,
+          aub.id AS branch_id,
+          aub.name AS branch_name,
+          l.assigned_to AS user_id,
+          au.user_name AS user_name,
+          COUNT(*) AS all_total,
+          IFNULL(SUM(CASE WHEN c.id IS NOT NULL THEN 1 ELSE 0 END), 0) AS joinings_total
+        FROM lead_master AS l
+        LEFT JOIN users AS au ON au.user_id = l.assigned_to
+        LEFT JOIN branches AS aub ON aub.id = au.branch_id
+        LEFT JOIN region AS aur ON aur.id = aub.region_id
+        LEFT JOIN customers AS c ON c.lead_id = l.id
+        WHERE l.created_date >= ? AND l.created_date < DATE_ADD(?, INTERVAL 1 DAY)
+      `;
+      userWiseQuery = appendReassignedUserBranchRegion(
+        userWiseQuery,
+        userWiseParams,
+        { withReassignAck: true },
+      );
+      userWiseQuery += `
+        GROUP BY
+          report_date,
+          aur.id,
+          aur.name,
+          aub.id,
+          aub.name,
+          l.assigned_to,
+          au.user_name
+        ORDER BY
+          report_date,
+          aur.id,
+          aub.id,
+          l.assigned_to
+      `;
+
+      // 4H. Zero-Count User Directory (runs ONCE instead of once per day/month)
+      const userDirectoryParams = [];
+      let userDirectoryQuery = `
+        SELECT
+          aur1.id AS region_id,
+          aur1.name AS region_name,
+          aub1.id AS branch_id,
+          aub1.name AS branch_name,
+          u.user_id,
+          u.user_name
+        FROM users AS u
+        LEFT JOIN branches AS aub1 ON aub1.id = u.branch_id
+        LEFT JOIN region AS aur1 ON aur1.id = aub1.region_id
+        WHERE JSON_CONTAINS(u.roles, '{"role_id": 2}', '$') = 1
+          AND u.is_active = 1
+          AND (
+            u.user_id LIKE '%${CONSTANT_STATUS.CHENNAI}%'
+            OR u.user_id LIKE '%${CONSTANT_STATUS.BANGALORE}%'
+            OR u.user_id LIKE '%${CONSTANT_STATUS.ONLINE}%'
+          )
+      `;
+      if (hasUserFilter) {
+        userDirectoryQuery += ` AND u.user_id IN (${userPlaceholders})`;
+        userDirectoryParams.push(...user_ids);
+      }
+      if (branch) {
+        userDirectoryQuery += ` AND aub1.id = ?`;
+        userDirectoryParams.push(branch);
+      }
+      if (region) {
+        userDirectoryQuery += ` AND aur1.id = ?`;
+        userDirectoryParams.push(region);
+      }
+      userDirectoryQuery += ` ORDER BY aur1.id, aub1.id, u.user_id`;
+
+      const [
+        [createdBucketRows],
+        [followupActionRows],
+        [openLeadsRows],
+        [followupsRows],
+        [assignRows],
+        [consignedRows],
+        [userWiseRows],
+        [userDirectoryRows],
+      ] = await Promise.all([
+        pool.query(createdBucketQuery, createdBucketParams),
+        pool.query(followupActionQuery, followupActionParams),
+        pool.query(openLeadsQuery, openLeadsParams),
+        pool.query(followupsQuery, followupsParams),
+        pool.query(assignQuery, assignParams),
+        pool.query(consignedQuery, consignedParams),
+        pool.query(userWiseQuery, userWiseParams),
+        pool.query(userDirectoryQuery, userDirectoryParams),
+      ]);
+
+      // -----------------------------------------
+      // 5. ASSEMBLE PER-PERIOD REPORTS IN MEMORY
+      // -----------------------------------------
+
+      const emptyBucketAcc = () => ({
+        all_leads: 0,
+        valid_leads: 0,
+        validated_leads: 0,
+        need_screening: 0,
+        junk_leads: 0,
+        website_leads: 0,
+        call: 0,
+        direct: 0,
+        live_chat: 0,
+        website: 0,
+        smo: 0,
+        reference: 0,
+        ivr: 0,
+        branch: 0,
+        enquiry_form: 0,
+        whatsapp_website: 0,
+        instant_form: 0,
+        call_sub: 0,
+        whatsapp_smo: 0,
+        google_ads: 0,
+        eligible_leads: 0,
+        communicated_eligible_leads: 0,
+        not_communicated_eligible_leads: 0,
+        no_response_eligible_leads: 0,
+        interested_leads: 0,
+        super_hot: 0,
+        hot: 0,
+        warm: 0,
+        cold: 0,
+        dormant: 0,
+        not_interested: 0,
+        followup_leads: 0,
+        sales_ready_leads: 0,
+        highly_interested_leads: 0,
+        followup_interested_leads: 0,
+        exploring_leads: 0,
+        not_responding_leads: 0,
+        not_interested_leads: 0,
+        joinings: 0,
+        "acte.in": 0,
+        "learnovita.com": 0,
+        "acte.co.in": 0,
+        "acte.courses": 0,
+        "Google Ads": 0,
+        "careerfast.in": 0,
+        open_leads: 0,
+        assign_leads: 0,
+        awaiting_leads: 0,
+        consigned_leads: 0,
+      });
+
+      const periodStateMap = new Map();
+      periods.forEach((p) => {
+        periodStateMap.set(p.key, {
+          bucket: emptyBucketAcc(),
+          userWiseRows: [],
+          followupsRows: [],
+        });
+      });
+
+      const BUCKET_NUMERIC_KEYS = Object.keys(emptyBucketAcc()).filter(
+        (k) =>
+          ![
+            "followup_leads",
+            "sales_ready_leads",
+            "highly_interested_leads",
+            "followup_interested_leads",
+            "exploring_leads",
+            "not_responding_leads",
+            "not_interested_leads",
+            "open_leads",
+            "assign_leads",
+            "awaiting_leads",
+            "consigned_leads",
+          ].includes(k),
+      );
+
+      createdBucketRows.forEach((row) => {
+        const pKey = findPeriodForDate(toDateKey(row.report_date));
+        const st = periodStateMap.get(pKey);
+        if (!st) return;
+        BUCKET_NUMERIC_KEYS.forEach((k) => {
+          st.bucket[k] += Number(row[k] || 0);
+        });
+      });
+
+      followupActionRows.forEach((row) => {
+        const nfDate = toDateKey(row.nf_date);
+        const tfDate = toDateKey(row.tf_date);
+        const actionName = row.ula_name;
+
+        periods.forEach((p) => {
+          const matchesNf =
+            nfDate && nfDate >= p.start_date && nfDate <= p.end_date;
+          const matchesTf =
+            tfDate && tfDate >= p.start_date && tfDate <= p.end_date;
+          if (!matchesNf && !matchesTf) return;
+
+          const st = periodStateMap.get(p.key);
+          st.bucket.followup_leads += 1;
+          if (actionName === "Sales Ready") st.bucket.sales_ready_leads += 1;
+          else if (actionName === "Highly Interested")
+            st.bucket.highly_interested_leads += 1;
+          else if (actionName === "Interested")
+            st.bucket.followup_interested_leads += 1;
+          else if (actionName === "Exploring") st.bucket.exploring_leads += 1;
+          else if (actionName === "Not Responding")
+            st.bucket.not_responding_leads += 1;
+          else if (actionName === "Not Interested")
+            st.bucket.not_interested_leads += 1;
+        });
+      });
+
+      openLeadsRows.forEach((row) => {
+        const pKey = findPeriodForDate(toDateKey(row.report_date));
+        const st = periodStateMap.get(pKey);
+        if (st) st.bucket.open_leads += Number(row.open_leads || 0);
+      });
+
+      assignRows.forEach((row) => {
+        const pKey = findPeriodForDate(toDateKey(row.report_date));
+        const st = periodStateMap.get(pKey);
+        if (st) {
+          st.bucket.assign_leads += Number(row.assign_leads || 0);
+          st.bucket.awaiting_leads += Number(row.awaiting_leads || 0);
+        }
+      });
+
+      consignedRows.forEach((row) => {
+        const pKey = findPeriodForDate(toDateKey(row.report_date));
+        const st = periodStateMap.get(pKey);
+        if (st) st.bucket.consigned_leads += Number(row.consigned_leads || 0);
+      });
+
+      userWiseRows.forEach((row) => {
+        const pKey = findPeriodForDate(toDateKey(row.report_date));
+        const st = periodStateMap.get(pKey);
+        if (st) st.userWiseRows.push(row);
+      });
+
+      followupsRows.forEach((row) => {
+        const pKey = findPeriodForDate(toDateKey(row.report_date));
+        const st = periodStateMap.get(pKey);
+        if (st) st.followupsRows.push(row);
+      });
+
+      const buildPeriodHierarchy = (pUserRows, pFollowupRows) => {
+        const hierarchyRows = [
+          ...userDirectoryRows.map((row) => ({
+            ...row,
+            all_total: 0,
+            joinings_total: 0,
+          })),
+          ...pUserRows,
+        ];
+
+        const buildUserWiseHierarchy = (countKey) => {
+          const regionMap = new Map();
+          for (const row of hierarchyRows) {
+            const regionKey = row.region_id ?? "null";
+            const branchKey = row.branch_id ?? "null";
+            if (!regionMap.has(regionKey)) {
+              regionMap.set(regionKey, {
+                region_id: row.region_id,
+                region_name: row.region_name,
+                total: 0,
+                branches: [],
+                branchMap: new Map(),
+              });
+            }
+            const regionData = regionMap.get(regionKey);
+            if (!regionData.branchMap.has(branchKey)) {
+              const branchData = {
+                branch_id: row.branch_id,
+                branch_name: row.branch_name,
+                leads_count: 0,
+                users: [],
+                userMap: new Map(),
+              };
+              regionData.branchMap.set(branchKey, branchData);
+              regionData.branches.push(branchData);
+            }
+            const branchData = regionData.branchMap.get(branchKey);
+            const userKey = row.user_id;
+            if (!branchData.userMap.has(userKey)) {
+              const userData = {
+                user_id: row.user_id,
+                user_name: row.user_name,
+                leads_count: 0,
+              };
+              branchData.userMap.set(userKey, userData);
+              branchData.users.push(userData);
+            }
+            const userData = branchData.userMap.get(userKey);
+            const count = Number(row[countKey] || 0);
+            userData.leads_count += count;
+            branchData.leads_count += count;
+            regionData.total += count;
+          }
+
+          return {
+            total: [...regionMap.values()].reduce(
+              (sum, reg) => sum + reg.total,
+              0,
+            ),
+            user_leads_counts: [...regionMap.values()].map((reg) => {
+              const { branchMap, ...regionResult } = reg;
+              return {
+                ...regionResult,
+                branches: reg.branches.map((br) => {
+                  const { userMap, ...branchResult } = br;
+                  return branchResult;
+                }),
+              };
+            }),
+          };
+        };
+
+        const followupsHierarchyRows = [
+          ...userDirectoryRows.map((row) => ({
+            ...row,
+            total_followups: 0,
+            follow_up_handled: 0,
+            follow_up_unhandled: 0,
+          })),
+          ...pFollowupRows,
+        ];
+
+        const fRegionMap = new Map();
+        for (const row of followupsHierarchyRows) {
+          const regionKey = row.region_id ?? "null";
+          const branchKey = row.branch_id ?? "null";
+          const userKey = row.user_id ?? "null";
+
+          if (!fRegionMap.has(regionKey)) {
+            fRegionMap.set(regionKey, {
+              region_id: row.region_id,
+              region_name: row.region_name,
+              total_followups: 0,
+              follow_up_handled: 0,
+              follow_up_unhandled: 0,
+              branches: [],
+              branchMap: new Map(),
+            });
+          }
+          const regionData = fRegionMap.get(regionKey);
+          if (!regionData.branchMap.has(branchKey)) {
+            const branchData = {
+              branch_id: row.branch_id,
+              branch_name: row.branch_name,
+              total_followups: 0,
+              follow_up_handled: 0,
+              follow_up_unhandled: 0,
+              users: [],
+              userMap: new Map(),
+            };
+            regionData.branchMap.set(branchKey, branchData);
+            regionData.branches.push(branchData);
+          }
+          const branchData = regionData.branchMap.get(branchKey);
+          if (!branchData.userMap.has(userKey)) {
+            const userData = {
+              user_id: row.user_id,
+              user_name: row.user_name,
+              total_followups: 0,
+              follow_up_handled: 0,
+              follow_up_unhandled: 0,
+            };
+            branchData.userMap.set(userKey, userData);
+            branchData.users.push(userData);
+          }
+          const userData = branchData.userMap.get(userKey);
+          const totalFollowups = Number(row.total_followups || 0);
+          const handled = Number(row.follow_up_handled || 0);
+          const unhandled = Number(row.follow_up_unhandled || 0);
+
+          userData.total_followups += totalFollowups;
+          userData.follow_up_handled += handled;
+          userData.follow_up_unhandled += unhandled;
+          branchData.total_followups += totalFollowups;
+          branchData.follow_up_handled += handled;
+          branchData.follow_up_unhandled += unhandled;
+          regionData.total_followups += totalFollowups;
+          regionData.follow_up_handled += handled;
+          regionData.follow_up_unhandled += unhandled;
+        }
+
+        const fUserLeadsCounts = [...fRegionMap.values()].map((reg) => {
+          const { branchMap, ...regionResult } = reg;
+          return {
+            ...regionResult,
+            branches: reg.branches.map((br) => {
+              const { userMap, ...branchResult } = br;
+              return branchResult;
+            }),
+          };
+        });
+
+        let sumTotalFollowups = 0;
+        let sumHandledFollowups = 0;
+        let sumUnhandledFollowups = 0;
+        pFollowupRows.forEach((row) => {
+          sumTotalFollowups += Number(row.total_followups || 0);
+          sumHandledFollowups += Number(row.follow_up_handled || 0);
+          sumUnhandledFollowups += Number(row.follow_up_unhandled || 0);
+        });
+
+        return {
+          all_new: buildUserWiseHierarchy("all_total"),
+          joinings_new: buildUserWiseHierarchy("joinings_total"),
+          followup_leads_new: {
+            total_followups: fUserLeadsCounts.reduce(
+              (s, reg) => s + reg.total_followups,
+              0,
+            ),
+            follow_up_handled: fUserLeadsCounts.reduce(
+              (s, reg) => s + reg.follow_up_handled,
+              0,
+            ),
+            follow_up_unhandled: fUserLeadsCounts.reduce(
+              (s, reg) => s + reg.follow_up_unhandled,
+              0,
+            ),
+            user_leads_counts: fUserLeadsCounts,
+          },
+          followup_totals: {
+            total_followups: sumTotalFollowups,
+            follow_up_handled: sumHandledFollowups,
+            follow_up_unhandled: sumUnhandledFollowups,
+          },
+        };
       };
+
+      const buildPeriodReport = (period) => {
+        const st = periodStateMap.get(period.key);
+        const b = st.bucket;
+        const { all_new, joinings_new, followup_leads_new, followup_totals } =
+          buildPeriodHierarchy(st.userWiseRows, st.followupsRows);
+
+        const totalDays =
+          Math.floor(
+            (new Date(`${period.end_date}T00:00:00Z`) -
+              new Date(`${period.start_date}T00:00:00Z`)) /
+              (1000 * 60 * 60 * 24),
+          ) + 1;
+
+        const totalLeads = b.all_leads;
+        const fTot = followup_totals.total_followups;
+        const fHandled = followup_totals.follow_up_handled;
+        const fPct =
+          fTot > 0 ? Number(((fHandled / fTot) * 100).toFixed(2)) : 0;
+
+        const baseReport = {
+          bucket_counts: {
+            all: b.all_leads,
+            website_leads: b.website_leads,
+            valid_leads: b.valid_leads,
+            eligible_leads: b.eligible_leads,
+            interested_leads: b.interested_leads,
+            followup_leads: b.followup_leads,
+            joinings: b.joinings,
+            open_leads: b.open_leads,
+          },
+          all_new,
+          joinings_new,
+          followup_leads_new,
+          source_counts: {
+            call: b.call,
+            direct: b.direct,
+            live_chat: b.live_chat,
+            website: b.website,
+            smo: b.smo,
+            reference: b.reference,
+          },
+          sub_source_counts: {
+            ivr: b.ivr,
+            branch: b.branch,
+            enquiry_form: b.enquiry_form,
+            whatsapp_website: b.whatsapp_website,
+            instant_form: b.instant_form,
+            call: b.call_sub,
+            whatsapp_smo: b.whatsapp_smo,
+            google_ads: b.google_ads,
+          },
+          domain_origins: {
+            "acte.in": b["acte.in"],
+            "learnovita.com": b["learnovita.com"],
+            "acte.co.in": b["acte.co.in"],
+            "acte.courses": b["acte.courses"],
+            "Google Ads": b["Google Ads"],
+            "careerfast.in": b["careerfast.in"],
+          },
+          valid_lead_actions: {
+            validated: b.validated_leads,
+            need_screening: b.need_screening,
+            junk: b.junk_leads,
+          },
+          eligible_lead_actions: {
+            communicated: b.communicated_eligible_leads,
+            not_communicated: b.not_communicated_eligible_leads,
+            no_response: b.no_response_eligible_leads,
+          },
+          interested_lead_actions: {
+            all: b.interested_leads,
+            super_hot: b.super_hot,
+            hot: b.hot,
+            warm: b.warm,
+            cold: b.cold,
+            dormant: b.dormant,
+            not_interested: b.not_interested,
+          },
+          followup_actions: {
+            sales_ready_leads: b.sales_ready_leads,
+            highly_interested_leads: b.highly_interested_leads,
+            interested_leads: b.followup_interested_leads,
+            exploring_leads: b.exploring_leads,
+            not_responding_leads: b.not_responding_leads,
+            not_interested_leads: b.not_interested_leads,
+          },
+          followup_leads: {
+            total_followups: fTot,
+            follow_up_handled: fHandled,
+            follow_up_unhandled: followup_totals.follow_up_unhandled,
+            follow_up_percentage: fPct,
+          },
+          assign_leads_counts: {
+            assign_leads: b.assign_leads,
+            awaiting_leads: b.awaiting_leads,
+            consigned_leads: b.consigned_leads,
+          },
+          average: {
+            all: totalDays
+              ? Number((b.all_leads / totalDays).toFixed(2))
+              : null,
+            open_leads: totalDays
+              ? Number((b.open_leads / totalDays).toFixed(2))
+              : null,
+            website_leads: totalDays
+              ? Number((b.website_leads / totalDays).toFixed(2))
+              : null,
+            assign_leads: totalDays
+              ? Number((b.assign_leads / totalDays).toFixed(2))
+              : null,
+          },
+          percentage: {
+            valid_leads: totalLeads
+              ? Number(((b.valid_leads / totalLeads) * 100).toFixed(2))
+              : 0,
+            eligible_leads: totalLeads
+              ? Number(((b.eligible_leads / totalLeads) * 100).toFixed(2))
+              : 0,
+            interested_leads: totalLeads
+              ? Number(((b.interested_leads / totalLeads) * 100).toFixed(2))
+              : 0,
+            joinings: totalLeads
+              ? Number(((b.joinings / totalLeads) * 100).toFixed(2))
+              : 0,
+          },
+        };
+
+        return reportType === "day"
+          ? { date: period.date, ...baseReport }
+          : {
+              month: period.month,
+              start_date: period.start_date,
+              end_date: period.end_date,
+              ...baseReport,
+            };
+      };
+
+      const reportsList = periods.map(buildPeriodReport);
+
+      return reportType === "day"
+        ? { date_wise_reports: reportsList }
+        : { month_wise_reports: reportsList };
     } catch (error) {
       console.error("getPreSalesDetailsReportsCounts Error:", error);
 
