@@ -362,135 +362,37 @@ const TicketModel = {
     category_id,
   ) => {
     try {
-      const queryParams = [];
-      const countParams = [];
-      const statusParams = [];
+      const baseParams = [];
+      let baseWhere = "";
       const categoryCountParams = [];
-
-      // Optimized getQuery: Use a more robust join for latest assigned_to and avoid inefficient subqueries
-      let getQuery = `SELECT
-                          t.ticket_id,
-                          t.title,
-                          t.description,
-                          t.category_id,
-                          c.category_name,
-                          t.priority,
-                          t.status,
-                          t.raised_by_id,
-                          t.raised_by_role,
-                          t.raised_by_name AS raised_name,
-                          t.raised_by_email AS raised_email,
-                          t.raised_by_mobile AS raised_mobile,
-                          t.raised_by_course AS raised_course,
-                          t.manager_id AS manager_user_id,
-                          mu.user_name AS manager_name,
-                          mu.view_user_id as manager_view_user_id,
-                          t.ra_id AS ra_user_id,
-                          ru.user_name AS ra_name,
-                          ru.view_user_id as ra_view_user_id,
-                          CASE 
-                            WHEN t.raised_by_role = 'Customer' THEN cu.name
-                            WHEN t.raised_by_role = 'Trainer' THEN tr.name
-                            ELSE ''
-                          END AS raised_by_name,
-                          CASE 
-                            WHEN t.raised_by_role = 'Customer' THEN cu.email
-                            WHEN t.raised_by_role = 'Trainer' THEN tr.email
-                            ELSE ''
-                          END AS raised_by_email,
-                          t.created_by,
-                          u.user_name AS created_by_name,
-                          u.view_user_id as created_by_view_user_id,
-                          t.created_at,
-                          t.closed_at,
-                          t.updated_at,
-                          latest_tt.assigned_to,
-                          au.view_user_id as assigned_to_view_user_id,
-                          au.user_name AS assigned_to_name
-                      FROM tickets AS t
-                      INNER JOIN ticket_categories AS c ON c.category_id = t.category_id
-                      LEFT JOIN customers AS cu ON t.raised_by_id = cu.id AND t.raised_by_role = 'Customer'
-                      LEFT JOIN trainer AS tr ON t.raised_by_id = tr.id AND t.raised_by_role = 'Trainer'
-                      LEFT JOIN (
-                          SELECT tt1.ticket_id, tt1.assigned_to
-                          FROM ticket_track tt1
-                          WHERE tt1.track_id = (
-                              SELECT MAX(track_id) 
-                              FROM ticket_track 
-                              WHERE ticket_id = tt1.ticket_id AND assigned_to IS NOT NULL
-                          )
-                      ) AS latest_tt ON latest_tt.ticket_id = t.ticket_id
-                      LEFT JOIN users AS au ON au.user_id = latest_tt.assigned_to
-                      LEFT JOIN users AS mu ON mu.user_id = t.manager_id
-                      LEFT JOIN users AS ru ON ru.user_id = t.ra_id
-                      LEFT JOIN users AS u ON u.user_id = t.created_by
-                      WHERE 1 = 1`;
-
-      let countQuery = `SELECT COUNT(*) AS total FROM tickets AS t
-                        WHERE 1 = 1`;
-
-      let statusQuery = `SELECT
-                          COUNT(*) AS total,
-                          SUM(CASE WHEN t.status = 'Awaiting Employee' THEN 1 ELSE 0 END) AS awaiting_employee,
-                          SUM(CASE WHEN t.status = 'Hold' THEN 1 ELSE 0 END) AS hold,
-                          SUM(CASE WHEN t.status = 'Closed' THEN 1 ELSE 0 END) AS closed,
-                          SUM(CASE WHEN t.status = 'Overdue' THEN 1 ELSE 0 END) AS overdue,
-                          SUM(CASE WHEN t.status = 'Assigned' THEN 1 ELSE 0 END) AS assigned,
-                          SUM(CASE WHEN t.status = 'Close Request' THEN 1 ELSE 0 END) AS close_request
-                        FROM tickets AS t
-                        WHERE 1 = 1`;
-
-      let categoryCount = `SELECT
-                              tc.category_id,
-                              tc.category_name,
-                              COUNT(t.ticket_id) AS ticket_count
-                          FROM
-                              ticket_categories AS tc
-                          LEFT JOIN tickets AS t ON
-                              t.category_id = tc.category_id`;
+      let categoryJoinCond = "";
 
       if (show_all == false) {
         const userFilter = ` AND (t.manager_id = ? OR t.ra_id = ?)`;
-        getQuery += userFilter;
-        countQuery += userFilter;
-        statusQuery += userFilter;
-        categoryCount += userFilter;
-        queryParams.push(user_id, user_id);
-        countParams.push(user_id, user_id);
-        statusParams.push(user_id, user_id);
+        baseWhere += userFilter;
+        categoryJoinCond += userFilter;
+        baseParams.push(user_id, user_id);
         categoryCountParams.push(user_id, user_id);
       }
 
       if (category_id) {
-        getQuery += ` AND t.category_id = ?`;
-        queryParams.push(category_id);
-        countQuery += ` AND t.category_id = ?`;
-        countParams.push(category_id);
-        statusQuery += ` AND t.category_id = ?`;
-        statusParams.push(category_id);
-        categoryCount += ` AND t.category_id = ?`;
+        baseWhere += ` AND t.category_id = ?`;
+        categoryJoinCond += ` AND t.category_id = ?`;
+        baseParams.push(category_id);
         categoryCountParams.push(category_id);
       }
 
       if (start_date && end_date) {
-        const dateFilter = ` AND CAST(t.created_at AS DATE) BETWEEN ? AND ?`;
-        getQuery += dateFilter;
-        countQuery += dateFilter;
-        statusQuery += dateFilter;
-        categoryCount += dateFilter;
-        queryParams.push(start_date, end_date);
-        countParams.push(start_date, end_date);
-        statusParams.push(start_date, end_date);
+        const dateFilter = ` AND t.created_at >= ? AND t.created_at < DATE_ADD(?, INTERVAL 1 DAY)`;
+        baseWhere += dateFilter;
+        categoryJoinCond += dateFilter;
+        baseParams.push(start_date, end_date);
         categoryCountParams.push(start_date, end_date);
       }
 
+      const statusWhere = status ? ` AND t.status = ?` : "";
       if (status) {
-        getQuery += ` AND t.status = ?`;
-        queryParams.push(status);
-        countParams.push(status);
-        // statusQuery += ` AND t.status = ?`;
-        // statusParams.push(status);
-        categoryCount += ` AND t.status = ?`;
+        categoryJoinCond += ` AND t.status = ?`;
         categoryCountParams.push(status);
       }
 
@@ -499,53 +401,145 @@ const TicketModel = {
       const limitNumber = parseInt(limit, 10) || 10;
       const offset = (pageNumber - 1) * limitNumber;
 
-      getQuery += ` ORDER BY t.ticket_id DESC LIMIT ? OFFSET ?`;
-      queryParams.push(limitNumber, offset);
+      // Phase 1: Lightweight paginated ticket_id lookup (no heavy joins/correlates)
+      const idQuery = `SELECT t.ticket_id
+                       FROM tickets AS t
+                       INNER JOIN ticket_categories AS c ON c.category_id = t.category_id
+                       WHERE 1 = 1 ${baseWhere} ${statusWhere}
+                       ORDER BY t.ticket_id DESC
+                       LIMIT ? OFFSET ?`;
+      const idParams = [
+        ...baseParams,
+        ...(status ? [status] : []),
+        limitNumber,
+        offset,
+      ];
 
-      categoryCount += `
-                    GROUP BY
-                        tc.category_id,
-                        tc.category_name
-                    ORDER BY
-                        tc.category_name ASC`;
+      // Merged count + status summary in a single scan of tickets
+      const summaryQuery = `SELECT
+                              ${status ? `COUNT(CASE WHEN t.status = ? THEN 1 END)` : `COUNT(*)`} AS total,
+                              SUM(CASE WHEN t.status = 'Awaiting Employee' THEN 1 ELSE 0 END) AS awaiting_employee,
+                              SUM(CASE WHEN t.status = 'Hold' THEN 1 ELSE 0 END) AS hold,
+                              SUM(CASE WHEN t.status = 'Closed' THEN 1 ELSE 0 END) AS closed,
+                              SUM(CASE WHEN t.status = 'Overdue' THEN 1 ELSE 0 END) AS overdue,
+                              SUM(CASE WHEN t.status = 'Assigned' THEN 1 ELSE 0 END) AS assigned,
+                              SUM(CASE WHEN t.status = 'Close Request' THEN 1 ELSE 0 END) AS close_request
+                            FROM tickets AS t
+                            WHERE 1 = 1 ${baseWhere}`;
+      const summaryParams = [
+        ...(status ? [status] : []),
+        ...baseParams,
+      ];
 
-      // Execute all 3 primary queries in parallel using Promise.all
-      const [[result], [countResult], [statusResult], [categoryCountResult]] =
+      const categoryCount = `SELECT
+                               tc.category_id,
+                               tc.category_name,
+                               COUNT(t.ticket_id) AS ticket_count
+                             FROM ticket_categories AS tc
+                             LEFT JOIN tickets AS t ON t.category_id = tc.category_id ${categoryJoinCond}
+                             GROUP BY tc.category_id, tc.category_name
+                             ORDER BY tc.category_name ASC`;
+
+      const [[idRows], [summaryResult], [categoryCountResult]] =
         await Promise.all([
-          pool.query(getQuery, queryParams),
-          pool.query(countQuery, countParams),
-          pool.query(statusQuery, statusParams),
+          pool.query(idQuery, idParams),
+          pool.query(summaryQuery, summaryParams),
           pool.query(categoryCount, categoryCountParams),
         ]);
 
-      const total = parseInt(countResult[0]?.total) || 0;
+      const total = parseInt(summaryResult[0]?.total) || 0;
       const statusCount = {
-        total: total,
-        awaiting_employee: parseInt(statusResult[0]?.awaiting_employee) || 0,
-        hold: parseInt(statusResult[0]?.hold) || 0,
-        closed: parseInt(statusResult[0]?.closed) || 0,
-        overdue: parseInt(statusResult[0]?.overdue) || 0,
-        assigned: parseInt(statusResult[0]?.assigned) || 0,
-        close_request: parseInt(statusResult[0]?.close_request) || 0,
+        total,
+        awaiting_employee: parseInt(summaryResult[0]?.awaiting_employee) || 0,
+        hold: parseInt(summaryResult[0]?.hold) || 0,
+        closed: parseInt(summaryResult[0]?.closed) || 0,
+        overdue: parseInt(summaryResult[0]?.overdue) || 0,
+        assigned: parseInt(summaryResult[0]?.assigned) || 0,
+        close_request: parseInt(summaryResult[0]?.close_request) || 0,
       };
 
-      // Optimized Attachment Fetching: Avoid N+1 queries by fetching all at once for current page results
-      let tickets = result;
-      if (tickets.length > 0) {
-        const ticketIds = tickets.map((t) => t.ticket_id);
-        const [allAttachments] = await pool.query(
-          `SELECT attachment_id, ticket_id, base64string, uploaded_at 
-           FROM ticket_attachments 
-           WHERE ticket_id IN (?)`,
-          [ticketIds],
-        );
+      // Phase 2: Hydrate ticket details & attachments in parallel strictly for paginated IDs
+      let tickets = [];
+      if (idRows.length > 0) {
+        const ticketIds = idRows.map((r) => r.ticket_id);
+        const detailQuery = `SELECT
+                               t.ticket_id,
+                               t.title,
+                               t.description,
+                               t.category_id,
+                               c.category_name,
+                               t.priority,
+                               t.status,
+                               t.raised_by_id,
+                               t.raised_by_role,
+                               t.raised_by_name AS raised_name,
+                               t.raised_by_email AS raised_email,
+                               t.raised_by_mobile AS raised_mobile,
+                               t.raised_by_course AS raised_course,
+                               t.manager_id AS manager_user_id,
+                               mu.user_name AS manager_name,
+                               mu.view_user_id as manager_view_user_id,
+                               t.ra_id AS ra_user_id,
+                               ru.user_name AS ra_name,
+                               ru.view_user_id as ra_view_user_id,
+                               CASE
+                                 WHEN t.raised_by_role = 'Customer' THEN cu.name
+                                 WHEN t.raised_by_role = 'Trainer' THEN tr.name
+                                 ELSE ''
+                               END AS raised_by_name,
+                               CASE
+                                 WHEN t.raised_by_role = 'Customer' THEN cu.email
+                                 WHEN t.raised_by_role = 'Trainer' THEN tr.email
+                                 ELSE ''
+                               END AS raised_by_email,
+                               t.created_by,
+                               u.user_name AS created_by_name,
+                               u.view_user_id as created_by_view_user_id,
+                               t.created_at,
+                               t.closed_at,
+                               t.updated_at,
+                               latest_tt.assigned_to,
+                               au.view_user_id as assigned_to_view_user_id,
+                               au.user_name AS assigned_to_name
+                             FROM tickets AS t
+                             INNER JOIN ticket_categories AS c ON c.category_id = t.category_id
+                             LEFT JOIN customers AS cu ON t.raised_by_id = cu.id AND t.raised_by_role = 'Customer'
+                             LEFT JOIN trainer AS tr ON t.raised_by_id = tr.id AND t.raised_by_role = 'Trainer'
+                             LEFT JOIN ticket_track AS latest_tt ON latest_tt.track_id = (
+                               SELECT MAX(tt2.track_id)
+                               FROM ticket_track AS tt2
+                               WHERE tt2.ticket_id = t.ticket_id AND tt2.assigned_to IS NOT NULL
+                             )
+                             LEFT JOIN users AS au ON au.user_id = latest_tt.assigned_to
+                             LEFT JOIN users AS mu ON mu.user_id = t.manager_id
+                             LEFT JOIN users AS ru ON ru.user_id = t.ra_id
+                             LEFT JOIN users AS u ON u.user_id = t.created_by
+                             WHERE t.ticket_id IN (?)
+                             ORDER BY t.ticket_id DESC`;
 
-        // Map attachments back to their tickets
-        tickets = tickets.map((ticket) => ({
-          ...ticket,
-          attachments: allAttachments.filter(
-            (att) => att.ticket_id === ticket.ticket_id,
+        const [[detailRows], [allAttachments]] = await Promise.all([
+          pool.query(detailQuery, [ticketIds]),
+          pool.query(
+            `SELECT attachment_id, ticket_id, base64string, uploaded_at
+             FROM ticket_attachments
+             WHERE ticket_id IN (?)`,
+            [ticketIds],
           ),
+        ]);
+
+        const attMap = new Map();
+        for (const att of allAttachments) {
+          let list = attMap.get(att.ticket_id);
+          if (!list) {
+            list = [];
+            attMap.set(att.ticket_id, list);
+          }
+          list.push(att);
+        }
+
+        tickets = detailRows.map((ticket) => ({
+          ...ticket,
+          attachments: attMap.get(ticket.ticket_id) || [],
         }));
       }
 
@@ -554,7 +548,7 @@ const TicketModel = {
         statusCount,
         categoryCount: categoryCountResult,
         pagination: {
-          total: parseInt(total),
+          total,
           page: pageNumber,
           limit: limitNumber,
           totalPages: Math.ceil(total / limitNumber),

@@ -156,137 +156,153 @@ const UserModel = {
     roles,
   ) => {
     try {
-      const params = [];
-      const countParams = [];
-      const profileImageQuery = include_profile_image ? "u.profile_image," : "";
+      const commonParams = [];
+      let commonWhere = "";
 
-      let getQuery = `SELECT
-                        u.id,
-                        u.user_id,
-                        u.user_name,
-                        u.view_user_id,
-                        u.phone,
-                      ${profileImageQuery}
-                        u.password,
-                        u.child_users,
-                        u.roles,
-                        CASE WHEN u.is_active = 1 THEN 1 ELSE 0 END AS is_active,
-                      	u.last_login_date,
-                        u.branch_id,
-                        b.name AS branch_name,
-                        b.region_id,
-                        r.name AS region_name
-                    FROM
-                        users AS u
-                    LEFT JOIN branches AS b ON
-                    	b.id = u.branch_id
-                        AND b.is_active = 1
-                    LEFT JOIN region AS r ON
-                    	r.id = b.region_id
-                        AND r.is_active = 1
-                    WHERE
-                        1 = 1`;
-
-      let countQuery = `SELECT 
-                        COUNT(u.id) AS total
-                    FROM
-                        users AS u
-                    LEFT JOIN branches AS b ON
-                    	b.id = u.branch_id
-                        AND b.is_active = 1
-                    LEFT JOIN region AS r ON
-                    	r.id = b.region_id
-                        AND r.is_active = 1
-                    WHERE
-                        1 = 1`;
       if (keyword) {
-        getQuery += ` AND (u.view_user_id LIKE '%${keyword}%' OR u.user_name LIKE '%${keyword}%')`;
-        countQuery += ` AND (u.view_user_id LIKE '%${keyword}%' OR u.user_name LIKE '%${keyword}%')`;
+        const keywordLike = `%${keyword}%`;
+        commonWhere += ` AND (u.view_user_id LIKE ? OR u.user_name LIKE ?)`;
+        commonParams.push(keywordLike, keywordLike);
       }
 
       if (region_id) {
-        getQuery += ` AND r.id = ?`;
-        countQuery += ` AND r.id = ?`;
-        params.push(region_id);
-        countParams.push(region_id);
-      }
-      if (branch_id) {
-        getQuery += ` AND b.id = ?`;
-        countQuery += ` AND b.id = ?`;
-        params.push(branch_id);
-        countParams.push(branch_id);
+        commonWhere += ` AND r.id = ?`;
+        commonParams.push(region_id);
       }
 
-      // Multiple roles filter
+      if (branch_id) {
+        commonWhere += ` AND b.id = ?`;
+        commonParams.push(branch_id);
+      }
+
       if (roles && Array.isArray(roles) && roles.length > 0) {
         const roleConditions = roles.map(
-          () => `
-        JSON_CONTAINS(
-          u.roles,
-          JSON_OBJECT('role_id', ?)
-        )
-      `,
+          () => `JSON_CONTAINS(u.roles, JSON_OBJECT('role_id', ?))`,
         );
-
-        const roleCondition = ` AND (${roleConditions.join(" OR ")})`;
-
-        getQuery += roleCondition;
-        countQuery += roleCondition;
-
-        roles.forEach((role) => {
-          params.push(role);
-          countParams.push(role);
-        });
+        commonWhere += ` AND (${roleConditions.join(" OR ")})`;
+        roles.forEach((role) => commonParams.push(role));
       }
 
-      const [countResult] = await pool.query(countQuery, countParams);
-      const total = countResult[0].total || 0;
+      const needsLocationJoins = Boolean(region_id || branch_id);
+      const locationJoins = `
+        LEFT JOIN branches AS b ON b.id = u.branch_id AND b.is_active = 1
+        LEFT JOIN region AS r ON r.id = b.region_id AND r.is_active = 1
+      `;
 
-      // Apply pagination
       const pageNumber = parseInt(page, 10) || 1;
       const limitNumber = parseInt(limit, 10) || 10;
       const offset = (pageNumber - 1) * limitNumber;
 
-      getQuery += ` ORDER BY u.user_name`;
+      const profileImageQuery = include_profile_image ? "u.profile_image," : "";
 
-      getQuery += ` LIMIT ? OFFSET ?`;
-      params.push(limitNumber, offset);
+      const getQuery = `SELECT
+                          u.id,
+                          u.user_id,
+                          u.user_name,
+                          u.view_user_id,
+                          u.phone,
+                          ${profileImageQuery}
+                          u.password,
+                          u.child_users,
+                          u.roles,
+                          CASE WHEN u.is_active = 1 THEN 1 ELSE 0 END AS is_active,
+                          u.last_login_date,
+                          u.branch_id,
+                          b.name AS branch_name,
+                          b.region_id,
+                          r.name AS region_name
+                        FROM users AS u
+                        ${locationJoins}
+                        WHERE 1 = 1 ${commonWhere}
+                        ORDER BY u.user_name
+                        LIMIT ? OFFSET ?`;
 
-      const [users] = await pool.query(getQuery, params);
+      const countQuery = `SELECT COUNT(u.id) AS total
+                          FROM users AS u
+                          ${needsLocationJoins ? locationJoins : ""}
+                          WHERE 1 = 1 ${commonWhere}`;
 
-      // Get all users
-      const allUsersProfileImageQuery = include_profile_image
-        ? "profile_image,"
-        : "";
+      const [[countResult], [users]] = await Promise.all([
+        pool.query(countQuery, commonParams),
+        pool.query(getQuery, [...commonParams, limitNumber, offset]),
+      ]);
 
-      const [getAllUsers] = await pool.query(
-        `SELECT id, user_id, view_user_id, user_name, phone, ${allUsersProfileImageQuery} last_login_date FROM users WHERE 1 = 1`,
-      );
+      const total = countResult[0]?.total || 0;
 
-      const formattedResult = await Promise.all(
-        users.map(async (item) => {
-          const [getTarget] = await pool.query(
-            `SELECT id AS user_target_id, target_month, target_value FROM user_target_master WHERE user_id = ? ORDER BY id DESC LIMIT 1`,
-            [item.user_id],
-          );
+      if (users.length === 0) {
+        return {
+          data: [],
+          pagination: {
+            total: parseInt(total),
+            page: pageNumber,
+            limit: limitNumber,
+            totalPages: Math.ceil(total / limitNumber),
+          },
+        };
+      }
 
-          child_users = JSON.parse(item.child_users);
-          const parsedRoles = item.roles ? JSON.parse(item.roles) : [];
+      const userIds = users.map((u) => u.user_id);
+      const childIdSet = new Set();
+      const parsedUsers = users.map((item) => {
+        const parsedChildren = item.child_users
+          ? JSON.parse(item.child_users)
+          : [];
+        for (const child of parsedChildren) {
+          if (child?.user_id !== undefined && child?.user_id !== null) {
+            childIdSet.add(child.user_id);
+          }
+        }
+        const parsedRoles = item.roles ? JSON.parse(item.roles) : [];
+        return { item, parsedChildren, parsedRoles };
+      });
 
+      const childIds = [...childIdSet];
+
+      const [targetsRes, childUsersRes] = await Promise.all([
+        pool.query(
+          `SELECT utm.user_id, utm.id AS user_target_id, utm.target_month, utm.target_value
+           FROM user_target_master AS utm
+           INNER JOIN (
+             SELECT user_id, MAX(id) AS max_id
+             FROM user_target_master
+             WHERE user_id IN (?)
+             GROUP BY user_id
+           ) AS latest ON latest.max_id = utm.id`,
+          [userIds],
+        ),
+        childIds.length > 0
+          ? pool.query(
+              `SELECT user_id, user_name FROM users WHERE user_id IN (?)`,
+              [childIds],
+            )
+          : Promise.resolve([[]]),
+      ]);
+
+      const targetMap = new Map();
+      for (const row of targetsRes[0]) {
+        targetMap.set(row.user_id, row);
+      }
+
+      const userNameMap = new Map();
+      for (const row of childUsersRes[0]) {
+        userNameMap.set(row.user_id, row.user_name || "");
+      }
+
+      const formattedResult = parsedUsers.map(
+        ({ item, parsedChildren, parsedRoles }) => {
+          const target = targetMap.get(item.user_id);
           return {
             ...item,
-            user_target_id: getTarget[0]?.user_target_id || 0,
-            target_month: getTarget[0]?.target_month || "",
-            target_value: getTarget[0]?.target_value || 0,
-            child_users: child_users.map((child) => ({
+            user_target_id: target?.user_target_id || 0,
+            target_month: target?.target_month || "",
+            target_value: target?.target_value || 0,
+            child_users: parsedChildren.map((child) => ({
               user_id: child.user_id,
-              user_name:
-                getAllUsers.find((r) => r.user_id === child.user_id)
-                  ?.user_name || "",
+              user_name: userNameMap.get(child.user_id) || "",
             })),
             roles: parsedRoles,
           };
-        }),
+        },
       );
 
       return {

@@ -415,10 +415,46 @@ const OnlineTestModel = {
   },
 
   deletePaper: async (paperId) => {
-    const [res] = await pool.query(`DELETE FROM test_papers WHERE id = ?`, [
-      paperId,
-    ]);
-    return res.affectedRows;
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      await connection.query(
+        `DELETE a FROM test_attempt_answers a
+         INNER JOIN test_attempts t ON t.id = a.attempt_id
+         WHERE t.paper_id = ?`,
+        [paperId],
+      );
+      await connection.query(`DELETE FROM test_attempts WHERE paper_id = ?`, [
+        paperId,
+      ]);
+      await connection.query(
+        `DELETE FROM test_attempt_overrides WHERE paper_id = ?`,
+        [paperId],
+      );
+      await connection.query(
+        `DELETE o FROM test_question_options o
+         INNER JOIN test_questions q ON q.id = o.question_id
+         WHERE q.paper_id = ?`,
+        [paperId],
+      );
+      await connection.query(`DELETE FROM test_questions WHERE paper_id = ?`, [
+        paperId,
+      ]);
+      await connection.query(`DELETE FROM test_sections WHERE paper_id = ?`, [
+        paperId,
+      ]);
+      const [res] = await connection.query(
+        `DELETE FROM test_papers WHERE id = ?`,
+        [paperId],
+      );
+      await connection.commit();
+      return res.affectedRows;
+    } catch (err) {
+      await connection.rollback();
+      throw err;
+    } finally {
+      connection.release();
+    }
   },
 
   // Duplicate Question Paper (with all sections, questions, options)
@@ -569,10 +605,37 @@ const OnlineTestModel = {
   },
 
   deleteSection: async (sectionId) => {
-    const [res] = await pool.query(`DELETE FROM test_sections WHERE id = ?`, [
-      sectionId,
-    ]);
-    return res.affectedRows;
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      await connection.query(
+        `DELETE a FROM test_attempt_answers a
+         INNER JOIN test_questions q ON q.id = a.question_id
+         WHERE q.section_id = ?`,
+        [sectionId],
+      );
+      await connection.query(
+        `DELETE o FROM test_question_options o
+         INNER JOIN test_questions q ON q.id = o.question_id
+         WHERE q.section_id = ?`,
+        [sectionId],
+      );
+      await connection.query(
+        `DELETE FROM test_questions WHERE section_id = ?`,
+        [sectionId],
+      );
+      const [res] = await connection.query(
+        `DELETE FROM test_sections WHERE id = ?`,
+        [sectionId],
+      );
+      await connection.commit();
+      return res.affectedRows;
+    } catch (err) {
+      await connection.rollback();
+      throw err;
+    } finally {
+      connection.release();
+    }
   },
 
   // Create or Update Question (MCQ or Written)
@@ -715,10 +778,29 @@ const OnlineTestModel = {
   },
 
   deleteQuestion: async (questionId) => {
-    const [res] = await pool.query(`DELETE FROM test_questions WHERE id = ?`, [
-      questionId,
-    ]);
-    return res.affectedRows;
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      await connection.query(
+        `DELETE FROM test_attempt_answers WHERE question_id = ?`,
+        [questionId],
+      );
+      await connection.query(
+        `DELETE FROM test_question_options WHERE question_id = ?`,
+        [questionId],
+      );
+      const [res] = await connection.query(
+        `DELETE FROM test_questions WHERE id = ?`,
+        [questionId],
+      );
+      await connection.commit();
+      return res.affectedRows;
+    } catch (err) {
+      await connection.rollback();
+      throw err;
+    } finally {
+      connection.release();
+    }
   },
 
   // Available Published Tests for Logged-In CRM Users (includes their own past attempts)

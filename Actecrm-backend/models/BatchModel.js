@@ -227,8 +227,6 @@ const BatchModel = {
   ) => {
     try {
       const batchParams = [];
-      const regionParams = [];
-      const customerParams = [];
       let batchQuery = `SELECT
                             bm.id AS batch_id,
                             bm.batch_number,
@@ -251,7 +249,6 @@ const BatchModel = {
                             bm.group_number,
                             bm.batch_timing_id,
                             bs.name as batch_timing_name
-
                         FROM
                             batch_master AS bm
                         INNER JOIN region AS r ON
@@ -260,163 +257,88 @@ const BatchModel = {
                             b.id = bm.branch_id
                         LEFT JOIN trainer AS t ON
                             t.id = bm.trainer_id
-                        left join technologies tg on tg.id = bm.course_id
-                        left join batches bs on bs.id = bm.batch_timing_id 
-                        WHERE 1 = 1 and bm.is_active = 1`;
-
-      let regionQuery = `
-  SELECT
-    COUNT(*) AS total_batches,
-
-    SUM(
-      CASE
-        WHEN r.name = 'Chennai' THEN 1
-        ELSE 0
-      END
-    ) AS chennai_region,
-
-    SUM(
-      CASE
-        WHEN r.name = 'Bangalore' THEN 1
-        ELSE 0
-      END
-    ) AS bangalore_region,
-
-    SUM(
-      CASE
-        WHEN r.name = 'Hub' THEN 1
-        ELSE 0
-      END
-    ) AS hub_region
-
-  FROM batch_master AS bm
-
-  INNER JOIN region AS r
-    ON r.id = bm.region_id
-
-  INNER JOIN branches AS b
-    ON b.id = bm.branch_id
-
-  LEFT JOIN trainer AS t
-    ON t.id = bm.trainer_id
-
-  WHERE 1 = 1 and bm.is_active = 1
-`;
+                        LEFT JOIN technologies tg ON tg.id = bm.course_id
+                        LEFT JOIN batches bs ON bs.id = bm.batch_timing_id
+                        WHERE 1 = 1 AND bm.is_active = 1`;
 
       if (batch_id) {
         batchQuery += ` AND bm.id = ?`;
-        regionQuery += ` AND bm.id = ?`;
         batchParams.push(batch_id);
-        regionParams.push(batch_id);
       }
 
       if (trainer_id) {
         batchQuery += ` AND bm.trainer_id = ?`;
-        regionQuery += ` AND bm.trainer_id = ?`;
         batchParams.push(trainer_id);
-        regionParams.push(trainer_id);
       }
-
-      // if (start_date && end_date) {
-      //   batchQuery += ` AND CAST(bm.created_date AS DATE) BETWEEN ? AND ?`;
-      //   regionQuery += ` AND CAST(bm.created_date AS DATE) BETWEEN ? AND ?`;
-      //   batchParams.push(start_date, end_date);
-      //   regionParams.push(start_date, end_date);
-      // }
 
       if (start_date && end_date) {
         batchQuery += `
-    AND (
-      (
-        bm.start_date IS NOT NULL
-        AND bm.end_date IS NOT NULL
-        AND CAST(bm.start_date AS DATE) <= ?
-        AND CAST(bm.end_date AS DATE) >= ?
-      )
-      OR
-      (
-        bm.start_date IS NULL
-        AND bm.end_date IS NULL
-        AND CAST(bm.created_date AS DATE) BETWEEN ? AND ?
-      )
-    )
-  `;
-
-        regionQuery += `
-    AND (
-      (
-        bm.start_date IS NOT NULL
-        AND bm.end_date IS NOT NULL
-        AND CAST(bm.start_date AS DATE) <= ?
-        AND CAST(bm.end_date AS DATE) >= ?
-      )
-      OR
-      (
-        bm.start_date IS NULL
-        AND bm.end_date IS NULL
-        AND CAST(bm.created_date AS DATE) BETWEEN ? AND ?
-      )
-    )
-  `;
-
+          AND (
+            (
+              bm.start_date IS NOT NULL
+              AND bm.end_date IS NOT NULL
+              AND CAST(bm.start_date AS DATE) <= ?
+              AND CAST(bm.end_date AS DATE) >= ?
+            )
+            OR
+            (
+              bm.start_date IS NULL
+              AND bm.end_date IS NULL
+              AND bm.created_date >= ?
+              AND bm.created_date < DATE_ADD(?, INTERVAL 1 DAY)
+            )
+          )`;
         batchParams.push(end_date, start_date, start_date, end_date);
-        regionParams.push(end_date, start_date, start_date, end_date);
       }
 
       if (region_id) {
         batchQuery += ` AND bm.region_id = ?`;
-        regionQuery += ` AND bm.region_id = ?`;
-
         batchParams.push(region_id);
-        regionParams.push(region_id);
       }
 
       if (branch_id) {
         batchQuery += ` AND bm.branch_id = ?`;
-        regionQuery += ` AND bm.branch_id = ?`;
         batchParams.push(branch_id);
-        regionParams.push(branch_id);
       }
 
       if (type) {
         batchQuery += ` AND bm.type = ?`;
-        regionQuery += ` AND bm.type = ?`;
         batchParams.push(type);
-        regionParams.push(type);
       }
 
       batchQuery += ` ORDER BY bm.id DESC`;
 
       const [batches] = await pool.query(batchQuery, batchParams);
-      const [regionBatches] = await pool.query(regionQuery, regionParams);
+
+      // Compute region counts directly from batches (same WHERE/INNER JOINs as batchQuery)
+      const regionCount = {
+        total_batches: batches.length,
+        chennai_region: 0,
+        bangalore_region: 0,
+        hub_region: 0,
+      };
+      for (const b of batches) {
+        if (b.region_name === "Chennai") regionCount.chennai_region += 1;
+        else if (b.region_name === "Bangalore") regionCount.bangalore_region += 1;
+        else if (b.region_name === "Hub") regionCount.hub_region += 1;
+      }
 
       const batchIds = [...new Set(batches.map((b) => b.batch_id))];
-
-      let customerMap = new Map();
+      const customerMap = new Map();
 
       if (batchIds.length > 0) {
         let filteredBatchIds = batchIds;
 
         if (customer_search_filter) {
           const searchValue = `%${customer_search_filter}%`;
-
           const [matchedBatches] = await pool.query(
-            `
-      SELECT DISTINCT
-        bt.batch_master_id AS batch_id
-      FROM batch_trans AS bt
-      INNER JOIN customers AS c
-        ON c.id = bt.customer_id
-      WHERE bt.batch_master_id IN (?)
-        AND (
-          c.name LIKE ?
-          OR c.phone LIKE ?
-          OR c.email LIKE ?
-        )
-    `,
+            `SELECT DISTINCT bt.batch_master_id AS batch_id
+             FROM batch_trans AS bt
+             INNER JOIN customers AS c ON c.id = bt.customer_id
+             WHERE bt.batch_master_id IN (?)
+               AND (c.name LIKE ? OR c.phone LIKE ? OR c.email LIKE ?)`,
             [batchIds, searchValue, searchValue, searchValue],
           );
-
           filteredBatchIds = matchedBatches.map((row) => row.batch_id);
         }
 
@@ -432,81 +354,62 @@ const BatchModel = {
           };
         }
 
-        let customerQuery = `
-  SELECT
-      bt.id AS batch_trans_id,
-      bt.batch_master_id AS batch_id,
-      c.id,
-      c.name,
-      c.phone,
-      c.email,
-      c.status,
-      c.linkedin_review,
-      c.google_review,
-      cer.course_duration AS cer_course_duration,
-      cer.course_completion_month AS cer_course_completion_month,
-      cer.location AS cer_location,
-      c.review_updated_date,
-      t.name AS course_name,
-      c.class_schedule_id,
-      c.class_start_date,
-      c.class_scheduled_at,
-      c.class_comments,
-      c.class_percentage,
-      c.class_attachment,
-      c.is_certificate_generated
-  FROM
-      batch_trans AS bt
-  INNER JOIN customers AS c
-      ON c.id = bt.customer_id
-  INNER JOIN technologies AS t
-      ON t.id = c.enrolled_course
-  LEFT JOIN certificates AS cer
-      ON cer.customer_id = c.id
-  WHERE bt.batch_master_id IN (?)
-`;
+        const [customers] = await pool.query(
+          `SELECT
+              bt.id AS batch_trans_id,
+              bt.batch_master_id AS batch_id,
+              c.id,
+              c.name,
+              c.phone,
+              c.email,
+              c.status,
+              c.linkedin_review,
+              c.google_review,
+              cer.course_duration AS cer_course_duration,
+              cer.course_completion_month AS cer_course_completion_month,
+              cer.location AS cer_location,
+              c.review_updated_date,
+              t.name AS course_name,
+              c.class_schedule_id,
+              c.class_start_date,
+              c.class_scheduled_at,
+              c.class_comments,
+              c.class_percentage,
+              c.class_attachment,
+              c.is_certificate_generated
+           FROM batch_trans AS bt
+           INNER JOIN customers AS c ON c.id = bt.customer_id
+           INNER JOIN technologies AS t ON t.id = c.enrolled_course
+           LEFT JOIN certificates AS cer ON cer.customer_id = c.id
+           WHERE bt.batch_master_id IN (?)`,
+          [filteredBatchIds],
+        );
 
-        customerParams.push(filteredBatchIds);
-
-        const [customers] = await pool.query(customerQuery, customerParams);
-
-        customers.forEach((r) => {
-          if (!customerMap.has(r.batch_id)) {
-            customerMap.set(r.batch_id, []);
+        for (const r of customers) {
+          let list = customerMap.get(r.batch_id);
+          if (!list) {
+            list = [];
+            customerMap.set(r.batch_id, list);
           }
-          customerMap.get(r.batch_id).push(r);
-        });
+          list.push(r);
+        }
       }
 
-      // =========================================================
-      // STEP 1: CREATE THE SAME BATCH RESULT AS BEFORE
-      // =========================================================
-
-      let batchResult = batches
-        .filter((item) => {
-          if (customer_search_filter) {
-            return customerMap.has(item.batch_id);
-          }
-
-          return true;
-        })
+      const batchResult = batches
+        .filter((item) =>
+          customer_search_filter ? customerMap.has(item.batch_id) : true,
+        )
         .map((item) => {
           const customers = customerMap.get(item.batch_id) || [];
-
-          const completed_student = customers.filter(
-            (c) => Number(c.class_percentage) === 100,
-          ).length;
-
+          let completed_student = 0;
+          let linkedin_review = 0;
+          let google_review = 0;
+          for (const c of customers) {
+            if (Number(c.class_percentage) === 100) completed_student += 1;
+            if (c.linkedin_review !== null) linkedin_review += 1;
+            if (c.google_review !== null) google_review += 1;
+          }
           const total_students = customers.length;
-
-          const linkedin_review = customers.filter(
-            (c) => c.linkedin_review !== null,
-          ).length;
-
-          const google_review = customers.filter(
-            (c) => c.google_review !== null,
-          ).length;
-
           const status =
             completed_student === total_students ? "Completed" : "In Progress";
 
@@ -521,106 +424,45 @@ const BatchModel = {
           };
         });
 
-      // =========================================================
-      // STEP 2: GROUP
-      // REGION → BRANCH → BATCH → CUSTOMERS
-      // =========================================================
-
+      // Group REGION -> BRANCH -> BATCH -> CUSTOMERS in O(N) using nested Maps
       const regionMap = new Map();
+      const regionBranchMaps = new Map();
 
-      batchResult.forEach((batch) => {
-        // -----------------------------
-        // REGION
-        // -----------------------------
-        if (!regionMap.has(batch.region_id)) {
-          regionMap.set(batch.region_id, {
+      for (const batch of batchResult) {
+        let region = regionMap.get(batch.region_id);
+        if (!region) {
+          region = {
             region_id: batch.region_id,
             region_name: batch.region_name,
             branches: [],
-          });
+          };
+          regionMap.set(batch.region_id, region);
+          regionBranchMaps.set(batch.region_id, new Map());
         }
 
-        const region = regionMap.get(batch.region_id);
-
-        // -----------------------------
-        // BRANCH
-        // -----------------------------
-        let branch = region.branches.find(
-          (b) => b.branch_id === batch.branch_id,
-        );
-
+        const branchMap = regionBranchMaps.get(batch.region_id);
+        let branch = branchMap.get(batch.branch_id);
         if (!branch) {
           branch = {
             branch_id: batch.branch_id,
             branch_name: batch.branch_name,
             batches: [],
           };
-
+          branchMap.set(batch.branch_id, branch);
           region.branches.push(branch);
         }
 
-        // -----------------------------
-        // BATCH
-        // -----------------------------
         branch.batches.push(batch);
-      });
+      }
 
-      // Convert Map into array
       const res = Array.from(regionMap.values());
-
-      // =========================================================
-      // EXISTING REGION COUNT
-      // =========================================================
-
-      const regionCount = regionBatches[0] || {};
-
-      // let res = batches
-      //   .filter((item) => {
-      //     if (customer_search_filter) {
-      //       return customerMap.has(item.batch_id);
-      //     }
-
-      //     return true;
-      //   })
-      //   .map((item) => {
-      //     const customers = customerMap.get(item.batch_id) || [];
-
-      //     const completed_student = customers.filter(
-      //       (c) => Number(c.class_percentage) === 100,
-      //     ).length;
-      //     const total_students = customers.length;
-      //     const linkedin_review = customers.filter(
-      //       (c) => c.linkedin_review !== null,
-      //     ).length;
-      //     const google_review = customers.filter(
-      //       (c) => c.google_review !== null,
-      //     ).length;
-      //     const status =
-      //       completed_student === total_students ? "Completed" : "In Progress";
-
-      //     return {
-      //       ...item,
-      //       completed_student,
-      //       total_students,
-      //       linkedin_review,
-      //       google_review,
-      //       status,
-      //       customers,
-      //     };
-      //   });
-
-      // const regionCount = regionBatches[0] || {};
 
       return {
         data: res,
-
         region_count: {
           total_region: Number(regionCount.total_batches) || 0,
-
           chennai_region: Number(regionCount.chennai_region) || 0,
-
           bangalore_region: Number(regionCount.bangalore_region) || 0,
-
           hub_region: Number(regionCount.hub_region) || 0,
         },
       };

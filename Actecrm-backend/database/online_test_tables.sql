@@ -36,7 +36,6 @@ CREATE TABLE IF NOT EXISTS test_sections (
     description TEXT DEFAULT NULL,
     section_order INT NOT NULL DEFAULT 1,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_test_sections_paper FOREIGN KEY (paper_id) REFERENCES test_papers(id) ON DELETE CASCADE,
     INDEX idx_test_sections_paper (paper_id, section_order)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
@@ -55,8 +54,7 @@ CREATE TABLE IF NOT EXISTS test_questions (
     question_order INT NOT NULL DEFAULT 1,
     is_required TINYINT(1) NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_test_questions_paper FOREIGN KEY (paper_id) REFERENCES test_papers(id) ON DELETE CASCADE,
-    CONSTRAINT fk_test_questions_section FOREIGN KEY (section_id) REFERENCES test_sections(id) ON DELETE CASCADE,
+    INDEX idx_test_questions_section (section_id),
     INDEX idx_test_questions_paper_section (paper_id, section_id, question_order)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
@@ -67,7 +65,6 @@ CREATE TABLE IF NOT EXISTS test_question_options (
     option_text TEXT NOT NULL,
     is_correct TINYINT(1) NOT NULL DEFAULT 0,
     option_order INT NOT NULL DEFAULT 1,
-    CONSTRAINT fk_test_options_question FOREIGN KEY (question_id) REFERENCES test_questions(id) ON DELETE CASCADE,
     INDEX idx_test_options_question (question_id, option_order)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
@@ -103,7 +100,6 @@ CREATE TABLE IF NOT EXISTS test_attempts (
     evaluated_by_name VARCHAR(150) DEFAULT NULL,
     evaluated_at DATETIME DEFAULT NULL,
     evaluator_remarks TEXT DEFAULT NULL,
-    CONSTRAINT fk_test_attempts_paper FOREIGN KEY (paper_id) REFERENCES test_papers(id) ON DELETE CASCADE,
     INDEX idx_test_attempts_paper (paper_id),
     INDEX idx_test_attempts_crm_user (crm_user_id),
     INDEX idx_test_attempts_phone (participant_phone),
@@ -127,9 +123,8 @@ CREATE TABLE IF NOT EXISTS test_attempt_answers (
     evaluator_comment TEXT DEFAULT NULL,
     is_evaluated TINYINT(1) NOT NULL DEFAULT 0,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_test_answers_attempt FOREIGN KEY (attempt_id) REFERENCES test_attempts(id) ON DELETE CASCADE,
-    CONSTRAINT fk_test_answers_question FOREIGN KEY (question_id) REFERENCES test_questions(id) ON DELETE CASCADE,
     UNIQUE KEY uq_attempt_question (attempt_id, question_id),
+    INDEX idx_test_answers_question (question_id),
     INDEX idx_test_answers_attempt (attempt_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
@@ -146,7 +141,6 @@ CREATE TABLE IF NOT EXISTS test_attempt_overrides (
     granted_by VARCHAR(100) DEFAULT NULL,
     granted_by_name VARCHAR(150) DEFAULT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_test_override_paper FOREIGN KEY (paper_id) REFERENCES test_papers(id) ON DELETE CASCADE,
     INDEX idx_test_override_crm (paper_id, crm_user_id),
     INDEX idx_test_override_phone (paper_id, participant_phone)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
