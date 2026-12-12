@@ -3249,17 +3249,21 @@ export default function PreSalesDetailsReport({
         "Branch Summary",
       );
 
-      const branchMatrixRows = parsedData.allBranches.map((b) => {
-        const r = {
-          Branch: b.name,
-          Region: b.region_name,
-          Metric: activeMetricConfig.label,
-        };
-        matrixDates.forEach((d) => {
-          r[d.displayDate] = b.dailyMap?.[d.key]?.[matrixMetric] || 0;
+      const branchMatrixRows = [];
+      (parsedData.allBranches || []).forEach((b, idx) => {
+        METRIC_OPTIONS.forEach((m) => {
+          const r = {
+            "S.No": idx + 1,
+            Branch: b.name,
+            Region: b.region_name,
+            Metric: m.label,
+            Total: b[m.key] || 0,
+          };
+          matrixDates.forEach((d) => {
+            r[d.displayDate] = b.dailyMap?.[d.key]?.[m.key] || 0;
+          });
+          branchMatrixRows.push(r);
         });
-        r.Total = b[matrixMetric];
-        return r;
       });
       XLSX.utils.book_append_sheet(
         wb,
@@ -3288,19 +3292,23 @@ export default function PreSalesDetailsReport({
         "User Summary",
       );
 
-      const userMatrixRows = parsedData.allUsers.map((u) => {
-        const r = {
-          "User ID": u.view_user_id,
-          "User Name": u.user_name,
-          Branch: u.branch_name,
-          Region: u.region_name,
-          Metric: activeMetricConfig.label,
-        };
-        matrixDates.forEach((d) => {
-          r[d.displayDate] = u.dailyMap?.[d.key]?.[matrixMetric] || 0;
+      const userMatrixRows = [];
+      (parsedData.allUsers || []).forEach((u, idx) => {
+        METRIC_OPTIONS.forEach((m) => {
+          const r = {
+            "S.No": idx + 1,
+            "User ID": u.view_user_id,
+            "User Name": u.user_name,
+            Branch: u.branch_name,
+            Region: u.region_name,
+            Metric: m.label,
+            Total: u[m.key] || 0,
+          };
+          matrixDates.forEach((d) => {
+            r[d.displayDate] = u.dailyMap?.[d.key]?.[m.key] || 0;
+          });
+          userMatrixRows.push(r);
         });
-        r.Total = u[matrixMetric];
-        return r;
       });
       XLSX.utils.book_append_sheet(
         wb,
@@ -6156,357 +6164,377 @@ export default function PreSalesDetailsReport({
               ? chunkArray(matrixDates, 7)
               : groupDatesSundayToSaturday(matrixDates, 7);
 
+            // Shared helper: packs each metric's horizontal blocks onto its own full pages without mixing metrics
             const appendPackedPreSalesMatrixPages = ({
               sectionKey,
               sectionTitle,
-              accent,
-              headerBg,
               records,
               maxRowsPerChunk,
               leftCols,
               dateColWidth,
               totalColWidth,
             }) => {
-              const rowChunks = chunkArray(records, maxRowsPerChunk);
               const MAX_PAGE_BLOCKS_HEIGHT = 880;
-              const blocks = [];
 
-              dateBlocks.forEach((dBlock, dBlockIdx) => {
-                const firstLabel =
-                  dBlock[0]?.shortDate || dBlock[0]?.displayDate || "";
-                const lastLabel =
-                  dBlock[dBlock.length - 1]?.shortDate ||
-                  dBlock[dBlock.length - 1]?.displayDate ||
-                  firstLabel;
-                const dRangeLabel =
-                  dBlock.length > 0
-                    ? `${firstLabel}${dBlock.length > 1 ? ` to ${lastLabel}` : ""}`
-                    : "";
+              METRIC_OPTIONS.forEach((metricCfg) => {
+                const sortedMetricRecords = [...(records || [])].sort(
+                  (a, b) =>
+                    (b[metricCfg.key] || 0) - (a[metricCfg.key] || 0) ||
+                    (b.leads || 0) - (a.leads || 0),
+                );
+                const rowChunks = chunkArray(
+                  sortedMetricRecords,
+                  maxRowsPerChunk,
+                );
+                const metricBlocks = [];
 
-                rowChunks.forEach((rChunk, rChunkIdx) => {
-                  const isLastRowChunk = rChunkIdx === rowChunks.length - 1;
-                  const estHeight =
-                    56 + rChunk.length * 19 + (isLastRowChunk ? 21 : 0);
+                dateBlocks.forEach((dBlock, dBlockIdx) => {
+                  const firstLabel =
+                    dBlock[0]?.shortDate || dBlock[0]?.displayDate || "";
+                  const lastLabel =
+                    dBlock[dBlock.length - 1]?.shortDate ||
+                    dBlock[dBlock.length - 1]?.displayDate ||
+                    firstLabel;
+                  const dRangeLabel =
+                    dBlock.length > 0
+                      ? `${firstLabel}${dBlock.length > 1 ? ` to ${lastLabel}` : ""}`
+                      : "";
 
-                  blocks.push({
-                    key: `${sectionKey}-${dBlockIdx}-${rChunkIdx}`,
-                    startLabel: firstLabel,
-                    endLabel: lastLabel,
-                    estHeight,
-                    element: (
-                      <div
-                        key={`blk-${sectionKey}-${dBlockIdx}-${rChunkIdx}`}
-                        style={{ marginBottom: 10 }}
-                      >
+                  rowChunks.forEach((rChunk, rChunkIdx) => {
+                    const isLastRowChunk = rChunkIdx === rowChunks.length - 1;
+                    const estHeight =
+                      56 + rChunk.length * 19 + (isLastRowChunk ? 21 : 0);
+
+                    metricBlocks.push({
+                      key: `${sectionKey}-${metricCfg.key}-${dBlockIdx}-${rChunkIdx}`,
+                      startLabel: firstLabel,
+                      endLabel: lastLabel,
+                      estHeight,
+                      element: (
                         <div
-                          style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                            padding: "3.5px 8px",
-                            marginBottom: 4,
-                            borderRadius: 4,
-                            background: `${accent}12`,
-                            borderLeft: `3px solid ${accent}`,
-                          }}
+                          key={`blk-${sectionKey}-${metricCfg.key}-${dBlockIdx}-${rChunkIdx}`}
+                          style={{ marginBottom: 10 }}
                         >
-                          <span
+                          <div
                             style={{
-                              fontSize: 9,
-                              fontWeight: 800,
-                              color: accent,
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              padding: "3.5px 8px",
+                              marginBottom: 4,
+                              borderRadius: 4,
+                              background: `${metricCfg.color}12`,
+                              borderLeft: `3px solid ${metricCfg.color}`,
                             }}
                           >
-                            {isMonthWise ? "MONTH GROUP" : "WEEK"}{" "}
-                            {dBlockIdx + 1}/{dateBlocks.length}
-                            {rowChunks.length > 1
-                              ? ` (${rChunkIdx + 1}/${rowChunks.length})`
-                              : ""}
-                          </span>
-                          <span
-                            style={{
-                              fontSize: 8.5,
-                              fontWeight: 600,
-                              color: "#475569",
-                            }}
-                          >
-                            {dRangeLabel}
-                          </span>
-                        </div>
-
-                        <table
-                          style={{
-                            width: "100%",
-                            borderCollapse: "collapse",
-                            fontSize: 8.5,
-                            tableLayout: "fixed",
-                          }}
-                        >
-                          <thead>
-                            <tr
-                              style={{ background: headerBg, color: "#ffffff" }}
+                            <span
+                              style={{
+                                fontSize: 9,
+                                fontWeight: 800,
+                                color: metricCfg.color,
+                                letterSpacing: "0.02em",
+                              }}
                             >
-                              {leftCols.map((col) => (
-                                <th
-                                  key={`th-${col.key}`}
-                                  style={{
-                                    padding: "4px 4px",
-                                    textAlign: col.align || "left",
-                                    width: col.width,
-                                  }}
-                                >
-                                  {col.label}
-                                </th>
-                              ))}
-                              {dBlock.map((d) => (
-                                <th
-                                  key={`th-${d.key}`}
-                                  style={{
-                                    padding: "3.5px 3px",
-                                    textAlign: "right",
-                                    width: dateColWidth,
-                                    lineHeight: 1.15,
-                                  }}
-                                >
-                                  <div>{d.shortDate || d.displayDate}</div>
-                                  {d.weekday && (
-                                    <div
-                                      style={{
-                                        fontSize: 7,
-                                        fontWeight: 500,
-                                        opacity: 0.85,
-                                      }}
-                                    >
-                                      {d.weekday}
-                                    </div>
-                                  )}
-                                </th>
-                              ))}
-                              <th
+                              {metricCfg.label.toUpperCase()}
+                              {dateBlocks.length > 1
+                                ? ` • ${isMonthWise ? "Group" : "Week"} ${dBlockIdx + 1}/${dateBlocks.length}`
+                                : ""}
+                              {rowChunks.length > 1
+                                ? ` (${rChunkIdx + 1}/${rowChunks.length})`
+                                : ""}
+                            </span>
+                            <span
+                              style={{
+                                fontSize: 8.5,
+                                fontWeight: 600,
+                                color: "#475569",
+                              }}
+                            >
+                              {dRangeLabel}
+                            </span>
+                          </div>
+
+                          <table
+                            style={{
+                              width: "100%",
+                              borderCollapse: "collapse",
+                              fontSize: 8.5,
+                              tableLayout: "fixed",
+                            }}
+                          >
+                            <thead>
+                              <tr
                                 style={{
-                                  padding: "4px 4px",
-                                  textAlign: "right",
-                                  width: totalColWidth,
+                                  background: metricCfg.color,
+                                  color: "#ffffff",
                                 }}
                               >
-                                Total
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {rChunk.map((rec, idx) => {
-                              const rowBlockTotal = dBlock.reduce(
-                                (s, d) =>
-                                  s + (rec.dailyMap?.[d.key]?.[matrixMetric] || 0),
-                                0,
-                              );
-                              return (
-                                <tr
-                                  key={`tr-${rec.id || idx}`}
+                                {leftCols.map((col) => (
+                                  <th
+                                    key={`th-${col.key}`}
+                                    style={{
+                                      padding: "4px 4px",
+                                      textAlign: col.align || "left",
+                                      width: col.width,
+                                    }}
+                                  >
+                                    {col.label}
+                                  </th>
+                                ))}
+                                {dBlock.map((d) => (
+                                  <th
+                                    key={`th-${metricCfg.key}-${d.key}`}
+                                    style={{
+                                      padding: "3.5px 3px",
+                                      textAlign: "right",
+                                      width: dateColWidth,
+                                      lineHeight: 1.15,
+                                    }}
+                                  >
+                                    <div>{d.shortDate || d.displayDate}</div>
+                                    {d.weekday && (
+                                      <div
+                                        style={{
+                                          fontSize: 7,
+                                          fontWeight: 500,
+                                          opacity: 0.85,
+                                        }}
+                                      >
+                                        {d.weekday}
+                                      </div>
+                                    )}
+                                  </th>
+                                ))}
+                                <th
                                   style={{
-                                    background:
-                                      idx % 2 === 0 ? "#ffffff" : "#f8fafc",
-                                    borderBottom: "1px solid #e2e8f0",
+                                    padding: "4px 4px",
+                                    textAlign: "right",
+                                    width: totalColWidth,
                                   }}
                                 >
-                                  {leftCols.map((col) => (
+                                  Total
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {rChunk.map((rec, idx) => {
+                                const rowBlockTotal = dBlock.reduce(
+                                  (s, d) =>
+                                    s +
+                                    (rec.dailyMap?.[d.key]?.[metricCfg.key] ||
+                                      0),
+                                  0,
+                                );
+                                return (
+                                  <tr
+                                    key={`tr-${metricCfg.key}-${rec.id || idx}`}
+                                    style={{
+                                      background:
+                                        idx % 2 === 0 ? "#ffffff" : "#f8fafc",
+                                      borderBottom: "1px solid #e2e8f0",
+                                    }}
+                                  >
+                                    {leftCols.map((col) => (
+                                      <td
+                                        key={`td-${col.key}`}
+                                        style={{
+                                          padding: "4px 4px",
+                                          textAlign: col.align || "left",
+                                          overflow: "hidden",
+                                          textOverflow: "ellipsis",
+                                          whiteSpace: "nowrap",
+                                          ...col.cellStyle,
+                                        }}
+                                      >
+                                        {col.render(rec)}
+                                      </td>
+                                    ))}
+                                    {dBlock.map((d) => {
+                                      const val =
+                                        rec.dailyMap?.[d.key]?.[
+                                          metricCfg.key
+                                        ] || 0;
+                                      return (
+                                        <td
+                                          key={`td-${metricCfg.key}-${rec.id}-${d.key}`}
+                                          style={{
+                                            padding: "4px 3px",
+                                            textAlign: "right",
+                                            whiteSpace: "nowrap",
+                                            color:
+                                              val > 0
+                                                ? metricCfg.color
+                                                : "#94a3b8",
+                                            fontWeight: val > 0 ? 700 : 400,
+                                          }}
+                                        >
+                                          {val > 0 ? formatCount(val) : "–"}
+                                        </td>
+                                      );
+                                    })}
                                     <td
-                                      key={`td-${col.key}`}
                                       style={{
                                         padding: "4px 4px",
-                                        textAlign: col.align || "left",
-                                        overflow: "hidden",
-                                        textOverflow: "ellipsis",
+                                        textAlign: "right",
                                         whiteSpace: "nowrap",
-                                        ...col.cellStyle,
+                                        fontWeight: 800,
+                                        color:
+                                          rowBlockTotal > 0
+                                            ? metricCfg.color
+                                            : "#94a3b8",
                                       }}
                                     >
-                                      {col.render(rec)}
+                                      {rowBlockTotal > 0
+                                        ? formatCount(rowBlockTotal)
+                                        : "–"}
                                     </td>
-                                  ))}
+                                  </tr>
+                                );
+                              })}
+
+                              {isLastRowChunk && (
+                                <tr
+                                  style={{
+                                    background: "#eef2ff",
+                                    borderTop: `1.5px solid ${metricCfg.color}`,
+                                    fontWeight: 800,
+                                  }}
+                                >
+                                  <td
+                                    colSpan={leftCols.length}
+                                    style={{
+                                      padding: "4.5px 4px",
+                                      color: "#1e1b4b",
+                                    }}
+                                  >
+                                    GRAND TOTAL
+                                  </td>
                                   {dBlock.map((d) => {
-                                    const val =
-                                      rec.dailyMap?.[d.key]?.[matrixMetric] || 0;
+                                    const sumVal = sortedMetricRecords.reduce(
+                                      (s, item) =>
+                                        s +
+                                        (item.dailyMap?.[d.key]?.[
+                                          metricCfg.key
+                                        ] || 0),
+                                      0,
+                                    );
                                     return (
                                       <td
-                                        key={`td-${rec.id}-${d.key}`}
+                                        key={`tot-${metricCfg.key}-${d.key}`}
                                         style={{
-                                          padding: "4px 3px",
+                                          padding: "4.5px 3px",
                                           textAlign: "right",
                                           whiteSpace: "nowrap",
                                           color:
-                                            val > 0
-                                              ? activeMetricConfig.color
+                                            sumVal > 0
+                                              ? metricCfg.color
                                               : "#94a3b8",
-                                          fontWeight: val > 0 ? 700 : 400,
                                         }}
                                       >
-                                        {val > 0 ? formatCount(val) : "–"}
+                                        {sumVal > 0 ? formatCount(sumVal) : "–"}
                                       </td>
                                     );
                                   })}
-                                  <td
-                                    style={{
-                                      padding: "4px 4px",
-                                      textAlign: "right",
-                                      whiteSpace: "nowrap",
-                                      fontWeight: 800,
-                                      color:
-                                        rowBlockTotal > 0
-                                          ? activeMetricConfig.color
-                                          : "#94a3b8",
-                                    }}
-                                  >
-                                    {rowBlockTotal > 0
-                                      ? formatCount(rowBlockTotal)
-                                      : "–"}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-
-                            {isLastRowChunk && (
-                              <tr
-                                style={{
-                                  background: "#eef2ff",
-                                  borderTop: `1.5px solid ${accent}`,
-                                  fontWeight: 800,
-                                }}
-                              >
-                                <td
-                                  colSpan={leftCols.length}
-                                  style={{
-                                    padding: "4.5px 4px",
-                                    color: "#1e1b4b",
-                                  }}
-                                >
-                                  GRAND TOTAL
-                                </td>
-                                {dBlock.map((d) => {
-                                  const sumVal = records.reduce(
-                                    (s, item) =>
-                                      s +
-                                      (item.dailyMap?.[d.key]?.[matrixMetric] ||
-                                        0),
-                                    0,
-                                  );
-                                  return (
-                                    <td
-                                      key={`tot-${d.key}`}
-                                      style={{
-                                        padding: "4.5px 3px",
-                                        textAlign: "right",
-                                        whiteSpace: "nowrap",
-                                        color:
-                                          sumVal > 0
-                                            ? activeMetricConfig.color
-                                            : "#94a3b8",
-                                      }}
-                                    >
-                                      {sumVal > 0 ? formatCount(sumVal) : "–"}
-                                    </td>
-                                  );
-                                })}
-                                {(() => {
-                                  const blockGrandTotal = records.reduce(
-                                    (s, item) =>
-                                      s +
-                                      dBlock.reduce(
-                                        (ds, d) =>
-                                          ds +
-                                          (item.dailyMap?.[d.key]?.[
-                                            matrixMetric
-                                          ] || 0),
+                                  {(() => {
+                                    const blockGrandTotal =
+                                      sortedMetricRecords.reduce(
+                                        (s, item) =>
+                                          s +
+                                          dBlock.reduce(
+                                            (ds, d) =>
+                                              ds +
+                                              (item.dailyMap?.[d.key]?.[
+                                                metricCfg.key
+                                              ] || 0),
+                                            0,
+                                          ),
                                         0,
-                                      ),
-                                    0,
-                                  );
-                                  return (
-                                    <td
-                                      style={{
-                                        padding: "4.5px 4px",
-                                        textAlign: "right",
-                                        whiteSpace: "nowrap",
-                                        color:
-                                          blockGrandTotal > 0
-                                            ? activeMetricConfig.color
-                                            : "#94a3b8",
-                                      }}
-                                    >
-                                      {blockGrandTotal > 0
-                                        ? formatCount(blockGrandTotal)
-                                        : "–"}
-                                    </td>
-                                  );
-                                })()}
-                              </tr>
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
-                    ),
+                                      );
+                                    return (
+                                      <td
+                                        style={{
+                                          padding: "4.5px 4px",
+                                          textAlign: "right",
+                                          whiteSpace: "nowrap",
+                                          color:
+                                            blockGrandTotal > 0
+                                              ? metricCfg.color
+                                              : "#94a3b8",
+                                        }}
+                                      >
+                                        {blockGrandTotal > 0
+                                          ? formatCount(blockGrandTotal)
+                                          : "–"}
+                                      </td>
+                                    );
+                                  })()}
+                                </tr>
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      ),
+                    });
                   });
                 });
-              });
 
-              const packedPages = [];
-              let currentBlocks = [];
-              let usedHeight = 0;
+                const packedPages = [];
+                let currentBlocks = [];
+                let usedHeight = 0;
 
-              blocks.forEach((blk) => {
-                if (
-                  currentBlocks.length > 0 &&
-                  usedHeight + blk.estHeight > MAX_PAGE_BLOCKS_HEIGHT
-                ) {
+                metricBlocks.forEach((blk) => {
+                  if (
+                    currentBlocks.length > 0 &&
+                    usedHeight + blk.estHeight > MAX_PAGE_BLOCKS_HEIGHT
+                  ) {
+                    packedPages.push(currentBlocks);
+                    currentBlocks = [];
+                    usedHeight = 0;
+                  }
+                  currentBlocks.push(blk);
+                  usedHeight += blk.estHeight;
+                });
+                if (currentBlocks.length > 0) {
                   packedPages.push(currentBlocks);
-                  currentBlocks = [];
-                  usedHeight = 0;
                 }
-                currentBlocks.push(blk);
-                usedHeight += blk.estHeight;
-              });
-              if (currentBlocks.length > 0) {
-                packedPages.push(currentBlocks);
-              }
 
-              packedPages.forEach((pageBlocks, pageIdx) => {
-                const pStart = pageBlocks[0]?.startLabel || "";
-                const pEnd =
-                  pageBlocks[pageBlocks.length - 1]?.endLabel || pStart;
-                const pageRange =
-                  pStart && pEnd && pStart !== pEnd
-                    ? `${pStart} to ${pEnd}`
-                    : pStart;
+                packedPages.forEach((pageBlocks, pageIdx) => {
+                  const pStart = pageBlocks[0]?.startLabel || "";
+                  const pEnd =
+                    pageBlocks[pageBlocks.length - 1]?.endLabel || pStart;
+                  const pageRange =
+                    pStart && pEnd && pStart !== pEnd
+                      ? `${pStart} to ${pEnd}`
+                      : pStart;
 
-                pdfPages.push(
-                  <div
-                    key={`pdf-${sectionKey}-${pageIdx}`}
-                    className="accounts_pdf_page"
-                    style={PDF_PAGE_STYLE}
-                  >
-                    <div>
-                      {renderPdfSectionHeader(
-                        `${sectionTitle}${
-                          packedPages.length > 1
-                            ? ` • (${pageIdx + 1}/${packedPages.length})`
-                            : ""
-                        }`,
-                        `${isMonthWise ? "Monthly" : "Weekly (Sun–Sat)"} ${activeMetricConfig.label} Breakdown${pageRange ? ` (${pageRange})` : ""}`,
-                        accent,
-                      )}
-                      {pageBlocks.map((b) => b.element)}
-                    </div>
-                  </div>,
-                );
+                  pdfPages.push(
+                    <div
+                      key={`pdf-${sectionKey}-${metricCfg.key}-${pageIdx}`}
+                      className="accounts_pdf_page"
+                      style={PDF_PAGE_STYLE}
+                    >
+                      <div>
+                        {renderPdfSectionHeader(
+                          `${sectionTitle} (${metricCfg.label.toUpperCase()})${
+                            packedPages.length > 1
+                              ? ` • (${pageIdx + 1}/${packedPages.length})`
+                              : ""
+                          }`,
+                          `${isMonthWise ? "Monthly" : "Weekly (Sun–Sat)"} ${metricCfg.label} Breakdown${pageRange ? ` (${pageRange})` : ""}`,
+                          metricCfg.color,
+                        )}
+                        {pageBlocks.map((b) => b.element)}
+                      </div>
+                    </div>,
+                  );
+                });
               });
             };
 
-            // SECTION 3: Branch Date-Wise / Month-Wise Matrix
+            // SECTION 3: Branch Date-Wise / Month-Wise Matrix (All Metrics)
             appendPackedPreSalesMatrixPages({
               sectionKey: "br-dw",
-              sectionTitle: `BRANCH BREAKDOWN (${activeMetricConfig.shortLabel.toUpperCase()}) — ${isMonthWise ? "MONTH-WISE" : "DATE-WISE"}`,
-              accent: "#4f46e5",
-              headerBg: "#4338ca",
+              sectionTitle: `BRANCH BREAKDOWN — ${isMonthWise ? "MONTH-WISE" : "DATE-WISE"}`,
               records: branchList,
               maxRowsPerChunk: 34,
               dateColWidth: "66px",
@@ -6716,12 +6744,10 @@ export default function PreSalesDetailsReport({
               );
             });
 
-            // SECTION 5: USER PERFORMANCE LEDGER — DATE-WISE / MONTH-WISE
+            // SECTION 5: USER PERFORMANCE LEDGER — DATE-WISE / MONTH-WISE (All Metrics)
             appendPackedPreSalesMatrixPages({
               sectionKey: "usr-dw",
-              sectionTitle: `USER LEDGER (${activeMetricConfig.shortLabel.toUpperCase()}) — ${isMonthWise ? "MONTH-WISE" : "DATE-WISE"}`,
-              accent: "#0f172a",
-              headerBg: "#0f172a",
+              sectionTitle: `USER LEDGER — ${isMonthWise ? "MONTH-WISE" : "DATE-WISE"}`,
               records: usersList,
               maxRowsPerChunk: 34,
               dateColWidth: "60px",

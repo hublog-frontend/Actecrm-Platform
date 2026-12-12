@@ -4497,8 +4497,335 @@ const LeadModel = {
     branch,
   ) => {
     try {
-      const queryParams = [];
-      let getQuery = `SELECT
+      const hasDateRange = Boolean(start_date && end_date);
+      const hasUserArray = Array.isArray(user_ids) && user_ids.length > 0;
+      const hasSingleUser = Boolean(user_ids && !Array.isArray(user_ids));
+      const filterUsersOnMain =
+        (hasUserArray && bucket !== "Open Leads") || hasSingleUser;
+      const filterUsersOnBucket = hasUserArray || hasSingleUser;
+
+      const userPlaceholders = hasUserArray
+        ? user_ids.map(() => "?").join(", ")
+        : "";
+      const userConditionMain = hasUserArray
+        ? ` AND l.assigned_to IN (${userPlaceholders}) AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`
+        : hasSingleUser
+          ? ` AND l.assigned_to = ? AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`
+          : "";
+      const pushUserParams = (arr) => {
+        if (hasUserArray) arr.push(...user_ids);
+        else if (hasSingleUser) arr.push(user_ids);
+      };
+
+      const actionStr = lead_action
+        ? lead_action.toLowerCase().replace(/_/g, " ")
+        : "";
+
+      const needsBranchJoin = Boolean(region || branch);
+      const needsCourseJoin = Boolean(search_filter);
+
+      const getBranchJoins = (needed) =>
+        needed
+          ? `
+                    LEFT JOIN users AS au ON au.user_id = l.assigned_to
+                    LEFT JOIN branches AS aub ON aub.id = au.branch_id
+                    LEFT JOIN region AS aur ON aur.id = aub.region_id`
+          : "";
+      const getCourseJoin = (needed) =>
+        needed
+          ? `
+                    LEFT JOIN technologies AS pt ON pt.id = l.primary_course_id`
+          : "";
+
+      // Common filter builder shared across main, count, bucket, and open leads queries
+      const appendCommonFilters = (
+        whereParts,
+        params,
+        { includeUser, includeDomain, userConditionOverride } = {},
+      ) => {
+        if (region) {
+          whereParts.push(` AND aur.id = ?`);
+          params.push(region);
+        }
+        if (preferred_mode) {
+          whereParts.push(` AND l.preferred_mode = ?`);
+          params.push(preferred_mode);
+        }
+        if (branch) {
+          whereParts.push(` AND aub.id = ?`);
+          params.push(branch);
+        }
+        if (includeUser) {
+          const cond = userConditionOverride ?? userConditionMain;
+          if (cond) {
+            whereParts.push(cond);
+            pushUserParams(params);
+          }
+        }
+        if (search_filter) {
+          whereParts.push(`
+        AND (
+            l.name LIKE ?
+            OR l.phone LIKE ?
+            OR l.email LIKE ?
+            OR pt.name LIKE ?
+        )`);
+          const searchValue = `%${search_filter}%`;
+          params.push(searchValue, searchValue, searchValue, searchValue);
+        }
+        if (lead_type) {
+          whereParts.push(` AND l.lead_type_id = ?`);
+          params.push(lead_type);
+        }
+        if (includeDomain && domain) {
+          whereParts.push(` AND l.domain_origin LIKE ?`);
+          params.push(`%${domain}%`);
+        }
+        if (sub_source_id) {
+          whereParts.push(` AND l.lead_sub_source = ?`);
+          params.push(sub_source_id);
+        }
+        if (lead_status_id) {
+          whereParts.push(` AND l.lead_status_id = ?`);
+          params.push(lead_status_id);
+        }
+      };
+
+      // Build main/count bucket conditions and exact join dependencies
+      let mainBucketWhere = "";
+      const mainBucketParams = [];
+      let mainNeedsCustomers = false;
+      let mainNeedsLeadStatus = false;
+      let mainNeedsLatestFollowup = false; // lh (max_id)
+      let mainNeedsExistsFollowup = false; // EXISTS on lfh (faster than GROUP BY when only lh.id IS NOT NULL needed)
+      let mainNeedsUpdatedFollowup = false; // luh (max_updated_id)
+      let mainNeedsCommStatus = false; // cm
+      let mainNeedsContactMode = false; // cm1
+      let mainNeedsAction = false; // ula
+
+      if (bucket === "Valid Leads") {
+        mainNeedsLeadStatus = true;
+        if (actionStr === "junk") {
+          mainBucketWhere += ` AND ls.name = 'Dormant'`;
+        } else if (actionStr === "need screening") {
+          mainNeedsUpdatedFollowup = true;
+          mainNeedsContactMode = true;
+          mainBucketWhere += ` AND (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name = 'Data Incorrect' OR l.primary_course_id IS NULL OR l.lead_type_id IS NULL)`;
+        } else {
+          mainBucketWhere += ` AND (ls.name != 'Dormant' OR l.lead_status_id IS NULL)`;
+        }
+      } else if (bucket === "Eligible Leads") {
+        mainNeedsUpdatedFollowup = true;
+        mainNeedsContactMode = true;
+        mainBucketWhere += ` AND (cm1.name IS NULL OR cm1.name NOT IN ('Data Incorrect')) AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL`;
+        if (actionStr === "communicated") {
+          mainNeedsLeadStatus = true;
+          mainNeedsCommStatus = true;
+          mainBucketWhere += ` AND (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm.name = 'Communicated' OR cm.name IS NULL)`;
+        } else if (actionStr === "not communicated") {
+          mainNeedsLeadStatus = true;
+          mainNeedsCommStatus = true;
+          mainBucketWhere += ` AND (ls.name = 'Dormant' OR l.lead_status_id IS NULL) AND (cm.name = 'Not Communicated' OR cm.name IS NULL) AND (cm1.name IS NULL OR cm1.name != 'Data Correct But No Response')`;
+        } else if (
+          actionStr === "data correct but no response" ||
+          actionStr === "no response"
+        ) {
+          mainNeedsCommStatus = true;
+          mainBucketWhere += ` AND (cm.name = 'Not Communicated' OR cm.name IS NULL) AND cm1.name = 'Data Correct But No Response'`;
+        }
+      } else if (bucket === "Followup Leads") {
+        mainNeedsLatestFollowup = true;
+        mainNeedsCustomers = true;
+        mainBucketWhere += ` AND lh.is_updated = 0 AND c.id IS NULL`;
+      } else if (bucket === "Interested Leads") {
+        mainNeedsExistsFollowup = true;
+        mainBucketWhere += ` AND EXISTS (SELECT 1 FROM lead_follow_up_history AS lfh_ex WHERE lfh_ex.lead_id = l.id)`;
+      } else if (bucket === "Joinings") {
+        mainNeedsCustomers = true;
+        mainBucketWhere += ` AND c.id IS NOT NULL`;
+      } else if (bucket === "Open Leads") {
+        mainNeedsCustomers = true;
+        mainNeedsLeadStatus = true;
+        mainBucketWhere += ` AND ((DATEDIFF(NOW(), COALESCE(l.re_assigned_date, l.created_date)) > 45 AND DATEDIFF(NOW(), l.next_follow_up_date) > 14) OR ls.name IN('Dormant', 'Not Interested')) AND c.id IS NULL AND l.is_self_assigned = 0`;
+      }
+
+      if (actionStr) {
+        if (bucket === "Interested Leads") {
+          mainNeedsLeadStatus = true;
+          mainBucketWhere += ` AND LOWER(ls.name) = ?`;
+          mainBucketParams.push(actionStr);
+        } else if (bucket === "Followup Leads") {
+          mainNeedsUpdatedFollowup = true;
+          mainNeedsAction = true;
+          mainBucketWhere += ` AND LOWER(ula.name) = ?`;
+          mainBucketParams.push(actionStr);
+        }
+      }
+
+      // Build scoped max_lh helper for Created-date / User-scoped queries
+      const buildScopedMaxLhJoin = (needsCreatedScope, scopeUser) => {
+        const innerWhere = [];
+        const innerParams = [];
+        if (needsCreatedScope && hasDateRange) {
+          innerWhere.push(
+            `lm.created_date >= ? AND lm.created_date < DATE_ADD(?, INTERVAL 1 DAY)`,
+          );
+          innerParams.push(start_date, end_date);
+        }
+        if (scopeUser) {
+          if (hasUserArray) {
+            innerWhere.push(`lm.assigned_to IN (${userPlaceholders})`);
+            innerParams.push(...user_ids);
+          } else if (hasSingleUser) {
+            innerWhere.push(`lm.assigned_to = ?`);
+            innerParams.push(user_ids);
+          }
+        }
+        const lmJoin =
+          innerWhere.length > 0
+            ? `INNER JOIN lead_master AS lm ON lm.id = lfh.lead_id WHERE ${innerWhere.join(" AND ")}`
+            : "";
+        return {
+          sql: `
+                    LEFT JOIN (
+                      SELECT lfh.lead_id,
+                             MAX(lfh.id) AS max_id,
+                             MAX(CASE WHEN lfh.is_updated = 1 THEN lfh.id END) AS max_updated_id
+                      FROM lead_follow_up_history AS lfh
+                      ${lmJoin}
+                      GROUP BY lfh.lead_id
+                    ) AS max_lh ON max_lh.lead_id = l.id`,
+          params: innerParams,
+        };
+      };
+
+      const buildMainQueryAndCount = () => {
+        const pageNumber = parseInt(page, 10) || 1;
+        const limitNumber = parseInt(limit, 10) || 10;
+        const offset = (pageNumber - 1) * limitNumber;
+        const usePagination = Boolean(page && limit);
+
+        // Special fast path for Followup Leads: drive directly from lead_follow_up_history
+        if (bucket === "Followup Leads") {
+          const countParams = [];
+          const idParams = [];
+
+          const buildFollowupFrom = (includeActionOrderOrFilter, params) => {
+            let fromSql = `
+                    FROM lead_follow_up_history AS lh
+                    INNER JOIN lead_master AS l ON l.id = lh.lead_id
+                    LEFT JOIN customers AS c ON c.lead_id = l.id`;
+            if (needsBranchJoin) fromSql += getBranchJoins(true);
+            if (needsCourseJoin) fromSql += getCourseJoin(true);
+            if (includeActionOrderOrFilter || actionStr) {
+              fromSql += `
+                    LEFT JOIN lead_follow_up_history AS luh ON luh.id = (
+                      SELECT MAX(lfh_u.id)
+                      FROM lead_follow_up_history AS lfh_u
+                      WHERE lfh_u.lead_id = l.id AND lfh_u.is_updated = 1
+                    )`;
+              if (actionStr) {
+                fromSql += `
+                    LEFT JOIN lead_action AS ula ON ula.id = luh.lead_action_id`;
+              }
+            }
+            const whereParts = [
+              `WHERE lh.is_updated = 0`,
+              ` AND NOT EXISTS (SELECT 1 FROM lead_follow_up_history AS newer WHERE newer.lead_id = lh.lead_id AND newer.id > lh.id)`,
+              ` AND c.id IS NULL`,
+            ];
+            appendCommonFilters(whereParts, params, {
+              includeUser: filterUsersOnMain,
+              includeDomain: true,
+            });
+            if (actionStr) {
+              whereParts.push(` AND LOWER(ula.name) = ?`);
+              params.push(actionStr);
+            }
+            if (hasDateRange) {
+              whereParts.push(` AND (
+                      lh.next_follow_up_date >= ? AND lh.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY)
+                      OR lh.today_followup_date >= ? AND lh.today_followup_date < DATE_ADD(?, INTERVAL 1 DAY)
+                    )`);
+              params.push(start_date, end_date, start_date, end_date);
+            }
+            return `${fromSql}\n${whereParts.join("")}`;
+          };
+
+          const countSql = `SELECT COUNT(*) AS total ${buildFollowupFrom(false, countParams)}`;
+          let idsSql = `SELECT l.id ${buildFollowupFrom(true, idParams)} ORDER BY luh.next_follow_up_date ASC`;
+          if (usePagination) {
+            idsSql += ` LIMIT ? OFFSET ?`;
+            idParams.push(limitNumber, offset);
+          }
+          return { countSql, countParams, idsSql, idParams, isFollowupOrder: true };
+        }
+
+        // Standard buckets / Default: build minimal FROM for count & page-ID queries
+        const buildStandardFilterSql = (params) => {
+          const scopeMaxLh = buildScopedMaxLhJoin(
+            hasDateRange,
+            filterUsersOnMain,
+          );
+          let fromSql = `FROM lead_master AS l`;
+          if (needsBranchJoin) fromSql += getBranchJoins(true);
+          if (needsCourseJoin) fromSql += getCourseJoin(true);
+          if (mainNeedsCustomers) {
+            fromSql += ` LEFT JOIN customers AS c ON c.lead_id = l.id`;
+          }
+          if (mainNeedsLeadStatus) {
+            fromSql += ` LEFT JOIN lead_status AS ls ON ls.id = l.lead_status_id`;
+          }
+          if (mainNeedsUpdatedFollowup) {
+            // Note: valid/eligible only need max_updated_id (not max_id), so GROUP BY is safe with scopeMaxLh
+            fromSql += scopeMaxLh.sql;
+            params.push(...scopeMaxLh.params);
+            fromSql += `
+                    LEFT JOIN lead_follow_up_history AS luh ON luh.id = max_lh.max_updated_id`;
+            if (mainNeedsCommStatus) {
+              fromSql += ` LEFT JOIN communication_master AS cm ON luh.communication_status = cm.id`;
+            }
+            if (mainNeedsContactMode) {
+              fromSql += ` LEFT JOIN contact_mode AS cm1 ON luh.contact_mode = cm1.id`;
+            }
+            if (mainNeedsAction) {
+              fromSql += ` LEFT JOIN lead_action AS ula ON ula.id = luh.lead_action_id`;
+            }
+          }
+
+          const whereParts = [`WHERE 1 = 1`];
+          if (mainBucketWhere) {
+            whereParts.push(mainBucketWhere);
+            params.push(...mainBucketParams);
+          }
+          appendCommonFilters(whereParts, params, {
+            includeUser: filterUsersOnMain,
+            includeDomain: true,
+          });
+          if (hasDateRange) {
+            whereParts.push(
+              ` AND l.created_date >= ? AND l.created_date < DATE_ADD(?, INTERVAL 1 DAY)`,
+            );
+            params.push(start_date, end_date);
+          }
+          return `${fromSql}\n${whereParts.join("")}`;
+        };
+
+        const countParams = [];
+        const idParams = [];
+        const countSql = `SELECT COUNT(*) AS total ${buildStandardFilterSql(countParams)}`;
+        let idsSql = `SELECT l.id ${buildStandardFilterSql(idParams)} ORDER BY l.created_date DESC`;
+        if (usePagination) {
+          idsSql += ` LIMIT ? OFFSET ?`;
+          idParams.push(limitNumber, offset);
+        }
+        return { countSql, countParams, idsSql, idParams, isFollowupOrder: false };
+      };
+
+      const fetchFullLeadDetails = async (leadIds) => {
+        if (!leadIds || leadIds.length === 0) return [];
+        const idPlaceholders = leadIds.map(() => "?").join(", ");
+        const detailSql = `SELECT
                         l.id,
                         l.user_id,
                         u.user_name,
@@ -4570,28 +4897,26 @@ const LeadModel = {
                     LEFT JOIN users AS u ON u.user_id = l.user_id
                     LEFT JOIN users AS au ON au.user_id = l.assigned_to
                     LEFT JOIN branches AS aub ON aub.id = au.branch_id
-                    LEFT JOIN region AS aur ON aur.id = aub.region_id
                     LEFT JOIN technologies AS pt ON pt.id = l.primary_course_id
                     LEFT JOIN technologies AS st ON st.id = l.secondary_course_id
                     LEFT JOIN lead_type AS lt ON lt.id = l.lead_type_id
-                    LEFT JOIN lead_status AS ls ON ls.id = l.lead_status_id 
+                    LEFT JOIN lead_status AS ls ON ls.id = l.lead_status_id
                     LEFT JOIN region AS r ON r.id = l.region_id
                     LEFT JOIN branches AS b ON b.id = l.branch_id
                     LEFT JOIN batch_track AS bt ON bt.id = l.batch_track_id
                     LEFT JOIN customers AS c ON c.lead_id = l.id
                     LEFT JOIN areas AS a ON a.id = l.district
                     LEFT JOIN (
-                      SELECT lead_id, 
-                             MAX(id) AS max_id, 
+                      SELECT lead_id,
+                             MAX(id) AS max_id,
                              MAX(CASE WHEN is_updated = 1 THEN id END) AS max_updated_id,
                              SUM(CASE WHEN is_updated = 1 THEN 1 ELSE 0 END) AS completed_followup_count
-                      FROM lead_follow_up_history 
+                      FROM lead_follow_up_history
+                      WHERE lead_id IN (${idPlaceholders})
                       GROUP BY lead_id
                     ) AS max_lh ON max_lh.lead_id = l.id
                     LEFT JOIN lead_follow_up_history AS lh ON lh.id = max_lh.max_id
                     LEFT JOIN lead_follow_up_history AS luh ON luh.id = max_lh.max_updated_id
-                    LEFT JOIN communication_master AS cm ON luh.communication_status = cm.id
-                    LEFT JOIN contact_mode AS cm1 ON luh.contact_mode = cm1.id
                     LEFT JOIN lead_action AS ula ON luh.lead_action_id = ula.id
                     LEFT JOIN users AS m ON m.user_id = l.assigned_manager
                     LEFT JOIN users AS bm ON bm.user_id = l.branch_manager_id
@@ -4599,440 +4924,156 @@ const LeadModel = {
                     LEFT JOIN users AS rn ON rn.user_id = l.referral_name
                     LEFT JOIN class_mode AS cmo ON cmo.id = l.preferred_mode
                     LEFT JOIN batch_track AS ba ON ba.id = l.preferred_batch
-                    WHERE 1 = 1`;
+                    WHERE l.id IN (${idPlaceholders})
+                    ORDER BY FIELD(l.id, ${idPlaceholders})`;
+        const [rows] = await pool.query(detailSql, [
+          ...leadIds,
+          ...leadIds,
+          ...leadIds,
+        ]);
+        return rows;
+      };
 
-      const countQueryParams = [];
-      let countQuery = `SELECT COUNT(*) as total FROM lead_master AS l
-                    LEFT JOIN users AS au ON au.user_id = l.assigned_to
-                    LEFT JOIN branches AS aub ON aub.id = au.branch_id
-                    LEFT JOIN region AS aur ON aur.id = aub.region_id
-                    LEFT JOIN technologies AS pt ON pt.id = l.primary_course_id
-                    LEFT JOIN customers AS c ON c.lead_id = l.id
-                    LEFT JOIN (
-                      SELECT lead_id, MAX(id) AS max_id, MAX(CASE WHEN is_updated = 1 THEN id END) AS max_updated_id
-                      FROM lead_follow_up_history
-                      GROUP BY lead_id
-                    ) AS max_lh ON max_lh.lead_id = l.id
-                    LEFT JOIN lead_follow_up_history AS lh ON lh.id = max_lh.max_id
-                    LEFT JOIN lead_follow_up_history AS luh ON luh.id = max_lh.max_updated_id
-                    LEFT JOIN lead_action AS ula ON ula.id = luh.lead_action_id
-                    LEFT JOIN communication_master AS cm ON luh.communication_status = cm.id
-                    LEFT JOIN contact_mode AS cm1 ON luh.contact_mode = cm1.id
-                    LEFT JOIN lead_status AS ls ON ls.id = l.lead_status_id
-                    WHERE 1 = 1`;
+      const buildBucketCountQueries = () => {
+        // Query 1: All created_date-scoped bucket counts (all_leads .. joinings)
+        const createdParams = [];
+        const scopedMaxLh = buildScopedMaxLhJoin(
+          hasDateRange,
+          filterUsersOnBucket,
+        );
+        createdParams.push(...scopedMaxLh.params);
 
-      const bucketCountQueryParams = [];
-      let dateFilterAll = "1 = 1";
-      let dateFilterInterested = "1 = 1";
-
-      if (start_date && end_date) {
-        dateFilterAll =
-          "l.created_date >= ? AND l.created_date < DATE_ADD(?, INTERVAL 1 DAY)";
-        dateFilterInterested =
-          "(lh.next_follow_up_date >= ? AND lh.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY) OR lh.today_followup_date >= ? AND lh.today_followup_date < DATE_ADD(?, INTERVAL 1 DAY))";
-
-        // all_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // hub_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // chennai_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // bangalore_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // valid_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // validated_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // need_screening (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // junk_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // eligible_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // communicated_eligible_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // not_communicated_eligible_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // no_response_eligible_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // interested_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // joinings (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // super_hot (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // hot (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // warm (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // cold (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // dormant (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // not_interested (2)
-        bucketCountQueryParams.push(start_date, end_date);
-        // follow_up
-        bucketCountQueryParams.push(start_date, end_date, start_date, end_date);
-        // Sales Ready (4)
-        bucketCountQueryParams.push(start_date, end_date, start_date, end_date);
-        // Highly Interested (4)
-        bucketCountQueryParams.push(start_date, end_date, start_date, end_date);
-        // Interested (4)
-        bucketCountQueryParams.push(start_date, end_date, start_date, end_date);
-        // Exploring (4)
-        bucketCountQueryParams.push(start_date, end_date, start_date, end_date);
-        // Not Responding (4)
-        bucketCountQueryParams.push(start_date, end_date, start_date, end_date);
-        // Not Interested (4)
-        bucketCountQueryParams.push(start_date, end_date, start_date, end_date);
-        // open_leads (2)
-        bucketCountQueryParams.push(start_date, end_date);
-      }
-
-      let bucketCountQuery = `SELECT 
-          IFNULL(SUM(CASE WHEN ${dateFilterAll} THEN 1 ELSE 0 END), 0) as all_leads,
-          IFNULL(SUM(CASE WHEN ${dateFilterAll} AND l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%' THEN 1 ELSE 0 END), 0) as hub_leads,
-          IFNULL(SUM(CASE WHEN ${dateFilterAll} AND l.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%' THEN 1 ELSE 0 END), 0) as chennai_leads,
-          IFNULL(SUM(CASE WHEN ${dateFilterAll} AND l.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%' THEN 1 ELSE 0 END), 0) as bangalore_leads,
-          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as valid_leads,
-          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as validated_leads,
-          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name = 'Data Incorrect' OR l.primary_course_id IS NULL OR l.lead_type_id IS NULL) AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as need_screening,
-          IFNULL(SUM(CASE WHEN ls.name = 'Dormant' AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as junk_leads,
-
-
-          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name IS NULL OR cm1.name != 'Data Incorrect') AND ${dateFilterAll} AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL THEN 1 ELSE 0 END), 0) as eligible_leads,
-
-          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name IS NULL OR cm1.name != 'Data Incorrect') AND ${dateFilterAll} AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL AND (cm.name = 'Communicated' OR cm.name IS NULL) THEN 1 ELSE 0 END), 0) as communicated_eligible_leads,
-
-          IFNULL(SUM(CASE WHEN (ls.name = 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name IS NULL OR cm1.name NOT IN ('Data Incorrect', 'Data Correct But No Response')) AND ${dateFilterAll} AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL AND (cm.name = 'Not Communicated' OR cm.name IS NULL) THEN 1 ELSE 0 END), 0) as not_communicated_eligible_leads,
-          
-          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name IS NULL OR cm1.name NOT IN ('Data Incorrect', 'Incorrect Data')) AND ${dateFilterAll} AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL AND (cm.name = 'Not Communicated' OR cm.name IS NULL) AND cm1.name = 'Data Correct But No Response' THEN 1 ELSE 0 END), 0) as no_response_eligible_leads,
-
-
-          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as interested_leads,
-          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Super Hot' AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as super_hot,
-          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Hot' AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as hot,
-          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Warm' AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as warm,
-          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Cold' AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as cold,
-          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Dormant' AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as dormant,
-          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Not Interested' AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as not_interested,
-          IFNULL(SUM(CASE WHEN ((DATEDIFF(NOW(), COALESCE(l.re_assigned_date, l.created_date)) > 45 AND DATEDIFF(NOW(), l.next_follow_up_date) > 14) OR ls.name IN('Dormant', 'Not Interested')) AND c.id IS NULL AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as open_leads,
-          IFNULL(SUM(CASE WHEN lh.is_updated = 0 AND c.id IS NULL AND ${dateFilterInterested} THEN 1 ELSE 0 END), 0) as followup_leads,
-          IFNULL(SUM(CASE WHEN lh.is_updated = 0 AND c.id IS NULL AND ula.name = 'Sales Ready' AND ${dateFilterInterested} THEN 1 ELSE 0 END), 0) as sales_ready_leads,
-          IFNULL(SUM(CASE WHEN lh.is_updated = 0 AND c.id IS NULL AND ula.name = 'Highly Interested' AND ${dateFilterInterested} THEN 1 ELSE 0 END), 0) as highly_interested_leads,
-          IFNULL(SUM(CASE WHEN lh.is_updated = 0 AND c.id IS NULL AND ula.name = 'Interested' AND ${dateFilterInterested} THEN 1 ELSE 0 END), 0) as followup_interested_leads,
-          IFNULL(SUM(CASE WHEN lh.is_updated = 0 AND c.id IS NULL AND ula.name = 'Exploring' AND ${dateFilterInterested} THEN 1 ELSE 0 END), 0) as exploring_leads,
-          IFNULL(SUM(CASE WHEN lh.is_updated = 0 AND c.id IS NULL AND ula.name = 'Not Responding' AND ${dateFilterInterested} THEN 1 ELSE 0 END), 0) as not_responding_leads,
-          IFNULL(SUM(CASE WHEN lh.is_updated = 0 AND c.id IS NULL AND ula.name = 'Not Interested' AND ${dateFilterInterested} THEN 1 ELSE 0 END), 0) as not_interested_leads,
-          IFNULL(SUM(CASE WHEN c.id IS NOT NULL AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as joinings
+        let createdSql = `SELECT
+          COUNT(*) as all_leads,
+          IFNULL(SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%' THEN 1 ELSE 0 END), 0) as hub_leads,
+          IFNULL(SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%' THEN 1 ELSE 0 END), 0) as chennai_leads,
+          IFNULL(SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%' THEN 1 ELSE 0 END), 0) as bangalore_leads,
+          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) THEN 1 ELSE 0 END), 0) as valid_leads,
+          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) THEN 1 ELSE 0 END), 0) as validated_leads,
+          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name = 'Data Incorrect' OR l.primary_course_id IS NULL OR l.lead_type_id IS NULL) THEN 1 ELSE 0 END), 0) as need_screening,
+          IFNULL(SUM(CASE WHEN ls.name = 'Dormant' THEN 1 ELSE 0 END), 0) as junk_leads,
+          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name IS NULL OR cm1.name != 'Data Incorrect') AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL THEN 1 ELSE 0 END), 0) as eligible_leads,
+          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name IS NULL OR cm1.name != 'Data Incorrect') AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL AND (cm.name = 'Communicated' OR cm.name IS NULL) THEN 1 ELSE 0 END), 0) as communicated_eligible_leads,
+          IFNULL(SUM(CASE WHEN (ls.name = 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name IS NULL OR cm1.name NOT IN ('Data Incorrect', 'Data Correct But No Response')) AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL AND (cm.name = 'Not Communicated' OR cm.name IS NULL) THEN 1 ELSE 0 END), 0) as not_communicated_eligible_leads,
+          IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name IS NULL OR cm1.name NOT IN ('Data Incorrect', 'Incorrect Data')) AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL AND (cm.name = 'Not Communicated' OR cm.name IS NULL) AND cm1.name = 'Data Correct But No Response' THEN 1 ELSE 0 END), 0) as no_response_eligible_leads,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL THEN 1 ELSE 0 END), 0) as interested_leads,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Super Hot' THEN 1 ELSE 0 END), 0) as super_hot,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Hot' THEN 1 ELSE 0 END), 0) as hot,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Warm' THEN 1 ELSE 0 END), 0) as warm,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Cold' THEN 1 ELSE 0 END), 0) as cold,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Dormant' THEN 1 ELSE 0 END), 0) as dormant,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Not Interested' THEN 1 ELSE 0 END), 0) as not_interested,
+          IFNULL(SUM(CASE WHEN c.id IS NOT NULL THEN 1 ELSE 0 END), 0) as joinings
         FROM lead_master AS l
-        LEFT JOIN users AS au ON au.user_id = l.assigned_to
-        LEFT JOIN branches AS aub ON aub.id = au.branch_id
-        LEFT JOIN region AS aur ON aur.id = aub.region_id
+        ${needsBranchJoin ? getBranchJoins(true) : ""}
+        ${needsCourseJoin ? getCourseJoin(true) : ""}
         LEFT JOIN customers AS c ON c.lead_id = l.id
-        LEFT JOIN (
-          SELECT lead_id, MAX(id) AS max_id, MAX(CASE WHEN is_updated = 1 THEN id END) AS max_updated_id
-          FROM lead_follow_up_history 
-          GROUP BY lead_id
-        ) AS max_lh ON max_lh.lead_id = l.id
+        ${scopedMaxLh.sql}
         LEFT JOIN lead_follow_up_history AS lh ON lh.id = max_lh.max_id
         LEFT JOIN lead_follow_up_history AS luh ON luh.id = max_lh.max_updated_id
-        LEFT JOIN lead_action AS ula ON ula.id = luh.lead_action_id
         LEFT JOIN communication_master AS cm ON luh.communication_status = cm.id
         LEFT JOIN contact_mode AS cm1 ON luh.contact_mode = cm1.id
-        LEFT JOIN lead_status AS ls ON ls.id = l.lead_status_id
-        LEFT JOIN technologies AS pt ON pt.id = l.primary_course_id
-        WHERE 1 = 1`;
+        LEFT JOIN lead_status AS ls ON ls.id = l.lead_status_id`;
 
-      const openLeadsCountQueryParams = [];
-      if (start_date && end_date) {
-        openLeadsCountQueryParams.push(start_date, end_date);
-      }
-      let openLeadsCountQuery = `SELECT 
-          IFNULL(SUM(CASE WHEN ((DATEDIFF(NOW(), COALESCE(l.re_assigned_date, l.created_date)) > 45 AND DATEDIFF(NOW(), l.next_follow_up_date) > 14) OR ls.name IN('Dormant', 'Not Interested')) AND c.id IS NULL AND ${dateFilterAll} THEN 1 ELSE 0 END), 0) as open_leads
-        FROM lead_master AS l
-        LEFT JOIN users AS au ON au.user_id = l.assigned_to
-        LEFT JOIN branches AS aub ON aub.id = au.branch_id
-        LEFT JOIN region AS aur ON aur.id = aub.region_id
+        const createdWhere = [`WHERE 1 = 1`];
+        if (hasDateRange) {
+          createdWhere.push(
+            ` AND l.created_date >= ? AND l.created_date < DATE_ADD(?, INTERVAL 1 DAY)`,
+          );
+          createdParams.push(start_date, end_date);
+        }
+        appendCommonFilters(createdWhere, createdParams, {
+          includeUser: filterUsersOnBucket,
+          includeDomain: false,
+          userConditionOverride: hasUserArray
+            ? ` AND l.assigned_to IN (${userPlaceholders}) AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`
+            : hasSingleUser
+              ? ` AND l.assigned_to = ? AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`
+              : "",
+        });
+        createdSql += `\n${createdWhere.join("")}`;
+
+        // Query 2: Follow-up action counts scoped to latest is_updated = 0 rows
+        const followupParams = [];
+        let followupSql = `SELECT
+          COUNT(*) as followup_leads,
+          IFNULL(SUM(CASE WHEN ula.name = 'Sales Ready' THEN 1 ELSE 0 END), 0) as sales_ready_leads,
+          IFNULL(SUM(CASE WHEN ula.name = 'Highly Interested' THEN 1 ELSE 0 END), 0) as highly_interested_leads,
+          IFNULL(SUM(CASE WHEN ula.name = 'Interested' THEN 1 ELSE 0 END), 0) as followup_interested_leads,
+          IFNULL(SUM(CASE WHEN ula.name = 'Exploring' THEN 1 ELSE 0 END), 0) as exploring_leads,
+          IFNULL(SUM(CASE WHEN ula.name = 'Not Responding' THEN 1 ELSE 0 END), 0) as not_responding_leads,
+          IFNULL(SUM(CASE WHEN ula.name = 'Not Interested' THEN 1 ELSE 0 END), 0) as not_interested_leads
+        FROM lead_follow_up_history AS lh
+        INNER JOIN lead_master AS l ON l.id = lh.lead_id
+        ${needsBranchJoin ? getBranchJoins(true) : ""}
+        ${needsCourseJoin ? getCourseJoin(true) : ""}
         LEFT JOIN customers AS c ON c.lead_id = l.id
-        LEFT JOIN lead_status AS ls ON ls.id = l.lead_status_id
-        LEFT JOIN technologies AS pt ON pt.id = l.primary_course_id
-        WHERE 1 = 1`;
-
-      if (bucket) {
-        if (bucket === "Valid Leads") {
-          if (lead_action) {
-            const actionStr = lead_action.toLowerCase().replace(/_/g, " ");
-            if (actionStr === "junk") {
-              getQuery += ` AND ls.name = 'Dormant'`;
-              countQuery += ` AND ls.name = 'Dormant'`;
-            } else if (actionStr === "need screening") {
-              getQuery += ` AND (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name = 'Data Incorrect' OR l.primary_course_id IS NULL OR l.lead_type_id IS NULL)`;
-              countQuery += ` AND (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name = 'Data Incorrect' OR l.primary_course_id IS NULL OR l.lead_type_id IS NULL)`;
-            } else if (actionStr === "validated") {
-              getQuery += ` AND (ls.name != 'Dormant' OR l.lead_status_id IS NULL)`;
-              countQuery += ` AND (ls.name != 'Dormant' OR l.lead_status_id IS NULL)`;
-            } else {
-              getQuery += ` AND (ls.name != 'Dormant' OR l.lead_status_id IS NULL)`;
-              countQuery += ` AND (ls.name != 'Dormant' OR l.lead_status_id IS NULL)`;
-            }
-          } else {
-            getQuery += ` AND (ls.name != 'Dormant' OR l.lead_status_id IS NULL)`;
-            countQuery += ` AND (ls.name != 'Dormant' OR l.lead_status_id IS NULL)`;
-          }
-        }
-
-        if (bucket === "Eligible Leads") {
-          getQuery += ` AND (cm1.name IS NULL OR cm1.name NOT IN ('Data Incorrect')) AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL`;
-          countQuery += ` AND (cm1.name IS NULL OR cm1.name NOT IN ('Data Incorrect')) AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL`;
-          if (lead_action) {
-            const actionStr = lead_action.toLowerCase().replace(/_/g, " ");
-            if (actionStr === "communicated") {
-              getQuery += ` AND (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm.name = 'Communicated' OR cm.name IS NULL)`;
-              countQuery += ` AND (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm.name = 'Communicated' OR cm.name IS NULL)`;
-            } else if (actionStr === "not communicated") {
-              getQuery += ` AND (ls.name = 'Dormant' OR l.lead_status_id IS NULL) AND (cm.name = 'Not Communicated' OR cm.name IS NULL) AND (cm1.name IS NULL OR cm1.name != 'Data Correct But No Response')`;
-              countQuery += ` AND (ls.name = 'Dormant' OR l.lead_status_id IS NULL) AND (cm.name = 'Not Communicated' OR cm.name IS NULL) AND (cm1.name IS NULL OR cm1.name != 'Data Correct But No Response')`;
-            } else if (
-              actionStr === "data correct but no response" ||
-              actionStr === "no response"
-            ) {
-              getQuery += ` AND (cm.name = 'Not Communicated' OR cm.name IS NULL) AND cm1.name = 'Data Correct But No Response'`;
-              countQuery += ` AND (cm.name = 'Not Communicated' OR cm.name IS NULL) AND cm1.name = 'Data Correct But No Response'`;
-            }
-          }
-        }
-
-        if (bucket === "Followup Leads") {
-          getQuery += ` AND lh.is_updated = 0 AND c.id IS NULL`;
-          countQuery += ` AND lh.is_updated = 0 AND c.id IS NULL`;
-        }
-
-        if (bucket === "Interested Leads") {
-          getQuery += ` AND lh.id IS NOT NULL`;
-          countQuery += ` AND lh.id IS NOT NULL`;
-        }
-
-        if (bucket === "Joinings") {
-          getQuery += ` AND c.id IS NOT NULL`;
-          countQuery += ` AND c.id IS NOT NULL`;
-        }
-
-        if (bucket === "Open Leads") {
-          getQuery += ` AND ((DATEDIFF(NOW(), COALESCE(l.re_assigned_date, l.created_date)) > 45 AND DATEDIFF(NOW(), l.next_follow_up_date) > 14) OR ls.name IN('Dormant', 'Not Interested')) AND c.id IS NULL AND l.is_self_assigned = 0`;
-          countQuery += ` AND ((DATEDIFF(NOW(), COALESCE(l.re_assigned_date, l.created_date)) > 45 AND DATEDIFF(NOW(), l.next_follow_up_date) > 14) OR ls.name IN('Dormant', 'Not Interested')) AND c.id IS NULL AND l.is_self_assigned = 0`;
-        }
-      }
-
-      if (region) {
-        getQuery += ` AND aur.id = ?`;
-        countQuery += ` AND aur.id = ?`;
-        bucketCountQuery += ` AND aur.id = ?`;
-        openLeadsCountQuery += ` AND aur.id = ?`;
-        queryParams.push(region);
-        countQueryParams.push(region);
-        bucketCountQueryParams.push(region);
-        openLeadsCountQueryParams.push(region);
-      }
-      if (preferred_mode) {
-        getQuery += ` AND l.preferred_mode = ?`;
-        countQuery += ` AND l.preferred_mode = ?`;
-        bucketCountQuery += ` AND l.preferred_mode = ?`;
-        openLeadsCountQuery += ` AND l.preferred_mode = ?`;
-        queryParams.push(preferred_mode);
-        countQueryParams.push(preferred_mode);
-        bucketCountQueryParams.push(preferred_mode);
-        openLeadsCountQueryParams.push(preferred_mode);
-      }
-
-      if (branch) {
-        getQuery += ` AND aub.id = ?`;
-        countQuery += ` AND aub.id = ?`;
-        bucketCountQuery += ` AND aub.id = ?`;
-        openLeadsCountQuery += ` AND aub.id = ?`;
-        queryParams.push(branch);
-        countQueryParams.push(branch);
-        bucketCountQueryParams.push(branch);
-        openLeadsCountQueryParams.push(branch);
-      }
-
-      // Handle user_ids parameter for both queries
-      if (user_ids) {
-        if (Array.isArray(user_ids) && user_ids.length > 0) {
-          const placeholders = user_ids.map(() => "?").join(", ");
-
-          if (!bucket) {
-            getQuery += ` AND l.assigned_to IN (${placeholders}) AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`;
-            countQuery += ` AND l.assigned_to IN (${placeholders}) AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`;
-            queryParams.push(...user_ids);
-            countQueryParams.push(...user_ids);
-          } else if (bucket !== "Open Leads") {
-            getQuery += ` AND l.assigned_to IN (${placeholders}) AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`;
-            countQuery += ` AND l.assigned_to IN (${placeholders}) AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`;
-            queryParams.push(...user_ids);
-            countQueryParams.push(...user_ids);
-          }
-
-          bucketCountQuery += ` AND l.assigned_to IN (${placeholders}) AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`;
-          bucketCountQueryParams.push(...user_ids);
-        } else if (!Array.isArray(user_ids)) {
-          getQuery += ` AND l.assigned_to = ? AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`;
-          countQuery += ` AND l.assigned_to = ? AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`;
-          queryParams.push(user_ids);
-          countQueryParams.push(user_ids);
-
-          bucketCountQuery += ` AND l.assigned_to = ? AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`;
-          bucketCountQueryParams.push(user_ids);
-        }
-      }
-
-      if (search_filter) {
-        const searchCondition = `
-        AND (
-            l.name LIKE ?
-            OR l.phone LIKE ?
-            OR l.email LIKE ?
-            OR pt.name LIKE ?
+        LEFT JOIN lead_follow_up_history AS luh ON luh.id = (
+          SELECT MAX(lfh_u.id)
+          FROM lead_follow_up_history AS lfh_u
+          WHERE lfh_u.lead_id = l.id AND lfh_u.is_updated = 1
         )
-    `;
+        LEFT JOIN lead_action AS ula ON ula.id = luh.lead_action_id`;
 
-        getQuery += searchCondition;
-        countQuery += searchCondition;
-        bucketCountQuery += searchCondition;
-        openLeadsCountQuery += searchCondition;
-
-        const searchValue = `%${search_filter}%`;
-
-        queryParams.push(searchValue, searchValue, searchValue, searchValue);
-
-        countQueryParams.push(
-          searchValue,
-          searchValue,
-          searchValue,
-          searchValue,
-        );
-
-        bucketCountQueryParams.push(
-          searchValue,
-          searchValue,
-          searchValue,
-          searchValue,
-        );
-
-        openLeadsCountQueryParams.push(
-          searchValue,
-          searchValue,
-          searchValue,
-          searchValue,
-        );
-      }
-
-      if (lead_type) {
-        getQuery += ` AND l.lead_type_id = ?`;
-        countQuery += ` AND l.lead_type_id = ?`;
-        bucketCountQuery += ` AND l.lead_type_id = ?`;
-        openLeadsCountQuery += ` AND l.lead_type_id = ?`;
-        queryParams.push(lead_type);
-        countQueryParams.push(lead_type);
-        bucketCountQueryParams.push(lead_type);
-        openLeadsCountQueryParams.push(lead_type);
-      }
-
-      if (domain) {
-        getQuery += ` AND l.domain_origin LIKE '%${domain}%'`;
-        countQuery += ` AND l.domain_origin LIKE '%${domain}%'`;
-      }
-
-      if (sub_source_id) {
-        getQuery += ` AND l.lead_sub_source = ?`;
-        countQuery += ` AND l.lead_sub_source = ?`;
-        bucketCountQuery += ` AND l.lead_sub_source = ?`;
-        openLeadsCountQuery += ` AND l.lead_sub_source = ?`;
-        queryParams.push(sub_source_id);
-        countQueryParams.push(sub_source_id);
-        bucketCountQueryParams.push(sub_source_id);
-        openLeadsCountQueryParams.push(sub_source_id);
-      }
-
-      if (lead_status_id) {
-        getQuery += ` AND l.lead_status_id = ?`;
-        countQuery += ` AND l.lead_status_id = ?`;
-        bucketCountQuery += ` AND l.lead_status_id = ?`;
-        openLeadsCountQuery += ` AND l.lead_status_id = ?`;
-        queryParams.push(lead_status_id);
-        countQueryParams.push(lead_status_id);
-        bucketCountQueryParams.push(lead_status_id);
-        openLeadsCountQueryParams.push(lead_status_id);
-      }
-
-      if (lead_action) {
-        const actionStr = lead_action.toLowerCase().replace(/_/g, " ");
-        if (bucket === "Interested Leads") {
-          getQuery += ` AND LOWER(ls.name) = ?`;
-          countQuery += ` AND LOWER(ls.name) = ?`;
-          queryParams.push(actionStr);
-          countQueryParams.push(actionStr);
-        } else if (bucket === "Followup Leads") {
-          getQuery += ` AND LOWER(ula.name) = ?`;
-          countQuery += ` AND LOWER(ula.name) = ?`;
-          queryParams.push(actionStr);
-          countQueryParams.push(actionStr);
+        const followupWhere = [
+          `WHERE lh.is_updated = 0`,
+          ` AND NOT EXISTS (SELECT 1 FROM lead_follow_up_history AS newer WHERE newer.lead_id = lh.lead_id AND newer.id > lh.id)`,
+          ` AND c.id IS NULL`,
+        ];
+        if (hasDateRange) {
+          followupWhere.push(
+            ` AND (lh.next_follow_up_date >= ? AND lh.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY) OR lh.today_followup_date >= ? AND lh.today_followup_date < DATE_ADD(?, INTERVAL 1 DAY))`,
+          );
+          followupParams.push(start_date, end_date, start_date, end_date);
         }
-      }
+        appendCommonFilters(followupWhere, followupParams, {
+          includeUser: filterUsersOnBucket,
+          includeDomain: false,
+          userConditionOverride: hasUserArray
+            ? ` AND l.assigned_to IN (${userPlaceholders}) AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`
+            : hasSingleUser
+              ? ` AND l.assigned_to = ? AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`
+              : "",
+        });
+        followupSql += `\n${followupWhere.join("")}`;
 
-      if (start_date && end_date) {
-        if (bucket === "Followup Leads") {
-          getQuery += ` AND (
-                      lh.next_follow_up_date >= ? AND lh.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY)
-                      OR lh.today_followup_date >= ? AND lh.today_followup_date < DATE_ADD(?, INTERVAL 1 DAY)
-                    )`;
-          countQuery += ` AND (
-                      lh.next_follow_up_date >= ? AND lh.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY)
-                      OR lh.today_followup_date >= ? AND lh.today_followup_date < DATE_ADD(?, INTERVAL 1 DAY)
-                    )`;
-          queryParams.push(start_date, end_date, start_date, end_date);
-          countQueryParams.push(start_date, end_date, start_date, end_date);
-        } else {
-          getQuery += ` AND l.created_date >= ? AND l.created_date < DATE_ADD(?, INTERVAL 1 DAY)`;
-          countQuery += ` AND l.created_date >= ? AND l.created_date < DATE_ADD(?, INTERVAL 1 DAY)`;
-          queryParams.push(start_date, end_date);
-          countQueryParams.push(start_date, end_date);
+        // Query 3: Open Leads count (excludes user_ids just like original)
+        const openParams = [];
+        let openSql = `SELECT
+          IFNULL(SUM(CASE WHEN ((DATEDIFF(NOW(), COALESCE(l.re_assigned_date, l.created_date)) > 45 AND DATEDIFF(NOW(), l.next_follow_up_date) > 14) OR ls.name IN('Dormant', 'Not Interested')) AND c.id IS NULL THEN 1 ELSE 0 END), 0) as open_leads
+        FROM lead_master AS l
+        ${needsBranchJoin ? getBranchJoins(true) : ""}
+        ${needsCourseJoin ? getCourseJoin(true) : ""}
+        LEFT JOIN customers AS c ON c.lead_id = l.id
+        LEFT JOIN lead_status AS ls ON ls.id = l.lead_status_id`;
+        const openWhere = [`WHERE 1 = 1`];
+        if (hasDateRange) {
+          openWhere.push(
+            ` AND l.created_date >= ? AND l.created_date < DATE_ADD(?, INTERVAL 1 DAY)`,
+          );
+          openParams.push(start_date, end_date);
         }
+        appendCommonFilters(openWhere, openParams, {
+          includeUser: false,
+          includeDomain: false,
+        });
+        openSql += `\n${openWhere.join("")}`;
 
-        bucketCountQuery += ` AND (${dateFilterAll} OR ${dateFilterInterested})`;
-        bucketCountQueryParams.push(
-          start_date,
-          end_date,
-          start_date,
-          end_date,
-          start_date,
-          end_date,
-        );
+        return {
+          createdSql,
+          createdParams,
+          followupSql,
+          followupParams,
+          openSql,
+          openParams,
+        };
+      };
 
-        openLeadsCountQuery += ` AND ${dateFilterAll}`;
-        openLeadsCountQueryParams.push(start_date, end_date);
-      }
+      const { countSql, countParams, idsSql, idParams } =
+        buildMainQueryAndCount();
 
-      // Apply pagination to main query
       const pageNumber = parseInt(page, 10) || 1;
       const limitNumber = parseInt(limit, 10) || 10;
-      const offset = (pageNumber - 1) * limitNumber;
-
-      if (bucket === "Followup Leads") {
-        getQuery += ` ORDER BY luh.next_follow_up_date ASC`;
-      } else {
-        getQuery += ` ORDER BY l.created_date DESC `;
-      }
-
-      if (page && limit) {
-        getQuery += ` LIMIT ? OFFSET ?`;
-        queryParams.push(limitNumber, offset);
-      }
-
-      let bucketCountResult;
-      let openLeadsCountResult;
-      let countResult;
-      let result;
 
       const cacheKey = JSON.stringify({
         start_date,
@@ -5047,6 +5088,11 @@ const LeadModel = {
         search_filter,
       });
 
+      let bucketCountResult;
+      let openLeadsCountResult;
+      let countResult;
+      let idRows;
+
       if (
         leadBucketCountsCache.has(cacheKey) &&
         openLeadsCountsCache.has(cacheKey)
@@ -5054,29 +5100,46 @@ const LeadModel = {
         bucketCountResult = leadBucketCountsCache.get(cacheKey);
         openLeadsCountResult = openLeadsCountsCache.get(cacheKey);
 
-        const [countRes, queryRes] = await Promise.all([
-          pool.query(countQuery, countQueryParams),
-          pool.query(getQuery, queryParams),
+        const [countRes, idsRes] = await Promise.all([
+          pool.query(countSql, countParams),
+          pool.query(idsSql, idParams),
         ]);
         countResult = countRes[0];
-        result = queryRes[0];
+        idRows = idsRes[0];
       } else {
-        const [countRes, queryRes, bucketRes, openRes] = await Promise.all([
-          pool.query(countQuery, countQueryParams),
-          pool.query(getQuery, queryParams),
-          pool.query(bucketCountQuery, bucketCountQueryParams),
-          pool.query(openLeadsCountQuery, openLeadsCountQueryParams),
-        ]);
+        const {
+          createdSql,
+          createdParams,
+          followupSql,
+          followupParams,
+          openSql,
+          openParams,
+        } = buildBucketCountQueries();
+
+        const [countRes, idsRes, createdRes, followupRes, openRes] =
+          await Promise.all([
+            pool.query(countSql, countParams),
+            pool.query(idsSql, idParams),
+            pool.query(createdSql, createdParams),
+            pool.query(followupSql, followupParams),
+            pool.query(openSql, openParams),
+          ]);
 
         countResult = countRes[0];
-        result = queryRes[0];
-        bucketCountResult = bucketRes[0];
+        idRows = idsRes[0];
+        bucketCountResult = [
+          {
+            ...(createdRes[0][0] || {}),
+            ...(followupRes[0][0] || {}),
+          },
+        ];
         openLeadsCountResult = openRes[0];
 
         leadBucketCountsCache.set(cacheKey, bucketCountResult);
         openLeadsCountsCache.set(cacheKey, openLeadsCountResult);
       }
 
+      const result = await fetchFullLeadDetails(idRows.map((r) => r.id));
       const total = countResult[0]?.total || 0;
 
       return {
