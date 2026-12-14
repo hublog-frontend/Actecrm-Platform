@@ -2851,6 +2851,14 @@ export const saveTestSection = async (payload) => {
   }
 };
 
+export const reorderTestSections = async (payload) => {
+  try {
+    return await api.put(`/api/online-test/sections/reorder`, payload);
+  } catch (error) {
+    throw error;
+  }
+};
+
 export const deleteTestSection = async (sectionId) => {
   try {
     return await api.delete(`/api/online-test/sections/${sectionId}`);
@@ -2862,6 +2870,14 @@ export const deleteTestSection = async (sectionId) => {
 export const saveTestQuestion = async (payload) => {
   try {
     return await api.post(`/api/online-test/questions`, payload);
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const reorderTestQuestions = async (payload) => {
+  try {
+    return await api.put(`/api/online-test/questions/reorder`, payload);
   } catch (error) {
     throw error;
   }

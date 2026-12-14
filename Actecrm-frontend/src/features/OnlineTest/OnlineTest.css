@@ -701,6 +701,14 @@
   box-shadow: 0 3px 10px rgba(91, 105, 202, 0.12);
 }
 
+.ot-section-item.ot-sortable-dragging {
+  z-index: 40;
+  border-color: #4f46e5;
+  box-shadow: 0 12px 26px rgba(79, 70, 229, 0.22);
+  opacity: 0.96;
+  cursor: grabbing;
+}
+
 .ot-question-card {
   background: #ffffff;
   border: 1px solid #e8eef5;
@@ -709,11 +717,44 @@
   margin-bottom: 14px;
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  cursor: grab;
 }
 
 .ot-question-card:hover {
   border-color: #c7d2fe;
   box-shadow: 0 4px 14px rgba(79, 70, 229, 0.06);
+}
+
+.ot-question-card.ot-sortable-dragging {
+  z-index: 40;
+  border-color: #4f46e5;
+  box-shadow: 0 14px 32px rgba(79, 70, 229, 0.2);
+  opacity: 0.96;
+  cursor: grabbing;
+}
+
+.ot-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
+  cursor: grab;
+  padding: 2px;
+  border-radius: 5px;
+  flex-shrink: 0;
+  transition: color 0.16s ease, background 0.16s ease;
+}
+
+.ot-section-item:hover .ot-drag-handle,
+.ot-question-card:hover .ot-drag-handle {
+  color: #4f46e5;
+  background: #eef2ff;
+}
+
+.ot-sortable-dragging .ot-drag-handle {
+  cursor: grabbing;
+  color: #4f46e5;
+  background: #e0e7ff;
 }
 
 .ot-code-block {

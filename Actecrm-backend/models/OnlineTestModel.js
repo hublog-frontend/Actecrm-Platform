@@ -10,15 +10,6 @@ const generateUniqueCode = (prefix) => {
   return `${prefix}-${timePart}${randomPart}`;
 };
 
-const shuffleArray = (arr) => {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-};
-
 const normalizePhone = (phone) => {
   if (!phone) return null;
   const trimmed = String(phone).trim();
@@ -169,7 +160,6 @@ const OnlineTestModel = {
       pass_percentage = 50,
       access_code = null,
       max_attempts = 1,
-      shuffle_questions = 0,
       show_result_immediately = 1,
       status = "draft",
       created_by = null,
@@ -211,7 +201,6 @@ const OnlineTestModel = {
              pass_percentage = ?,
              access_code = ?,
              max_attempts = ?,
-             shuffle_questions = ?,
              show_result_immediately = ?,
              status = ?,
              updated_at = ?
@@ -227,7 +216,6 @@ const OnlineTestModel = {
           Number(pass_percentage) || 50,
           access_code && access_code.trim() ? access_code.trim() : null,
           Number(max_attempts) || 1,
-          shuffle_questions ? 1 : 0,
           show_result_immediately ? 1 : 0,
           status,
           nowIST,
@@ -248,9 +236,9 @@ const OnlineTestModel = {
       `INSERT INTO test_papers (
         test_code, title, category, description, instructions,
         audience_type, duration_minutes, pass_percentage, access_code,
-        max_attempts, shuffle_questions, show_result_immediately, status,
+        max_attempts, show_result_immediately, status,
         created_by, created_by_name, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         finalCode,
         title.trim(),
@@ -262,7 +250,6 @@ const OnlineTestModel = {
         Number(pass_percentage) || 50,
         access_code && access_code.trim() ? access_code.trim() : null,
         Number(max_attempts) || 1,
-        shuffle_questions ? 1 : 0,
         show_result_immediately ? 1 : 0,
         status,
         created_by || null,
@@ -475,9 +462,9 @@ const OnlineTestModel = {
         `INSERT INTO test_papers (
           test_code, title, category, description, instructions,
           audience_type, duration_minutes, pass_percentage, access_code,
-          max_attempts, shuffle_questions, show_result_immediately, status,
+          max_attempts, show_result_immediately, status,
           created_by, created_by_name, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?)`,
         [
           newCode,
           `${orig.title} (Copy)`,
@@ -489,7 +476,6 @@ const OnlineTestModel = {
           orig.pass_percentage,
           orig.access_code,
           orig.max_attempts,
-          orig.shuffle_questions,
           orig.show_result_immediately,
           createdBy || orig.created_by,
           createdByName || orig.created_by_name,
@@ -602,6 +588,45 @@ const OnlineTestModel = {
       ],
     );
     return { id: res.insertId };
+  },
+
+  reorderSections: async (paperId, sectionIds) => {
+    const cleanPaperId = Number(paperId);
+    const ids = Array.isArray(sectionIds)
+      ? sectionIds.map(Number).filter((n) => Number.isInteger(n) && n > 0)
+      : [];
+    if (!cleanPaperId || ids.length === 0) {
+      throw new Error("Paper ID and section order list are required");
+    }
+
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      const caseParts = ids.map(() => `WHEN ? THEN ?`).join(" ");
+      const caseParams = [];
+      ids.forEach((secId, index) => {
+        caseParams.push(secId, index + 1);
+      });
+      const placeholders = ids.map(() => "?").join(", ");
+
+      await connection.query(
+        `UPDATE test_sections
+         SET section_order = CASE id ${caseParts} ELSE section_order END
+         WHERE paper_id = ? AND id IN (${placeholders})`,
+        [...caseParams, cleanPaperId, ...ids],
+      );
+      await connection.query(
+        `UPDATE test_papers SET updated_at = ? WHERE id = ?`,
+        [getISTDateTime(), cleanPaperId],
+      );
+      await connection.commit();
+      return { paper_id: cleanPaperId, section_ids: ids };
+    } catch (err) {
+      await connection.rollback();
+      throw err;
+    } finally {
+      connection.release();
+    }
   },
 
   deleteSection: async (sectionId) => {
@@ -777,6 +802,52 @@ const OnlineTestModel = {
     }
   },
 
+  reorderQuestions: async (paperId, sectionId, questionIds) => {
+    const cleanPaperId = Number(paperId);
+    const cleanSectionId = Number(sectionId);
+    const ids = Array.isArray(questionIds)
+      ? questionIds.map(Number).filter((n) => Number.isInteger(n) && n > 0)
+      : [];
+    if (!cleanPaperId || !cleanSectionId || ids.length === 0) {
+      throw new Error(
+        "Paper ID, Section ID, and question order list are required",
+      );
+    }
+
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      const caseParts = ids.map(() => `WHEN ? THEN ?`).join(" ");
+      const caseParams = [];
+      ids.forEach((qId, index) => {
+        caseParams.push(qId, index + 1);
+      });
+      const placeholders = ids.map(() => "?").join(", ");
+
+      await connection.query(
+        `UPDATE test_questions
+         SET question_order = CASE id ${caseParts} ELSE question_order END
+         WHERE paper_id = ? AND section_id = ? AND id IN (${placeholders})`,
+        [...caseParams, cleanPaperId, cleanSectionId, ...ids],
+      );
+      await connection.query(
+        `UPDATE test_papers SET updated_at = ? WHERE id = ?`,
+        [getISTDateTime(), cleanPaperId],
+      );
+      await connection.commit();
+      return {
+        paper_id: cleanPaperId,
+        section_id: cleanSectionId,
+        question_ids: ids,
+      };
+    } catch (err) {
+      await connection.rollback();
+      throw err;
+    } finally {
+      connection.release();
+    }
+  },
+
   deleteQuestion: async (questionId) => {
     const connection = await pool.getConnection();
     try {
@@ -922,7 +993,7 @@ const OnlineTestModel = {
   },
 
   // Helper to fetch sanitized test sections/questions (NO is_correct / NO answer_guideline)
-  _getSanitizedPaperQuestions: async (paperId, shuffleQuestions = false) => {
+  _getSanitizedPaperQuestions: async (paperId) => {
     const [sections] = await pool.query(
       `SELECT id, paper_id, title, description, section_order
        FROM test_sections
@@ -958,15 +1029,12 @@ const OnlineTestModel = {
 
     return sections
       .map((sec) => {
-        let secQuestions = questions
+        const secQuestions = questions
           .filter((q) => q.section_id === sec.id)
           .map((q) => ({
             ...q,
             options: optionsByQ[q.id] || [],
           }));
-        if (shuffleQuestions) {
-          secQuestions = shuffleArray(secQuestions);
-        }
         return {
           ...sec,
           questions: secQuestions,
@@ -1128,7 +1196,6 @@ const OnlineTestModel = {
         );
         const sections = await OnlineTestModel._getSanitizedPaperQuestions(
           paper.id,
-          false,
         );
         return {
           attempt: existingAttempt,
@@ -1229,7 +1296,6 @@ const OnlineTestModel = {
 
     const sections = await OnlineTestModel._getSanitizedPaperQuestions(
       paper.id,
-      Boolean(paper.shuffle_questions),
     );
 
     return {

@@ -1648,8 +1648,7 @@ export default function PreSalesDetailsReport({
     const ensureUser = (uObj, bId, bName, regId, regName) => {
       const uId = String(uObj?.user_id || uObj?.view_user_id || "");
       const key = uId || uObj?.user_name || "unknown";
-      const viewId =
-        uObj?.view_user_id || userCodeLookup[uId] || uId || "-";
+      const viewId = uObj?.view_user_id || userCodeLookup[uId] || uId || "-";
       if (!usersMap[key]) {
         usersMap[key] = {
           key,
@@ -1694,9 +1693,11 @@ export default function PreSalesDetailsReport({
       if (!hasUserFilter) return true;
       const uId = String(uObj?.user_id || "");
       const vId = String(uObj?.view_user_id || "");
-      return selectedUserId.includes(uObj?.user_id) ||
+      return (
+        selectedUserId.includes(uObj?.user_id) ||
         selectedUserId.includes(uId) ||
-        selectedUserId.includes(vId);
+        selectedUserId.includes(vId)
+      );
     };
 
     (rawDateWiseReports || []).forEach((day, dayIdx) => {
@@ -1783,7 +1784,9 @@ export default function PreSalesDetailsReport({
                   ? toSafeCount(u.total_followups)
                   : toSafeCount(u.leads_count ?? u.customer_count ?? u.count);
               const uHandled =
-                metricKey === "followups" ? toSafeCount(u.follow_up_handled) : 0;
+                metricKey === "followups"
+                  ? toSafeCount(u.follow_up_handled)
+                  : 0;
               const uUnhandled =
                 metricKey === "followups"
                   ? toSafeCount(u.follow_up_unhandled)
@@ -1902,9 +1905,7 @@ export default function PreSalesDetailsReport({
       const dayEligible = toSafeCount(bc.eligible_leads);
       const dayInterested = toSafeCount(bc.interested_leads);
       const dayFollowupLeads = toSafeCount(bc.followup_leads);
-      const dayJoinings = toSafeCount(
-        bc.joinings ?? day?.joinings_new?.total,
-      );
+      const dayJoinings = toSafeCount(bc.joinings ?? day?.joinings_new?.total);
       const dayTotalFollowups = toSafeCount(
         tfups.total_followups ?? day?.followup_leads_new?.total_followups,
       );
@@ -2068,9 +2069,7 @@ export default function PreSalesDetailsReport({
     const validRate =
       grandLeads > 0 ? ((grandValid / grandLeads) * 100).toFixed(1) : "0.0";
     const conversionRate =
-      grandLeads > 0
-        ? ((grandJoinings / grandLeads) * 100).toFixed(1)
-        : "0.0";
+      grandLeads > 0 ? ((grandJoinings / grandLeads) * 100).toFixed(1) : "0.0";
     const followupHandledRate =
       grandTotalFollowups > 0
         ? ((grandHandledFollowups / grandTotalFollowups) * 100).toFixed(1)
@@ -2401,7 +2400,7 @@ export default function PreSalesDetailsReport({
         dataIndex: "assigned_leads",
         key: "assigned_leads",
         align: "right",
-        width: 95,
+        width: 100,
         sorter: (a, b) => a.assigned_leads - b.assigned_leads,
         render: (val) => (
           <span style={{ fontWeight: 600, color: "#0284c7" }}>
@@ -2440,7 +2439,7 @@ export default function PreSalesDetailsReport({
         dataIndex: "eligible_leads",
         key: "eligible_leads",
         align: "right",
-        width: 85,
+        width: 90,
         sorter: (a, b) => a.eligible_leads - b.eligible_leads,
         render: (val) => (
           <span style={{ fontWeight: 600, color: "#334155" }}>
@@ -2453,7 +2452,7 @@ export default function PreSalesDetailsReport({
         dataIndex: "interested_leads",
         key: "interested_leads",
         align: "right",
-        width: 95,
+        width: 110,
         sorter: (a, b) => a.interested_leads - b.interested_leads,
         render: (val) => (
           <span style={{ fontWeight: 600, color: "#7c3aed" }}>
@@ -2466,7 +2465,7 @@ export default function PreSalesDetailsReport({
         dataIndex: "total_followups",
         key: "total_followups",
         align: "right",
-        width: 105,
+        width: 120,
         sorter: (a, b) => a.total_followups - b.total_followups,
         render: (val, r) => (
           <div>
@@ -2512,7 +2511,7 @@ export default function PreSalesDetailsReport({
         dataIndex: sf.key,
         key: sf.key,
         align: "right",
-        width: 95,
+        width: 105,
         sorter: (a, b) => (a[sf.key] || 0) - (b[sf.key] || 0),
         render: (val) => (
           <span
@@ -3148,12 +3147,18 @@ export default function PreSalesDetailsReport({
         { Metric: "Report", Value: "Pre-Sales Detailed Report" },
         { Metric: "Date Range", Value: `${sStr} to ${eStr}` },
         { Metric: "Total Leads", Value: parsedData.totals.total_leads },
-        { Metric: "Picked from Live Leads", Value: parsedData.totals.live_leads },
+        {
+          Metric: "Picked from Live Leads",
+          Value: parsedData.totals.live_leads,
+        },
         {
           Metric: "Picked from Assigned Leads",
           Value: parsedData.totals.assigned_leads,
         },
-        { Metric: "Picked from Open Leads", Value: parsedData.totals.open_leads },
+        {
+          Metric: "Picked from Open Leads",
+          Value: parsedData.totals.open_leads,
+        },
         { Metric: "Valid Leads", Value: parsedData.totals.valid_leads },
         { Metric: "Eligible Leads", Value: parsedData.totals.eligible_leads },
         {
@@ -3556,7 +3561,8 @@ export default function PreSalesDetailsReport({
                     fontWeight: 700,
                   }}
                 >
-                  Leads: {formatCount(reg.leads)} | Join: {formatCount(reg.joinings)}
+                  Leads: {formatCount(reg.leads)} | Join:{" "}
+                  {formatCount(reg.joinings)}
                 </span>
               </div>
 
@@ -5440,8 +5446,7 @@ export default function PreSalesDetailsReport({
               ? matchedRegionObj?.name ||
                 matchedRegionObj?.region_name ||
                 (parsedData.allBranches || []).find(
-                  (b) =>
-                    String(b?.region_id ?? "").trim() === activeRegionVal,
+                  (b) => String(b?.region_id ?? "").trim() === activeRegionVal,
                 )?.region_name ||
                 "All"
               : "All";
@@ -5779,31 +5784,49 @@ export default function PreSalesDetailsReport({
                           <th style={{ padding: "5px 4px", textAlign: "left" }}>
                             {isMonthWise ? "Cycle" : "Day"}
                           </th>
-                          <th style={{ padding: "5px 3px", textAlign: "right" }}>
+                          <th
+                            style={{ padding: "5px 3px", textAlign: "right" }}
+                          >
                             Leads
                           </th>
-                          <th style={{ padding: "5px 3px", textAlign: "right" }}>
+                          <th
+                            style={{ padding: "5px 3px", textAlign: "right" }}
+                          >
                             Live
                           </th>
-                          <th style={{ padding: "5px 3px", textAlign: "right" }}>
+                          <th
+                            style={{ padding: "5px 3px", textAlign: "right" }}
+                          >
                             Asgn.
                           </th>
-                          <th style={{ padding: "5px 3px", textAlign: "right" }}>
+                          <th
+                            style={{ padding: "5px 3px", textAlign: "right" }}
+                          >
                             Valid
                           </th>
-                          <th style={{ padding: "5px 3px", textAlign: "right" }}>
+                          <th
+                            style={{ padding: "5px 3px", textAlign: "right" }}
+                          >
                             Elig.
                           </th>
-                          <th style={{ padding: "5px 3px", textAlign: "right" }}>
+                          <th
+                            style={{ padding: "5px 3px", textAlign: "right" }}
+                          >
                             Int.
                           </th>
-                          <th style={{ padding: "5px 3px", textAlign: "right" }}>
+                          <th
+                            style={{ padding: "5px 3px", textAlign: "right" }}
+                          >
                             F-ups
                           </th>
-                          <th style={{ padding: "5px 3px", textAlign: "right" }}>
+                          <th
+                            style={{ padding: "5px 3px", textAlign: "right" }}
+                          >
                             Join
                           </th>
-                          <th style={{ padding: "5px 3px", textAlign: "right" }}>
+                          <th
+                            style={{ padding: "5px 3px", textAlign: "right" }}
+                          >
                             Conv%
                           </th>
                         </tr>
@@ -5833,16 +5856,24 @@ export default function PreSalesDetailsReport({
                             >
                               {formatCount(d.leads)}
                             </td>
-                            <td style={{ padding: "4px 3px", textAlign: "right" }}>
+                            <td
+                              style={{ padding: "4px 3px", textAlign: "right" }}
+                            >
                               {formatCount(d.live_leads)}
                             </td>
-                            <td style={{ padding: "4px 3px", textAlign: "right" }}>
+                            <td
+                              style={{ padding: "4px 3px", textAlign: "right" }}
+                            >
                               {formatCount(d.assigned_leads)}
                             </td>
-                            <td style={{ padding: "4px 3px", textAlign: "right" }}>
+                            <td
+                              style={{ padding: "4px 3px", textAlign: "right" }}
+                            >
                               {formatCount(d.valid_leads)}
                             </td>
-                            <td style={{ padding: "4px 3px", textAlign: "right" }}>
+                            <td
+                              style={{ padding: "4px 3px", textAlign: "right" }}
+                            >
                               {formatCount(d.eligible_leads)}
                             </td>
                             <td
@@ -5873,7 +5904,9 @@ export default function PreSalesDetailsReport({
                             >
                               {formatCount(d.joinings)}
                             </td>
-                            <td style={{ padding: "4px 3px", textAlign: "right" }}>
+                            <td
+                              style={{ padding: "4px 3px", textAlign: "right" }}
+                            >
                               {d.conversion_pct}%
                             </td>
                           </tr>
@@ -5902,16 +5935,24 @@ export default function PreSalesDetailsReport({
                             >
                               {formatCount(parsedData.totals.total_leads)}
                             </td>
-                            <td style={{ padding: "5px 3px", textAlign: "right" }}>
+                            <td
+                              style={{ padding: "5px 3px", textAlign: "right" }}
+                            >
                               {formatCount(parsedData.totals.live_leads)}
                             </td>
-                            <td style={{ padding: "5px 3px", textAlign: "right" }}>
+                            <td
+                              style={{ padding: "5px 3px", textAlign: "right" }}
+                            >
                               {formatCount(parsedData.totals.assigned_leads)}
                             </td>
-                            <td style={{ padding: "5px 3px", textAlign: "right" }}>
+                            <td
+                              style={{ padding: "5px 3px", textAlign: "right" }}
+                            >
                               {formatCount(parsedData.totals.valid_leads)}
                             </td>
-                            <td style={{ padding: "5px 3px", textAlign: "right" }}>
+                            <td
+                              style={{ padding: "5px 3px", textAlign: "right" }}
+                            >
                               {formatCount(parsedData.totals.eligible_leads)}
                             </td>
                             <td
@@ -5941,7 +5982,9 @@ export default function PreSalesDetailsReport({
                             >
                               {formatCount(parsedData.totals.total_joinings)}
                             </td>
-                            <td style={{ padding: "5px 3px", textAlign: "right" }}>
+                            <td
+                              style={{ padding: "5px 3px", textAlign: "right" }}
+                            >
                               {parsedData.totals.conversion_rate}%
                             </td>
                           </tr>
@@ -6599,16 +6642,24 @@ export default function PreSalesDetailsReport({
                           <th style={{ padding: "5px 4px", textAlign: "left" }}>
                             Region
                           </th>
-                          <th style={{ padding: "5px 4px", textAlign: "right" }}>
+                          <th
+                            style={{ padding: "5px 4px", textAlign: "right" }}
+                          >
                             Leads
                           </th>
-                          <th style={{ padding: "5px 4px", textAlign: "right" }}>
+                          <th
+                            style={{ padding: "5px 4px", textAlign: "right" }}
+                          >
                             Joinings
                           </th>
-                          <th style={{ padding: "5px 4px", textAlign: "right" }}>
+                          <th
+                            style={{ padding: "5px 4px", textAlign: "right" }}
+                          >
                             Follow-ups
                           </th>
-                          <th style={{ padding: "5px 4px", textAlign: "right" }}>
+                          <th
+                            style={{ padding: "5px 4px", textAlign: "right" }}
+                          >
                             Conv %
                           </th>
                         </tr>
@@ -6732,7 +6783,9 @@ export default function PreSalesDetailsReport({
                                 ),
                               )}
                             </td>
-                            <td style={{ padding: "5px 4px", textAlign: "right" }}>
+                            <td
+                              style={{ padding: "5px 4px", textAlign: "right" }}
+                            >
                               {parsedData.totals.conversion_rate}%
                             </td>
                           </tr>

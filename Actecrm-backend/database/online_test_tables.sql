@@ -16,7 +16,6 @@ CREATE TABLE IF NOT EXISTS test_papers (
     pass_percentage DECIMAL(5, 2) NOT NULL DEFAULT 50.00,
     access_code VARCHAR(50) DEFAULT NULL,
     max_attempts INT NOT NULL DEFAULT 1,
-    shuffle_questions TINYINT(1) NOT NULL DEFAULT 0,
     show_result_immediately TINYINT(1) NOT NULL DEFAULT 1,
     status ENUM('draft', 'published', 'closed') NOT NULL DEFAULT 'draft',
     created_by VARCHAR(100) DEFAULT NULL,

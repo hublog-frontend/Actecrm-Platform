@@ -971,7 +971,15 @@ const CustomerModel = {
     pm.total_amount AS total_course_amount,
     pm.discount_amount,
 
-    COALESCE(ps.total_paid, 0) AS paid_amount,
+    COALESCE(
+      (
+        SELECT SUM(pt_s.amount)
+        FROM payment_trans AS pt_s
+        WHERE pt_s.payment_master_id = pm.id
+          AND pt_s.payment_status IN ('Verified', 'Verify Pending')
+      ),
+      0
+    ) AS paid_amount,
 
     l.ra_id,
     ra.user_name AS ra_name,
@@ -1045,55 +1053,31 @@ LEFT JOIN users AS au
 LEFT JOIN branches AS posb
     ON posb.id = au.branch_id
 
-left join (
-select MIN(id) as min_id, customer_id
-from customer_track
-where status = 'Class Going'
-group by customer_id
-)as min on min.customer_id = c.id
-left join customer_track ctk on ctk.id = min.min_id
-
-LEFT JOIN (
-    SELECT
-        payment_master_id,
-        MAX(id) AS latest_trans_id,
-        SUM(amount) AS total_paid
-    FROM payment_trans
-    WHERE payment_status IN ('Verified', 'Verify Pending')
-    GROUP BY payment_master_id
-) AS ps
-    ON ps.payment_master_id = pm.id
+LEFT JOIN customer_track AS ctk
+    ON ctk.id = (
+      SELECT MIN(ct_cg.id)
+      FROM customer_track AS ct_cg
+      WHERE ct_cg.customer_id = c.id AND ct_cg.status = 'Class Going'
+    )
 
 LEFT JOIN payment_trans AS pt
-    ON pt.id = ps.latest_trans_id
-
-LEFT JOIN (
-    SELECT
-        payment_master_id,
-        MAX(id) AS latest_trans_id
-    FROM payment_trans
-    GROUP BY payment_master_id
-) AS ps1
-    ON ps1.payment_master_id = pm.id
+    ON pt.id = (
+      SELECT MAX(pt_m.id)
+      FROM payment_trans AS pt_m
+      WHERE pt_m.payment_master_id = pm.id
+        AND pt_m.payment_status IN ('Verified', 'Verify Pending')
+    )
 
 LEFT JOIN payment_trans AS pt1
-    ON pt1.id = ps1.latest_trans_id
+    ON pt1.id = (
+      SELECT MAX(pt_a.id)
+      FROM payment_trans AS pt_a
+      WHERE pt_a.payment_master_id = pm.id
+    )
 
 WHERE c.id = ?`;
 
-      const [result] = await pool.query(getQuery, [customer_id]);
-
-      const preferred_language = result[0]?.preferred_language
-        ? JSON.parse(result[0].preferred_language)
-        : [];
-
-      if (result.length === 0) {
-        return null; // Or handle as needed
-      }
-
-      const row = result[0];
-      const [trainerMapData] = await pool.query(
-        `
+      const trainerMapQuery = `
   SELECT
     map.id AS training_map_id,
     map.trainer_id,
@@ -1136,9 +1120,21 @@ WHERE c.id = ?`;
   WHERE map.customer_id = ? AND map.is_rejected = 0
 
   ORDER BY map.id DESC
-  `,
-        [customer_id],
-      );
+  `;
+
+      const [[result], [trainerMapData]] = await Promise.all([
+        pool.query(getQuery, [customer_id]),
+        pool.query(trainerMapQuery, [customer_id]),
+      ]);
+
+      if (result.length === 0) {
+        return null; // Or handle as needed
+      }
+
+      const row = result[0];
+      const preferred_language = row.preferred_language
+        ? JSON.parse(row.preferred_language)
+        : [];
 
       const trainers = trainerMapData.map((trainer) => ({
         ...trainer,
@@ -1157,23 +1153,6 @@ WHERE c.id = ?`;
       const totalAmount = parseFloat(row.total_course_amount || 0);
       const paidAmount = parseFloat(row.paid_amount || 0);
 
-      // const commercial_percentage = row.primary_fees
-      //   ? parseFloat(((row.commercial / row.primary_fees) * 100).toFixed(2))
-      //   : 0;
-
-      const [studentResult] = await pool.query(
-        `SELECT 
-            tm.trainer_id,
-            SUM(CASE WHEN c.class_percentage < 100 THEN 1 ELSE 0 END) AS on_going_student,
-            SUM(CASE WHEN c.class_percentage = 100 THEN 1 ELSE 0 END) AS completed_student_count
-         FROM trainer_mapping tm
-         INNER JOIN customers c ON tm.customer_id = c.id
-         WHERE tm.trainer_id IN (?)
-         AND tm.is_rejected = 0 AND tm.is_verified = 1
-         GROUP BY tm.trainer_id`,
-        [row.trainer_id],
-      );
-
       return {
         ...row,
         trainer_data: trainers,
@@ -1181,9 +1160,8 @@ WHERE c.id = ?`;
         total_amount: totalAmount,
         paid_amount: paidAmount,
         balance_amount: parseFloat((totalAmount - paidAmount).toFixed(2)),
-        // commercial_percentage: commercial_percentage,
-        ongoing_student_count: studentResult[0]?.on_going_student ?? 0,
-        completed_student_count: studentResult[0]?.completed_student_count ?? 0,
+        ongoing_student_count: 0,
+        completed_student_count: 0,
       };
     } catch (error) {
       throw new Error(error.message);
@@ -2385,907 +2363,114 @@ WHERE 1 = 1
     logged_in_user_id,
   ) => {
     try {
-      const queryParams = [];
-      const countParams = [];
-      const countQueryParams = [];
-      const bucketsCountQueryParams = [];
-      const classGoingSubBucketParams = [];
-      const paymentParams = [];
-      const rejectedPaymentParams = [];
-      const financeParams = [];
+      const baseParams = [];
+      let baseWhere = "";
 
-      // queryParams.push(
-      //   logged_in_user_id,
-      //   logged_in_user_id,
-      //   logged_in_user_id,
-      //   logged_in_user_id,
-      // );
-
-      // Get customers query   class_mode
-      let getQuery = `SELECT
-                      c.id,
-                      c.lead_id,
-                      c.student_id,
-                      c.name,
-                      c.email,
-                      c.phonecode,
-                      cm.name as mode_of_class,
-                      c.phone,
-                      c.whatsapp,
-                      c.whatsapp_phone_code,
-                      cshy.status_date as last_updated_at, 
-                      re.id AS region_id,
-                      b.id AS branch_id,
-                      re.name AS region_name,
-                      b.name AS branch_name,
-                      c.date_of_joining,
-                      c.is_certificate_generated,
-                      CASE WHEN c.enrolled_course IS NOT NULL THEN c.enrolled_course ELSE l.primary_course_id END AS enrolled_course,
-                      CASE WHEN c.enrolled_course IS NOT NULL THEN t.name ELSE tg.name END AS course_name,
-                      l.primary_fees,
-                      c.status,
-                      c.is_form_sent,
-                      c.is_customer_updated,
-                      c.created_date,
-                      l.assigned_to AS lead_assigned_to_id,
-                      au.user_name AS lead_assigned_to_name,
-                      au.view_user_id as lead_assigned_to_view_user_id,
-                      c.trainer_fixation_call,
-                      c.linkedin_review,
-                      c.google_review,
-                      c.payment_date AS last_payment_date,
-                      c.class_percentage,
-                      c.class_scheduled_at,
-                      pt1.is_second_due AS is_second_due,
-                      pt1.is_last_pay_rejected,
-                      COALESCE(ps.total_paid, 0) AS paid_amount,
-                      pm.total_amount AS total_course_amount,
-                      pm.discount_amount,
-                      l.ra_id,
-                      l.hr_id,
-                       'yes' AS user_edit_access,
-                      ra_user.user_name AS ra_name,
-                      ra_user.view_user_id as ra_view_user_id,
-                      hr_user.user_name AS hr_name,
-                      hr_user.view_user_id as hr_view_user_id,
-                      c.is_linkedin_verified,
-                      c.is_google_verified,
-                      c.is_videos_only,
-                      tmg.comments as last_trainer_rejected_reason,
-                      trn.name as last_rejected_trainer_name,
-                      tmg.commercial as last_rejected_trainer_commercial
-                      
-                    FROM
-                        customers AS c
-                    LEFT JOIN customer_status_history AS csh
-                        ON csh.id = c.latest_status_history_id
-                    LEFT JOIN technologies AS t ON
-                        c.enrolled_course = t.id
-                    LEFT JOIN region AS r ON
-                        r.id = c.region_id
-                    LEFT JOIN lead_master AS l ON
-                        l.id = c.lead_id
-                    LEFT JOIN payment_master AS pm ON
-                      pm.lead_id = c.lead_id
-                    LEFT JOIN technologies AS tg ON
-                        l.primary_course_id = tg.id
-                    LEFT JOIN users AS au ON
-                        au.user_id = l.assigned_to
-                    LEFT JOIN branches AS b ON
-                        au.branch_id = b.id
-                    LEFT JOIN region AS re ON
-                        b.region_id = re.id
-                    LEFT JOIN users AS ra_user ON
-                        ra_user.user_id = l.ra_id
-                    LEFT JOIN users AS hr_user ON
-                        hr_user.user_id = l.hr_id
-                    LEFT JOIN class_mode AS cm ON
-                            c.mode_of_class = cm.id
-                    left join (
-                    select customer_id, MAX(id) as latest_mapId from trainer_mapping
-                     where is_rejected =1 group by customer_id) as latest_maps on latest_maps.customer_id = c.id
-                    left join trainer_mapping as tmg on tmg.id = latest_maps.latest_mapId
-                    left join trainer trn on trn.id = tmg.trainer_id
-                    LEFT JOIN(
-                      SELECT
-                          payment_master_id,
-                          MAX(id) AS latest_trans_id,
-                          SUM(amount) AS total_paid
-                        FROM payment_trans
-                        WHERE payment_status IN ('Verified', 'Verify Pending')
-                        GROUP BY payment_master_id
-                    ) AS ps ON ps.payment_master_id = pm.id
-                    LEFT JOIN payment_trans AS pt ON
-                      pt.id = ps.latest_trans_id
-                    LEFT JOIN(
-                      SELECT
-                          payment_master_id,
-                          MAX(id) AS latest_trans_id
-                        FROM payment_trans
-                        GROUP BY payment_master_id
-                    ) AS ps1 ON ps1.payment_master_id = pm.id
-                    LEFT JOIN payment_trans AS pt1 ON
-                      pt1.id = ps1.latest_trans_id
-                    left join(
-                    select  customer_id, max(id) as latest_status_history_id  from customer_track
-                    group by customer_id) as latest_status on latest_status.customer_id = c.id
-                    LEFT JOIN customer_track AS cshy ON cshy.id = latest_status.latest_status_history_id
-                    WHERE 1 = 1`;
-      let classGoingSubBucketQuery = `SELECT
-COUNT(
-    CASE
-        WHEN (c.class_percentage >= 0 AND c.class_percentage <= 25)
-             OR c.class_percentage IS NULL
-        THEN 1
-    END
-) AS under_25,
-
-    COUNT(CASE
-        WHEN c.class_percentage > 25
-        AND c.class_percentage <= 50
-        THEN 1
-    END) AS under_50,
-
-    COUNT(CASE
-        WHEN c.class_percentage > 50
-        AND c.class_percentage <= 75
-        THEN 1
-    END) AS under_75,
-
-    COUNT(CASE
-        WHEN c.class_percentage > 75
-        AND c.class_percentage <= 99
-        THEN 1
-    END) AS under_99
-
-FROM customers AS c
-LEFT JOIN customer_status_history AS csh
-    ON csh.id = c.latest_status_history_id
-LEFT JOIN lead_master AS l
-    ON c.lead_id = l.id
-LEFT JOIN users AS au
-    ON l.assigned_to = au.user_id
-LEFT JOIN branches AS b
-    ON au.branch_id = b.id
-LEFT JOIN region AS re
-    ON b.region_id = re.id
-LEFT JOIN region AS r
-    ON r.id = c.region_id
-LEFT JOIN class_mode AS cm
-    ON c.mode_of_class = cm.id
-LEFT JOIN technologies AS t ON
-                        c.enrolled_course = t.id
-WHERE 1 = 1
-    AND c.status = 'Class Going'
-`;
-
-      // Get pagination count query
-      let countQuery = `SELECT
-                            COUNT(c.id) AS total
-                        FROM customers AS c
-                        LEFT JOIN customer_status_history AS csh
-                            ON csh.id = c.latest_status_history_id
-                        LEFT JOIN technologies AS t
-                            ON c.enrolled_course = t.id
-                        LEFT JOIN region AS r
-                            ON r.id = c.region_id
-                        LEFT JOIN lead_master AS l
-                            ON l.id = c.lead_id
-                        LEFT JOIN payment_master AS pm
-                            ON pm.lead_id = c.lead_id
-                        LEFT JOIN technologies AS tg
-                            ON l.primary_course_id = tg.id
-                        LEFT JOIN class_mode AS cm ON
-                            c.mode_of_class = cm.id
-                        LEFT JOIN users AS au
-                            ON au.user_id = l.assigned_to
-                        LEFT JOIN branches AS b ON
-                        au.branch_id = b.id
-                    LEFT JOIN region AS re ON
-                        b.region_id = re.id
-                        LEFT JOIN (
-                            SELECT
-                                MAX(id) AS trainer_map_id,
-                                customer_id
-                            FROM trainer_mapping
-                            GROUP BY customer_id
-                        ) AS latest_map
-                            ON latest_map.customer_id = c.id
-                        LEFT JOIN trainer_mapping map
-                            ON map.id = latest_map.trainer_map_id
-                        LEFT JOIN trainer AS tr
-                            ON tr.id = map.trainer_id
-                        LEFT JOIN users AS tus
-                            ON tr.created_by = tus.user_id
-                        LEFT JOIN (
-                            SELECT
-                                payment_master_id,
-                                MAX(id) AS latest_trans_id,
-                                SUM(amount) AS total_paid
-                            FROM payment_trans
-                            WHERE payment_status IN ('Verified', 'Verify Pending')
-                            GROUP BY payment_master_id
-                        ) AS ps
-                            ON ps.payment_master_id = pm.id
-                        LEFT JOIN payment_trans AS pt
-                            ON pt.id = ps.latest_trans_id
-                        LEFT JOIN(
-                          SELECT
-                            payment_master_id,
-                            MAX(id) AS latest_trans_id
-                            FROM payment_trans
-                            GROUP BY payment_master_id
-                        ) AS ps1 ON ps1.payment_master_id = pm.id
-                        LEFT JOIN payment_trans AS pt1 ON
-                          pt1.id = ps1.latest_trans_id
-                        WHERE 1 = 1`;
-
-      let cmCondition = bucket ? ` AND cm.name = '${bucket}'` : "";
-      // All your existing count queries remain unchanged
-      let getCountQuery = `SELECT
-                          
-
-                            SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%' ${cmCondition} THEN 1 ELSE 0 END) AS chennai_region,
-                            SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%' ${cmCondition} THEN 1 ELSE 0 END) AS bangalore_region,
-                            SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%' ${cmCondition} THEN 1 ELSE 0 END) AS hub_region
-
-                             
-                        FROM customers AS c
-                        LEFT JOIN lead_master AS l ON
-                            c.lead_id = l.id
-                        LEFT JOIN users AS au ON
-                        l.assigned_to = au.user_id
-                        LEFT JOIN branches AS b ON
-                        au.branch_id = b.id
-                    LEFT JOIN region AS re ON
-                        b.region_id = re.id
-                        LEFT JOIN region AS r ON
-                            r.id = c.region_id
-                        LEFT JOIN payment_master AS pm ON
-                            c.lead_id = pm.lead_id
-                        LEFT JOIN class_mode AS cm ON
-                            c.mode_of_class = cm.id
-                        LEFT JOIN customer_status_history AS csh
-                            ON csh.id = c.latest_status_history_id
-                        LEFT JOIN technologies AS t ON
-                        c.enrolled_course = t.id
-                        WHERE
-                            1 = 1`;
-
-      let bucketsCountQuery = `SELECT
-      COUNT(c.id) AS total_count,
-                          COUNT(CASE WHEN c.status IN('Form Pending') THEN 1 END) AS form_pending,
-                          COUNT(CASE WHEN c.status = 'Awaiting Verify' THEN 1 END) AS awaiting_verify,
-                          COUNT(CASE WHEN c.status in ('Awaiting Trainer', 'Trainer Rejected', 'Awaiting Trainer Verify',
-                          'Trainer Approval', 'Approval Rejected'
-                          )  THEN 1 END) AS assign_trainer,
-                        COUNT(CASE WHEN c.status = 'Awaiting Trainer' THEN 1 END) AS awaiting_trainer,
-                          COUNT(CASE WHEN c.status = 'Trainer Rejected' THEN 1 END) AS trainer_rejected,
-                          COUNT(CASE WHEN c.status = 'Payment Rejected' THEN 1 END) AS payment_rejected,
-                          COUNT(CASE WHEN c.status = 'Awaiting Finance' THEN 1 END) AS awaiting_finance,
-                          COUNT(CASE WHEN c.status = 'Awaiting Trainer Verify' THEN 1 END) AS awaiting_trainer_verify,
-                          COUNT(CASE WHEN c.status = 'Approval Rejected' THEN 1 END) AS approval_rejected,
-                          COUNT(CASE WHEN c.status = 'Trainer Approval' THEN 1 END) AS trainer_approval,
-                          COUNT(CASE WHEN c.status = 'Awaiting Class' THEN 1 END) AS awaiting_class,
-                          COUNT(CASE WHEN c.status = 'Class Going' THEN 1 END) AS class_going,
-                          COUNT(CASE WHEN c.status = 'Class Scheduled' THEN 1 END) AS class_scheduled,
-                          COUNT(CASE WHEN c.status = 'Passedout process' THEN 1 END) AS passedout_process,
-                          COUNT(CASE WHEN c.status = 'Completed' THEN 1 END) AS completed,
-                          COUNT(CASE WHEN c.status = 'Escalated' THEN 1 END) AS escalated,
-                          COUNT(CASE WHEN c.status = 'Hold' THEN 1 END) AS hold,
-                          COUNT(CASE WHEN c.status in('Refund Request','Refund Ready to Pay','Refunded') THEN 1 END) AS refund, 
-                          COUNT(CASE WHEN c.status = 'Demo Completed' THEN 1 END) AS demo_completed,
-                          COUNT(CASE WHEN c.status = 'Videos Given' THEN 1 END) AS videos_given,
-                          COUNT(CASE WHEN c.status IN(
-                                'Partially Closed',
-                                'Discontinued'
-                            ) THEN 1 END) AS Others,
-                          
-
-                             /* BUCKET COUNTS */         
-
-  COUNT(CASE WHEN c.status IN (
-    'Form Pending',
-    'Awaiting Verify',
-    'Awaiting Trainer',
-    'Trainer Rejected',
-    'Awaiting Trainer Verify',
-    'Trainer Approval',
-    'Approval Rejected',
-    'Payment Rejected',
-    'Awaiting Finance'
-
-  ) THEN 1 END) AS student_onboarding_count,
-
-  COUNT(CASE WHEN c.status IN (
-    'Awaiting Class'
-  ) THEN 1 END) AS training_coordination_count,
-
-  COUNT(CASE WHEN c.status IN (
-    'Class Scheduled',
-    'Class Going',
-    'Escalated',
-    'Hold'
-    
-  ) THEN 1 END) AS progress_monitoring_count,
-
-  COUNT(CASE WHEN c.status = 'Passedout process'
-    THEN 1 END) AS course_completion_count,
-
-  COUNT(CASE WHEN c.status in ( 'Completed', 'Demo Completed',
-    'Videos Given','Partially Closed','Discontinued','Refund Request','Refund Ready to Pay','Refunded')
-    THEN 1 END) AS reviews_certification_count
-                        FROM customers AS c
-                        LEFT JOIN lead_master AS l ON
-                            c.lead_id = l.id
-                        LEFT JOIN users AS au ON
-                        l.assigned_to = au.user_id
-                        LEFT JOIN branches AS b ON
-                        au.branch_id = b.id
-                    LEFT JOIN region AS re ON
-                        b.region_id = re.id
-                        LEFT JOIN region AS r ON
-                            r.id = c.region_id
-                        LEFT JOIN payment_master AS pm ON
-                            c.lead_id = pm.lead_id
-                        LEFT JOIN class_mode AS cm ON
-                            c.mode_of_class = cm.id
-                        LEFT JOIN customer_status_history AS csh
-                            ON csh.id = c.latest_status_history_id
-                        LEFT JOIN technologies AS t ON
-                        c.enrolled_course = t.id
-                        WHERE
-                            1 = 1`;
-
-      let financeQuery = `SELECT
-                              COUNT(CASE WHEN c.status IN('Awaiting Finance') AND COALESCE(pf.has_verify_pending, 0) = 1 THEN 1 END) AS awaiting_finance
-                          FROM
-                              customers AS c
-                          LEFT JOIN customer_status_history AS csh
-                            ON csh.id = c.latest_status_history_id
-                          LEFT JOIN lead_master AS l ON
-                              c.lead_id = l.id
-                          LEFT JOIN users AS au ON
-                        l.assigned_to = au.user_id
-                        LEFT JOIN branches AS b ON
-                        au.branch_id = b.id
-                    LEFT JOIN region AS re ON
-                        b.region_id = re.id
-                    LEFT JOIN class_mode AS cm ON
-                            c.mode_of_class = cm.id
-                          
-                          LEFT JOIN region AS r ON
-                              r.id = c.region_id
-                          LEFT JOIN payment_master AS pm ON
-                              c.lead_id = pm.lead_id
-                          LEFT JOIN(
-                              SELECT
-                                  pm.lead_id,
-                                  MAX(pt.payment_status = 'Verify Pending') AS has_verify_pending
-                              FROM
-                                  payment_master pm
-                              JOIN payment_trans pt ON
-                                  pm.id = pt.payment_master_id
-                              GROUP BY pm.lead_id
-                          ) AS pf ON
-                              pf.lead_id = c.lead_id
-                          WHERE 1 = 1`;
-
-      // Get second due payments count query
-      let paymentQuery = `SELECT
-                              COUNT(pt.id) AS awaiting_finance
-                          FROM customers AS c
-                          LEFT JOIN customer_status_history AS csh
-                            ON csh.id = c.latest_status_history_id
-                          LEFT JOIN lead_master AS l ON
-                              c.lead_id = l.id
-                          LEFT JOIN users AS au ON
-                        l.assigned_to = au.user_id
-                        LEFT JOIN branches AS b ON
-                        au.branch_id = b.id
-                    LEFT JOIN region AS re ON
-                        b.region_id = re.id
-                    LEFT JOIN class_mode AS cm ON
-                            c.mode_of_class = cm.id
-                          INNER JOIN payment_master AS pm ON
-                              pm.lead_id = c.lead_id
-                          INNER JOIN payment_trans AS pt ON
-                              pt.payment_master_id = pm.id
-                          WHERE
-                              pt.is_second_due = 1 AND pt.payment_status = 'Verify Pending'`;
-
-      let rejectedPaymentQuery = `SELECT
-                                    SUM(CASE WHEN pt.payment_status = 'Rejected' THEN 1 ELSE 0 END) AS payment_rejected
-                                FROM
-                                    customers AS c
-                                LEFT JOIN customer_status_history AS csh
-                                    ON csh.id = c.latest_status_history_id
-                                LEFT JOIN lead_master AS l ON
-                                    c.lead_id = l.id
-                                LEFT JOIN users AS au ON
-                        l.assigned_to = au.user_id
-                        LEFT JOIN branches AS b ON
-                        au.branch_id = b.id
-                    LEFT JOIN region AS re ON
-                        b.region_id = re.id
-                    LEFT JOIN class_mode AS cm ON
-                            c.mode_of_class = cm.id
-                                INNER JOIN payment_master AS pm ON
-                                    pm.lead_id = c.lead_id
-                                INNER JOIN payment_trans AS pt ON
-                                    pt.payment_master_id = pm.id
-                                WHERE 1 = 1`;
-
-      // Handle user_ids parameter for both queries
-      if (user_ids && Array.isArray(user_ids) && user_ids.length > 0) {
+      const hasUsers = Array.isArray(user_ids) && user_ids.length > 0;
+      if (hasUsers) {
         const placeholders = user_ids.map(() => "?").join(", ");
-        const userFilter = ` AND (l.assigned_to IN (${placeholders}) OR l.ra_id IN (${placeholders})  OR l.hr_id IN (${placeholders}))`;
-        getQuery += userFilter;
-        countQuery += userFilter;
-        getCountQuery += userFilter;
-        bucketsCountQuery += userFilter;
-        paymentQuery += userFilter;
-        rejectedPaymentQuery += userFilter;
-        financeQuery += userFilter;
-        classGoingSubBucketQuery += userFilter;
-
-        const doubleParams = [...user_ids, ...user_ids, ...user_ids];
-        queryParams.push(...doubleParams);
-        countQueryParams.push(...doubleParams);
-        countParams.push(...doubleParams);
-        bucketsCountQueryParams.push(...doubleParams);
-        paymentParams.push(...doubleParams);
-        rejectedPaymentParams.push(...doubleParams);
-        financeParams.push(...doubleParams);
-        classGoingSubBucketParams.push(...doubleParams);
+        baseWhere += ` AND (l.assigned_to IN (${placeholders}) OR l.ra_id IN (${placeholders}) OR l.hr_id IN (${placeholders}))`;
+        baseParams.push(...user_ids, ...user_ids, ...user_ids);
       }
 
       if (region_id) {
-        getQuery += `
-        AND re.id = ?
-      `;
-        countQuery += `  AND re.id = ?
-      `;
-        getCountQuery += `  AND re.id = ?
-      `;
-        bucketsCountQuery += `  AND re.id = ?
-      `;
-        financeQuery += `  AND re.id = ?
-      `;
-        paymentQuery += `  AND re.id = ?
-      `;
-        rejectedPaymentQuery += `  AND re.id = ?
-      `;
-        classGoingSubBucketQuery += `  AND re.id = ?
-      `;
-
-        queryParams.push(region_id);
-        countQueryParams.push(region_id);
-        countParams.push(region_id);
-        bucketsCountQueryParams.push(region_id);
-        financeParams.push(region_id);
-        paymentParams.push(region_id);
-        rejectedPaymentParams.push(region_id);
-        classGoingSubBucketParams.push(region_id);
+        baseWhere += ` AND re.id = ?`;
+        baseParams.push(region_id);
       }
 
       if (branch_id) {
-        getQuery += `
-        AND b.id = ?
-      `;
-        countQuery += `  AND b.id = ?
-      `;
-        getCountQuery += `  AND b.id = ?
-      `;
-        bucketsCountQuery += `  AND b.id = ?
-      `;
-        financeQuery += `  AND b.id = ?
-      `;
-        paymentQuery += `  AND b.id = ?
-      `;
-        rejectedPaymentQuery += `  AND b.id = ?
-      `;
-        classGoingSubBucketQuery += `  AND b.id = ?
-      `;
-
-        queryParams.push(branch_id);
-        countQueryParams.push(branch_id);
-        countParams.push(branch_id);
-        bucketsCountQueryParams.push(branch_id);
-        financeParams.push(branch_id);
-        paymentParams.push(branch_id);
-        rejectedPaymentParams.push(branch_id);
-        classGoingSubBucketParams.push(branch_id);
-      }
-      if (bucket && bucket === "Online") {
-        getQuery += ` AND cm.name = 'Online'`;
-        countQuery += ` AND cm.name = 'Online'`;
-        getCountQuery += ` AND cm.name = 'Online'`;
-        bucketsCountQuery += ` AND cm.name = 'Online'`;
-        financeQuery += ` AND cm.name = 'Online'`;
-        paymentQuery += ` AND cm.name = 'Online'`;
-        rejectedPaymentQuery += ` AND cm.name = 'Online'`;
-        classGoingSubBucketQuery += ` AND cm.name = 'Online'`;
+        baseWhere += ` AND b.id = ?`;
+        baseParams.push(branch_id);
       }
 
-      if (bucket && bucket === "Classroom") {
-        getQuery += ` AND cm.name = 'Classroom'`;
-        countQuery += ` AND cm.name = 'Classroom'`;
-        getCountQuery += ` AND cm.name = 'Classroom'`;
-        bucketsCountQuery += ` AND cm.name = 'Classroom'`;
-        financeQuery += ` AND cm.name = 'Classroom'`;
-        paymentQuery += ` AND cm.name = 'Classroom'`;
-        rejectedPaymentQuery += ` AND cm.name = 'Classroom'`;
-        classGoingSubBucketQuery += ` AND cm.name = 'Classroom'`;
+      if (bucket === "Online") {
+        baseWhere += ` AND cm.name = 'Online'`;
+      } else if (bucket === "Classroom") {
+        baseWhere += ` AND cm.name = 'Classroom'`;
       }
 
-      // Add region filter
-      if (region) {
-        if (region === "Classroom") {
-          getQuery += ` AND r.name IN ('Chennai', 'Bangalore')`;
-          countQuery += ` AND r.name IN ('Chennai', 'Bangalore')`;
-          getCountQuery += ` AND r.name IN ('Chennai', 'Bangalore')`;
-          bucketsCountQuery += ` AND r.name IN ('Chennai', 'Bangalore')`;
-          financeQuery += ` AND r.name IN ('Chennai', 'Bangalore')`;
-          classGoingSubBucketQuery += ` AND r.name IN ('Chennai', 'Bangalore')`;
-        } else if (region === "Online") {
-          getQuery += ` AND r.name IN ('Hub')`;
-          countQuery += ` AND r.name IN ('Hub')`;
-          getCountQuery += ` AND r.name IN ('Hub')`;
-          bucketsCountQuery += ` AND r.name IN ('Hub')`;
-          financeQuery += ` AND r.name IN ('Hub')`;
-          classGoingSubBucketQuery += ` AND r.name IN ('Hub')`;
-        }
+      if (region === "Classroom") {
+        baseWhere += ` AND r.name IN ('Chennai', 'Bangalore')`;
+      } else if (region === "Online") {
+        baseWhere += ` AND r.name IN ('Hub')`;
       }
 
       if (domain) {
-        getQuery += ` AND l.domain_origin LIKE '%${domain}%'`;
-        countQuery += ` AND l.domain_origin LIKE '%${domain}%'`;
-        getCountQuery += ` AND l.domain_origin LIKE '%${domain}%'`;
-        bucketsCountQuery += ` AND l.domain_origin LIKE '%${domain}%'`;
-        financeQuery += ` AND l.domain_origin LIKE '%${domain}%'`;
-        paymentQuery += ` AND l.domain_origin LIKE '%${domain}%'`;
-        rejectedPaymentQuery += ` AND l.domain_origin LIKE '%${domain}%'`;
-        classGoingSubBucketQuery += ` AND l.domain_origin LIKE '%${domain}%'`;
+        baseWhere += ` AND l.domain_origin LIKE ?`;
+        baseParams.push(`%${domain}%`);
       }
 
-      // Add date range filter
-      if (from_date && to_date) {
-        if (date_type === "Updated") {
-          const dateColumn = "csh.updated_at";
-          getQuery += ` AND ${dateColumn} >= ? AND ${dateColumn} < DATE_ADD(?, INTERVAL 1 DAY)`;
-          countQuery += ` AND ${dateColumn} >= ? AND ${dateColumn} < DATE_ADD(?, INTERVAL 1 DAY)`;
-          getCountQuery += ` AND ${dateColumn} >= ? AND ${dateColumn} < DATE_ADD(?, INTERVAL 1 DAY)`;
-          bucketsCountQuery += ` AND ${dateColumn} >= ? AND ${dateColumn} < DATE_ADD(?, INTERVAL 1 DAY)`;
-          financeQuery += ` AND ${dateColumn} >= ? AND ${dateColumn} < DATE_ADD(?, INTERVAL 1 DAY)`;
-          paymentQuery += ` AND ${dateColumn} >= ? AND ${dateColumn} < DATE_ADD(?, INTERVAL 1 DAY)`;
-          rejectedPaymentQuery += ` AND ${dateColumn} >= ? AND ${dateColumn} < DATE_ADD(?, INTERVAL 1 DAY)`;
-          classGoingSubBucketQuery += ` AND ${dateColumn} >= ? AND ${dateColumn} < DATE_ADD(?, INTERVAL 1 DAY)`;
-        } else {
-          const defaultDateColumn =
-            "COALESCE(c.date_of_joining, c.created_date)";
-          // const paymentDateColumn = "c.payment_date";
-          // const queryDateColumn =
-          //   status === "Awaiting Finance" || status === "Payment Rejected"
-          //     ? paymentDateColumn
-          //     : defaultDateColumn;
-          getQuery += ` AND ${defaultDateColumn} >= ? AND ${defaultDateColumn} < DATE_ADD(?, INTERVAL 1 DAY)`;
-          countQuery += ` AND ${defaultDateColumn} >= ? AND ${defaultDateColumn} < DATE_ADD(?, INTERVAL 1 DAY)`;
-          getCountQuery += ` AND ${defaultDateColumn} >= ? AND ${defaultDateColumn} < DATE_ADD(?, INTERVAL 1 DAY)`;
-          bucketsCountQuery += ` AND ${defaultDateColumn} >= ? AND ${defaultDateColumn} < DATE_ADD(?, INTERVAL 1 DAY)`;
-          financeQuery += ` AND ${defaultDateColumn} >= ? AND ${defaultDateColumn} < DATE_ADD(?, INTERVAL 1 DAY)`;
-          paymentQuery += ` AND ${defaultDateColumn} >= ? AND ${defaultDateColumn} < DATE_ADD(?, INTERVAL 1 DAY)`;
-          rejectedPaymentQuery += ` AND ${defaultDateColumn} >= ? AND ${defaultDateColumn} < DATE_ADD(?, INTERVAL 1 DAY)`;
-          classGoingSubBucketQuery += ` AND ${defaultDateColumn} >= ? AND ${defaultDateColumn} < DATE_ADD(?, INTERVAL 1 DAY)`;
-        }
-
-        queryParams.push(from_date, to_date);
-        countQueryParams.push(from_date, to_date);
-        countParams.push(from_date, to_date);
-        bucketsCountQueryParams.push(from_date, to_date);
-        paymentParams.push(from_date, to_date);
-        rejectedPaymentParams.push(from_date, to_date);
-        financeParams.push(from_date, to_date);
-        classGoingSubBucketParams.push(from_date, to_date);
+      const hasDateRange = Boolean(from_date && to_date);
+      const isUpdatedDate = hasDateRange && date_type === "Updated";
+      if (hasDateRange) {
+        const dateCol = isUpdatedDate
+          ? "csh.updated_at"
+          : "COALESCE(c.date_of_joining, c.created_date)";
+        baseWhere += ` AND ${dateCol} >= ? AND ${dateCol} < DATE_ADD(?, INTERVAL 1 DAY)`;
+        baseParams.push(from_date, to_date);
       }
+
+      // Status + bucket_status + Class Going sub-bucket filters (only for idQuery, countQuery, getCountQuery)
+      const statusParams = [];
+      let statusWhere = "";
 
       if (bucket_status === "Student Onboarding") {
-        getQuery += `
-    AND c.status IN (
-        'Form Pending',
-    'Awaiting Verify',
-    'Awaiting Trainer',
-    'Trainer Rejected',
-    'Awaiting Trainer Verify',
-    'Trainer Approval',
-    'Approval Rejected',
-    'Payment Rejected',
-    'Awaiting Finance'
- )
-  `;
-        countQuery += `
-    AND c.status IN (
-      'Form Pending',
-      'Awaiting Verify',
-      'Awaiting Trainer',
-      'Trainer Rejected',
-      'Awaiting Trainer Verify',
-      'Trainer Approval',
-      'Approval Rejected',
-      'Payment Rejected',
-    'Awaiting Finance'
-    )
-  `;
-        getCountQuery += `
-          AND c.status IN (
-            'Form Pending',
-            'Awaiting Verify',
-            'Awaiting Trainer',
-            'Trainer Rejected',
-            'Awaiting Trainer Verify',
-            'Trainer Approval',
-            'Approval Rejected',
-            'Payment Rejected',
-            'Awaiting Finance'
-          )
-        `;
-      }
-      if (bucket_status === "Training Coordination") {
-        getQuery += `
-    AND c.status IN (
-     'Awaiting Class'
-    )
-  `;
-
-        countQuery += `
-    AND c.status IN (
-      'Awaiting Class'
-    )
-  `;
-        getCountQuery += `
-          AND c.status IN (
-            'Awaiting Class'
-          )
-        `;
-      }
-      if (bucket_status === "Progress Monitoring") {
-        getQuery += `
-    AND c.status IN (
-      'Class Scheduled',
-      'Class Going',
-      'Escalated',
-      'Hold'
-    )
-  `;
-
-        countQuery += `
-    AND c.status IN (
-      'Class Scheduled',
-      'Class Going',
-      'Escalated',
-      'Hold'
-      
-    )
-  `;
-        getCountQuery += `
-          AND c.status IN (
-            'Class Scheduled',
-            'Class Going',
-            'Escalated',
-            'Hold'
-            
-          )
-        `;
-      }
-      if (bucket_status === "Course completion") {
-        getQuery += `
-    AND c.status IN (
-      'Passedout process'
-    )
-  `;
-
-        countQuery += `
-    AND c.status IN (
-      'Passedout process'
-    )
-  `;
-        getCountQuery += `
-          AND c.status IN (
-            'Passedout process'
-          )
-        `;
-      }
-      if (bucket_status === "Reviews & Certification") {
-        getQuery += `
-    AND c.status IN (
-      'Completed',
-      'Demo Completed',
-      'Videos Given',
-      'Partially Closed',
-      'Discontinued',
-       'Refund Request','Refund Ready to Pay','Refunded'
-    )
-  `;
-
-        countQuery += `
-    AND c.status IN (
-      'Completed',
-      'Demo Completed',
-      'Videos Given',
-      'Partially Closed',
-      'Discontinued',
-      'Refund Request','Refund Ready to Pay','Refunded'
-    )
-  `;
-        getCountQuery += `
-          AND c.status IN (
-            'Completed',
-            'Demo Completed',
-            'Videos Given',
-            'Partially Closed',
-            'Discontinued',
-            'Refund Request','Refund Ready to Pay','Refunded'
-          )
-        `;
+        statusWhere += ` AND c.status IN ('Form Pending','Awaiting Verify','Awaiting Trainer','Trainer Rejected','Awaiting Trainer Verify','Trainer Approval','Approval Rejected','Payment Rejected','Awaiting Finance')`;
+      } else if (bucket_status === "Training Coordination") {
+        statusWhere += ` AND c.status IN ('Awaiting Class')`;
+      } else if (bucket_status === "Progress Monitoring") {
+        statusWhere += ` AND c.status IN ('Class Scheduled','Class Going','Escalated','Hold')`;
+      } else if (bucket_status === "Course completion") {
+        statusWhere += ` AND c.status IN ('Passedout process')`;
+      } else if (bucket_status === "Reviews & Certification") {
+        statusWhere += ` AND c.status IN ('Completed','Demo Completed','Videos Given','Partially Closed','Discontinued','Refund Request','Refund Ready to Pay','Refunded')`;
       }
 
-      // Add status filter
       if (status && status.length > 0) {
-        // if (status === "Awaiting Finance") {
-        //   // Special handling for Awaiting Finance status
-        //   getQuery += ` AND (c.status = ? OR pt1.is_second_due = 1) AND pt1.is_last_pay_rejected = 0`;
-        //   countQuery += ` AND (c.status = ? OR pt1.is_second_due = 1) AND pt1.is_last_pay_rejected = 0`;
-        //   getCountQuery += ` AND (c.status = ? OR pt1.is_second_due = 1) AND pt1.is_last_pay_rejected = 0`;
-        //   queryParams.push(status);
-        //   countQueryParams.push(status);
-        //   countParams.push(status);
-        // } else
         if (Array.isArray(status)) {
           const placeholders = status.map(() => "?").join(", ");
-          getQuery += ` AND c.status IN (${placeholders})`;
-          countQuery += ` AND c.status IN (${placeholders})`;
-          getCountQuery += ` AND c.status IN (${placeholders})`;
-          queryParams.push(...status);
-          countQueryParams.push(...status);
-          countParams.push(...status);
+          statusWhere += ` AND c.status IN (${placeholders})`;
+          statusParams.push(...status);
         } else if (
           status !== "Others" &&
           status !== "assign_trainer" &&
           status !== "Refund"
         ) {
-          getQuery += ` AND c.status = ?`;
-          countQuery += ` AND c.status = ?`;
-          getCountQuery += ` AND c.status = ?`;
-          queryParams.push(status);
-          countQueryParams.push(status);
-          countParams.push(status);
+          statusWhere += ` AND c.status = ?`;
+          statusParams.push(status);
         }
       }
 
-      // if (status === "Payment Rejected") {
-      //   getQuery += ` AND pt1.is_last_pay_rejected = 1`;
-      //   countQuery += ` AND pt1.is_last_pay_rejected = 1`;
-      //   getCountQuery += ` AND pt1.is_last_pay_rejected = 1`;
-      // }
-
-      // Add status filter for others
       if (status === "Others") {
-        getQuery += ` AND c.status IN ('Partially Closed', 'Discontinued')`;
-        countQuery += ` AND c.status IN ('Partially Closed', 'Discontinued')`;
-        getCountQuery += ` AND c.status IN ('Partially Closed', 'Discontinued')`;
+        statusWhere += ` AND c.status IN ('Partially Closed', 'Discontinued')`;
       }
 
-      // Add Class Going sub-bucket filter
       if (status === "Class Going" && class_going_sub_bucket) {
         if (class_going_sub_bucket === "under_25") {
-          const condition = `
-      AND (
-        (c.class_percentage >= 0 AND c.class_percentage <= 25)
-        OR c.class_percentage IS NULL
-      )
-    `;
-
-          getQuery += condition;
-          countQuery += condition;
-          getCountQuery += condition;
+          statusWhere += ` AND ((c.class_percentage >= 0 AND c.class_percentage <= 25) OR c.class_percentage IS NULL)`;
         } else if (class_going_sub_bucket === "under_50") {
-          const condition = `
-      AND c.class_percentage > 25
-      AND c.class_percentage <= 50
-    `;
-
-          getQuery += condition;
-          countQuery += condition;
-          getCountQuery += condition;
+          statusWhere += ` AND c.class_percentage > 25 AND c.class_percentage <= 50`;
         } else if (class_going_sub_bucket === "under_75") {
-          const condition = `
-      AND c.class_percentage > 50
-      AND c.class_percentage <= 75
-    `;
-
-          getQuery += condition;
-          countQuery += condition;
-          getCountQuery += condition;
+          statusWhere += ` AND c.class_percentage > 50 AND c.class_percentage <= 75`;
         } else if (class_going_sub_bucket === "under_99") {
-          const condition = `
-      AND c.class_percentage > 75
-      AND c.class_percentage <= 99
-    `;
-
-          getQuery += condition;
-          countQuery += condition;
-          getCountQuery += condition;
+          statusWhere += ` AND c.class_percentage > 75 AND c.class_percentage <= 99`;
         }
       }
 
       if (status === "assign_trainer") {
-        getQuery += `
-    AND c.status IN (
-    'Awaiting Trainer', 'Trainer Rejected', 'Awaiting Trainer Verify',
-                          'Trainer Approval', 'Approval Rejected'
- )
-  `;
-        countQuery += `
-    AND c.status IN (
-      'Awaiting Trainer', 'Trainer Rejected', 'Awaiting Trainer Verify',
-                          'Trainer Approval', 'Approval Rejected'
-    )
-  `;
-        getCountQuery += `
-          AND c.status IN (
-            'Awaiting Trainer', 'Trainer Rejected', 'Awaiting Trainer Verify',
-                          'Trainer Approval', 'Approval Rejected'
-          )
-        `;
+        statusWhere += ` AND c.status IN ('Awaiting Trainer', 'Trainer Rejected', 'Awaiting Trainer Verify', 'Trainer Approval', 'Approval Rejected')`;
       }
       if (status == "Refund") {
-        getQuery += ` AND c.status IN ( 'Refund Request','Refund Ready to Pay','Refunded')`;
-        countQuery += ` AND c.status IN ( 'Refund Request','Refund Ready to Pay','Refunded')`;
-        getCountQuery += ` AND c.status IN ( 'Refund Request','Refund Ready to Pay','Refunded')`;
+        statusWhere += ` AND c.status IN ('Refund Request','Refund Ready to Pay','Refunded')`;
       }
+
+      // Search filter (applied to idQuery, countQuery, getCountQuery, bucketsCountQuery; intentionally not classGoingSubBucketQuery)
+      const searchParams = [];
+      let searchWhere = "";
       if (search_filter) {
-        const filterQuery = `
-    AND (
-      c.student_id LIKE ?
-      OR c.name LIKE ?
-      OR c.phone LIKE ?
-      OR c.email LIKE ?
-      OR t.name LIKE ?
-    )
-  `;
-
-        getQuery += filterQuery;
-        countQuery += filterQuery;
-        getCountQuery += filterQuery;
-        bucketsCountQuery += filterQuery;
-
         const searchValue = `%${search_filter}%`;
-
-        queryParams.push(
-          searchValue,
-          searchValue,
-          searchValue,
-          searchValue,
-          searchValue,
-        );
-
-        countQueryParams.push(
-          searchValue,
-          searchValue,
-          searchValue,
-          searchValue,
-          searchValue,
-        );
-
-        countParams.push(
-          searchValue,
-          searchValue,
-          searchValue,
-          searchValue,
-          searchValue,
-        );
-
-        bucketsCountQueryParams.push(
+        searchWhere = ` AND (c.student_id LIKE ? OR c.name LIKE ? OR c.phone LIKE ? OR c.email LIKE ? OR t.name LIKE ?)`;
+        searchParams.push(
           searchValue,
           searchValue,
           searchValue,
@@ -3294,142 +2479,313 @@ WHERE 1 = 1
         );
       }
 
-      // Add name filter
-      // if (name) {
-      //   getQuery += ` AND c.name LIKE '%${name}%'`;
-      //   countQuery += ` AND c.name LIKE '%${name}%'`;
-      // }
+      // Minimal dynamic joins based on active filters
+      const needsBranchJoin = Boolean(region_id || branch_id);
+      const needsLeadJoin = Boolean(hasUsers || domain || needsBranchJoin);
+      const needsClassModeJoin = Boolean(
+        bucket === "Online" || bucket === "Classroom",
+      );
+      const needsCustomerRegionJoin = Boolean(
+        region === "Classroom" || region === "Online",
+      );
+      const needsTechJoin = Boolean(search_filter);
 
-      // // Add email filter
-      // if (email) {
-      //   getQuery += ` AND c.email LIKE '%${email}%'`;
-      //   countQuery += ` AND c.email LIKE '%${email}%'`;
-      // }
+      const buildMinimalJoins = ({ forceLead = false, forceCm = false } = {}) => {
+        let j = "";
+        if (isUpdatedDate) {
+          j += ` LEFT JOIN customer_status_history AS csh ON csh.id = c.latest_status_history_id`;
+        }
+        if (needsTechJoin) {
+          j += ` LEFT JOIN technologies AS t ON c.enrolled_course = t.id`;
+        }
+        if (needsCustomerRegionJoin) {
+          j += ` LEFT JOIN region AS r ON r.id = c.region_id`;
+        }
+        if (forceLead || needsLeadJoin) {
+          j += ` LEFT JOIN lead_master AS l ON l.id = c.lead_id`;
+        }
+        if (needsBranchJoin) {
+          j += ` LEFT JOIN users AS au ON au.user_id = l.assigned_to
+                 LEFT JOIN branches AS b ON au.branch_id = b.id
+                 LEFT JOIN region AS re ON b.region_id = re.id`;
+        }
+        if (forceCm || needsClassModeJoin) {
+          j += ` LEFT JOIN class_mode AS cm ON c.mode_of_class = cm.id`;
+        }
+        return j;
+      };
 
-      // // Add mobile number filter
-      // if (mobile) {
-      //   getQuery += ` AND (c.phone LIKE '%${mobile}%' OR c.whatsapp LIKE '%${mobile}%')`;
-      //   countQuery += ` AND (c.phone LIKE '%${mobile}%' OR c.whatsapp LIKE '%${mobile}%')`;
-      // }
+      const countQuery = `SELECT COUNT(c.id) AS total
+                          FROM customers AS c
+                          ${buildMinimalJoins()}
+                          WHERE 1 = 1 ${baseWhere} ${statusWhere} ${searchWhere}`;
+      const countQueryParams = [...baseParams, ...statusParams, ...searchParams];
 
-      // // Add course filter
-      // if (course) {
-      //   getQuery += ` AND tg.name LIKE '%${course}%'`;
-      //   countQuery += ` AND tg.name LIKE '%${course}%'`;
-      // }
+      const cmCondition = bucket ? ` AND cm.name = '${bucket}'` : "";
+      const getCountQuery = `SELECT
+                               SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%' ${cmCondition} THEN 1 ELSE 0 END) AS chennai_region,
+                               SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%' ${cmCondition} THEN 1 ELSE 0 END) AS bangalore_region,
+                               SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%' ${cmCondition} THEN 1 ELSE 0 END) AS hub_region
+                             FROM customers AS c
+                             ${buildMinimalJoins({ forceLead: true, forceCm: Boolean(bucket) })}
+                             WHERE 1 = 1 ${baseWhere} ${statusWhere} ${searchWhere}`;
 
-      // Apply pagination
-      // const pageNumber = parseInt(page, 10) || 1;
-      // const limitNumber = parseInt(limit, 10) || 10;
-      // const offset = (pageNumber - 1) * limitNumber;
+      const bucketsCountQuery = `SELECT
+                                   COUNT(c.id) AS total_count,
+                                   COUNT(CASE WHEN c.status IN('Form Pending') THEN 1 END) AS form_pending,
+                                   COUNT(CASE WHEN c.status = 'Awaiting Verify' THEN 1 END) AS awaiting_verify,
+                                   COUNT(CASE WHEN c.status in ('Awaiting Trainer', 'Trainer Rejected', 'Awaiting Trainer Verify','Trainer Approval', 'Approval Rejected') THEN 1 END) AS assign_trainer,
+                                   COUNT(CASE WHEN c.status = 'Awaiting Trainer' THEN 1 END) AS awaiting_trainer,
+                                   COUNT(CASE WHEN c.status = 'Trainer Rejected' THEN 1 END) AS trainer_rejected,
+                                   COUNT(CASE WHEN c.status = 'Payment Rejected' THEN 1 END) AS payment_rejected,
+                                   COUNT(CASE WHEN c.status = 'Awaiting Finance' THEN 1 END) AS awaiting_finance,
+                                   COUNT(CASE WHEN c.status = 'Awaiting Trainer Verify' THEN 1 END) AS awaiting_trainer_verify,
+                                   COUNT(CASE WHEN c.status = 'Approval Rejected' THEN 1 END) AS approval_rejected,
+                                   COUNT(CASE WHEN c.status = 'Trainer Approval' THEN 1 END) AS trainer_approval,
+                                   COUNT(CASE WHEN c.status = 'Awaiting Class' THEN 1 END) AS awaiting_class,
+                                   COUNT(CASE WHEN c.status = 'Class Going' THEN 1 END) AS class_going,
+                                   COUNT(CASE WHEN c.status = 'Class Scheduled' THEN 1 END) AS class_scheduled,
+                                   COUNT(CASE WHEN c.status = 'Passedout process' THEN 1 END) AS passedout_process,
+                                   COUNT(CASE WHEN c.status = 'Completed' THEN 1 END) AS completed,
+                                   COUNT(CASE WHEN c.status = 'Escalated' THEN 1 END) AS escalated,
+                                   COUNT(CASE WHEN c.status = 'Hold' THEN 1 END) AS hold,
+                                   COUNT(CASE WHEN c.status in('Refund Request','Refund Ready to Pay','Refunded') THEN 1 END) AS refund,
+                                   COUNT(CASE WHEN c.status = 'Demo Completed' THEN 1 END) AS demo_completed,
+                                   COUNT(CASE WHEN c.status = 'Videos Given' THEN 1 END) AS videos_given,
+                                   COUNT(CASE WHEN c.status IN('Partially Closed','Discontinued') THEN 1 END) AS Others,
+                                   COUNT(CASE WHEN c.status IN ('Form Pending','Awaiting Verify','Awaiting Trainer','Trainer Rejected','Awaiting Trainer Verify','Trainer Approval','Approval Rejected','Payment Rejected','Awaiting Finance') THEN 1 END) AS student_onboarding_count,
+                                   COUNT(CASE WHEN c.status IN ('Awaiting Class') THEN 1 END) AS training_coordination_count,
+                                   COUNT(CASE WHEN c.status IN ('Class Scheduled','Class Going','Escalated','Hold') THEN 1 END) AS progress_monitoring_count,
+                                   COUNT(CASE WHEN c.status = 'Passedout process' THEN 1 END) AS course_completion_count,
+                                   COUNT(CASE WHEN c.status in ('Completed','Demo Completed','Videos Given','Partially Closed','Discontinued','Refund Request','Refund Ready to Pay','Refunded') THEN 1 END) AS reviews_certification_count
+                                 FROM customers AS c
+                                 ${buildMinimalJoins()}
+                                 WHERE 1 = 1 ${baseWhere} ${searchWhere}`;
+      const bucketsCountQueryParams = [...baseParams, ...searchParams];
+
+      const classGoingSubBucketQuery = `SELECT
+                                          COUNT(CASE WHEN (c.class_percentage >= 0 AND c.class_percentage <= 25) OR c.class_percentage IS NULL THEN 1 END) AS under_25,
+                                          COUNT(CASE WHEN c.class_percentage > 25 AND c.class_percentage <= 50 THEN 1 END) AS under_50,
+                                          COUNT(CASE WHEN c.class_percentage > 50 AND c.class_percentage <= 75 THEN 1 END) AS under_75,
+                                          COUNT(CASE WHEN c.class_percentage > 75 AND c.class_percentage <= 99 THEN 1 END) AS under_99
+                                        FROM customers AS c
+                                        ${buildMinimalJoins()}
+                                        WHERE 1 = 1 AND c.status = 'Class Going' ${baseWhere}`;
 
       const pageNumber = parseInt(page, 10);
       const limitNumber = parseInt(limit, 10);
+      const usePagination = Boolean(page && limit);
       const offset =
         pageNumber && limitNumber ? (pageNumber - 1) * limitNumber : 0;
 
-      // Add pagination to main query
-      // getQuery += ` ORDER BY COALESCE(c.date_of_joining, c.created_date) DESC, c.id DESC LIMIT ? OFFSET ?`;
-      // queryParams.push(limitNumber, offset);
+      const buildDetailSelectSql = (scopeIds = null) => {
+        const hasScope = Array.isArray(scopeIds) && scopeIds.length > 0;
+        const scopePh = hasScope ? scopeIds.map(() => "?").join(", ") : "";
+        return `SELECT
+                  c.id,
+                  c.lead_id,
+                  c.student_id,
+                  c.name,
+                  c.email,
+                  c.phonecode,
+                  cm.name as mode_of_class,
+                  c.phone,
+                  c.whatsapp,
+                  c.whatsapp_phone_code,
+                  cshy.status_date as last_updated_at,
+                  re.id AS region_id,
+                  b.id AS branch_id,
+                  re.name AS region_name,
+                  b.name AS branch_name,
+                  c.date_of_joining,
+                  c.is_certificate_generated,
+                  CASE WHEN c.enrolled_course IS NOT NULL THEN c.enrolled_course ELSE l.primary_course_id END AS enrolled_course,
+                  CASE WHEN c.enrolled_course IS NOT NULL THEN t.name ELSE tg.name END AS course_name,
+                  l.primary_fees,
+                  c.status,
+                  c.is_form_sent,
+                  c.is_customer_updated,
+                  c.created_date,
+                  l.assigned_to AS lead_assigned_to_id,
+                  au.user_name AS lead_assigned_to_name,
+                  au.view_user_id as lead_assigned_to_view_user_id,
+                  c.trainer_fixation_call,
+                  c.linkedin_review,
+                  c.google_review,
+                  c.payment_date AS last_payment_date,
+                  c.class_percentage,
+                  c.class_scheduled_at,
+                  pt1.is_second_due AS is_second_due,
+                  pt1.is_last_pay_rejected,
+                  COALESCE(ps.total_paid, 0) AS paid_amount,
+                  pm.total_amount AS total_course_amount,
+                  pm.discount_amount,
+                  l.ra_id,
+                  l.hr_id,
+                  'yes' AS user_edit_access,
+                  ra_user.user_name AS ra_name,
+                  ra_user.view_user_id as ra_view_user_id,
+                  hr_user.user_name AS hr_name,
+                  hr_user.view_user_id as hr_view_user_id,
+                  c.is_linkedin_verified,
+                  c.is_google_verified,
+                  c.is_videos_only,
+                  tmg.comments as last_trainer_rejected_reason,
+                  trn.name as last_rejected_trainer_name,
+                  tmg.commercial as last_rejected_trainer_commercial
+                FROM customers AS c
+                ${!hasScope && isUpdatedDate ? "LEFT JOIN customer_status_history AS csh ON csh.id = c.latest_status_history_id" : ""}
+                LEFT JOIN technologies AS t ON c.enrolled_course = t.id
+                ${!hasScope && needsCustomerRegionJoin ? "LEFT JOIN region AS r ON r.id = c.region_id" : ""}
+                LEFT JOIN lead_master AS l ON l.id = c.lead_id
+                LEFT JOIN payment_master AS pm ON pm.lead_id = c.lead_id
+                LEFT JOIN technologies AS tg ON l.primary_course_id = tg.id
+                LEFT JOIN users AS au ON au.user_id = l.assigned_to
+                LEFT JOIN branches AS b ON au.branch_id = b.id
+                LEFT JOIN region AS re ON b.region_id = re.id
+                LEFT JOIN users AS ra_user ON ra_user.user_id = l.ra_id
+                LEFT JOIN users AS hr_user ON hr_user.user_id = l.hr_id
+                LEFT JOIN class_mode AS cm ON c.mode_of_class = cm.id
+                LEFT JOIN (
+                  SELECT customer_id, MAX(id) AS latest_mapId
+                  FROM trainer_mapping
+                  WHERE is_rejected = 1
+                  ${hasScope ? `AND customer_id IN (${scopePh})` : ""}
+                  GROUP BY customer_id
+                ) AS latest_maps ON latest_maps.customer_id = c.id
+                LEFT JOIN trainer_mapping AS tmg ON tmg.id = latest_maps.latest_mapId
+                LEFT JOIN trainer AS trn ON trn.id = tmg.trainer_id
+                LEFT JOIN (
+                  SELECT pt_p.payment_master_id, SUM(pt_p.amount) AS total_paid
+                  FROM payment_trans AS pt_p
+                  ${hasScope ? `INNER JOIN payment_master pm_p ON pm_p.id = pt_p.payment_master_id INNER JOIN customers c_p ON c_p.lead_id = pm_p.lead_id` : ""}
+                  WHERE pt_p.payment_status IN ('Verified', 'Verify Pending')
+                  ${hasScope ? `AND c_p.id IN (${scopePh})` : ""}
+                  GROUP BY pt_p.payment_master_id
+                ) AS ps ON ps.payment_master_id = pm.id
+                LEFT JOIN (
+                  SELECT pt_a.payment_master_id, MAX(pt_a.id) AS latest_trans_id
+                  FROM payment_trans AS pt_a
+                  ${hasScope ? `INNER JOIN payment_master pm_a ON pm_a.id = pt_a.payment_master_id INNER JOIN customers c_a ON c_a.lead_id = pm_a.lead_id WHERE c_a.id IN (${scopePh})` : ""}
+                  GROUP BY pt_a.payment_master_id
+                ) AS ps1 ON ps1.payment_master_id = pm.id
+                LEFT JOIN payment_trans AS pt1 ON pt1.id = ps1.latest_trans_id
+                LEFT JOIN (
+                  SELECT customer_id, MAX(id) AS latest_status_history_id
+                  FROM customer_track
+                  ${hasScope ? `WHERE customer_id IN (${scopePh})` : ""}
+                  GROUP BY customer_id
+                ) AS latest_status ON latest_status.customer_id = c.id
+                LEFT JOIN customer_track AS cshy ON cshy.id = latest_status.latest_status_history_id`;
+      };
 
-      // Fetch all required data concurrently
-      let result;
-
-      //       getQuery += `
-      //   ORDER BY COALESCE(c.date_of_joining, c.created_date) DESC, c.id DESC
-      //   LIMIT ? OFFSET ?
-      // `;
-
-      //       queryParams.push(limitNumber, offset);
-
-      getQuery += `
-  ORDER BY COALESCE(c.date_of_joining, c.created_date) DESC, c.id DESC
-`;
-
-      if (page && limit) {
-        getQuery += `
-    LIMIT ? OFFSET ?
-  `;
-
-        queryParams.push(limitNumber, offset);
-      }
-
-      [result] = await pool.query(getQuery, queryParams);
-
-      const customerIds = result.map((item) => item.id);
-
-      let trainerMapData = [];
-
-      if (customerIds.length > 0) {
+      const fetchTrainerMap = async (customerIds) => {
+        if (!customerIds || customerIds.length === 0) return [];
         const placeholders = customerIds.map(() => "?").join(", ");
-
-        [trainerMapData] = await pool.query(
-          `
-      SELECT
-        map.customer_id,
-
-        map.id AS training_map_id,
-        map.trainer_id,
-        map.commercial,
-        map.comments AS trainer_mapping_comments,
-        map.approval_rejected_reason,
-        map.is_verified,
-        map.is_rejected,
-
-        tr.name AS trainer_name,
-        tr.trainer_id AS trainer_code,
-        tr.mobile_phone_code AS trainer_mobile_code,
-        tr.mobile AS trainer_mobile,
-        tr.email AS trainer_email,
-
-        tus.user_id AS trainer_hr_id,
-        tus.user_name AS trainer_hr_name,
-        tus.view_user_id AS trainer_hr_view_user_id
-
-      FROM trainer_mapping AS map
-
-      LEFT JOIN trainer AS tr
-        ON tr.id = map.trainer_id
-
-      LEFT JOIN users AS tus
-        ON tr.created_by = tus.user_id
-
-      WHERE map.customer_id IN (${placeholders}) AND map.is_rejected = 0 
-
-      ORDER BY map.customer_id, map.id
-    `,
+        const [rows] = await pool.query(
+          `SELECT
+            map.customer_id,
+            map.id AS training_map_id,
+            map.trainer_id,
+            map.commercial,
+            map.comments AS trainer_mapping_comments,
+            map.approval_rejected_reason,
+            map.is_verified,
+            map.is_rejected,
+            tr.name AS trainer_name,
+            tr.trainer_id AS trainer_code,
+            tr.mobile_phone_code AS trainer_mobile_code,
+            tr.mobile AS trainer_mobile,
+            tr.email AS trainer_email,
+            tus.user_id AS trainer_hr_id,
+            tus.user_name AS trainer_hr_name,
+            tus.view_user_id AS trainer_hr_view_user_id
+          FROM trainer_mapping AS map
+          LEFT JOIN trainer AS tr ON tr.id = map.trainer_id
+          LEFT JOIN users AS tus ON tr.created_by = tus.user_id
+          WHERE map.customer_id IN (${placeholders}) AND map.is_rejected = 0
+          ORDER BY map.customer_id, map.id`,
           customerIds,
         );
+        return rows;
+      };
+
+      let result = [];
+      let trainerMapData = [];
+      let countResult;
+      let getStatus;
+      let classGoingSubBucketResult;
+      let bucketsCountResult;
+
+      if (usePagination) {
+        const idQuery = `SELECT c.id
+                         FROM customers AS c
+                         ${buildMinimalJoins()}
+                         WHERE 1 = 1 ${baseWhere} ${statusWhere} ${searchWhere}
+                         ORDER BY COALESCE(c.date_of_joining, c.created_date) DESC, c.id DESC
+                         LIMIT ? OFFSET ?`;
+
+        const [[idRows], [cRes], [sRes], [subRes], [bRes]] = await Promise.all([
+          pool.query(idQuery, [...countQueryParams, limitNumber, offset]),
+          pool.query(countQuery, countQueryParams),
+          pool.query(getCountQuery, countQueryParams),
+          pool.query(classGoingSubBucketQuery, baseParams),
+          pool.query(bucketsCountQuery, bucketsCountQueryParams),
+        ]);
+        countResult = cRes;
+        getStatus = sRes;
+        classGoingSubBucketResult = subRes;
+        bucketsCountResult = bRes;
+
+        if (idRows.length > 0) {
+          const customerIds = idRows.map((r) => r.id);
+          const idPh = customerIds.map(() => "?").join(", ");
+          const detailSql = `${buildDetailSelectSql(customerIds)}
+                             WHERE c.id IN (${idPh})
+                             ORDER BY FIELD(c.id, ${idPh})`;
+          const detailParams = [
+            ...customerIds,
+            ...customerIds,
+            ...customerIds,
+            ...customerIds,
+            ...customerIds,
+            ...customerIds,
+          ];
+          const [[detailRows], tMapRows] = await Promise.all([
+            pool.query(detailSql, detailParams),
+            fetchTrainerMap(customerIds),
+          ]);
+          result = detailRows;
+          trainerMapData = tMapRows;
+        }
+      } else {
+        const fullQuery = `${buildDetailSelectSql(null)}
+                           WHERE 1 = 1 ${baseWhere} ${statusWhere} ${searchWhere}
+                           ORDER BY COALESCE(c.date_of_joining, c.created_date) DESC, c.id DESC`;
+        const [[fullRows], [cRes], [sRes], [subRes], [bRes]] =
+          await Promise.all([
+            pool.query(fullQuery, countQueryParams),
+            pool.query(countQuery, countQueryParams),
+            pool.query(getCountQuery, countQueryParams),
+            pool.query(classGoingSubBucketQuery, baseParams),
+            pool.query(bucketsCountQuery, bucketsCountQueryParams),
+          ]);
+        result = fullRows;
+        countResult = cRes;
+        getStatus = sRes;
+        classGoingSubBucketResult = subRes;
+        bucketsCountResult = bRes;
+        trainerMapData = await fetchTrainerMap(result.map((item) => item.id));
       }
 
-      // STEP 4: Group trainers by customer
+      // Group trainers by customer
       const trainerMap = {};
-
       trainerMapData.forEach((trainer) => {
         if (!trainerMap[trainer.customer_id]) {
           trainerMap[trainer.customer_id] = [];
         }
-
         trainerMap[trainer.customer_id].push(trainer);
       });
-
-      const [
-        [countResult],
-        [getStatus],
-        [financeResult],
-        [paymentStatus],
-        [rejectedPaymentCount],
-        [classGoingSubBucketResult],
-        [bucketsCountResult],
-      ] = await Promise.all([
-        pool.query(countQuery, countQueryParams),
-        pool.query(getCountQuery, countParams),
-        pool.query(financeQuery, financeParams),
-        pool.query(paymentQuery, paymentParams),
-        pool.query(rejectedPaymentQuery, rejectedPaymentParams),
-        pool.query(classGoingSubBucketQuery, classGoingSubBucketParams),
-        pool.query(bucketsCountQuery, bucketsCountQueryParams),
-      ]);
 
       const classGoingSubBucketCount = {
         under_25: classGoingSubBucketResult[0]?.under_25 ?? 0,
@@ -3438,15 +2794,13 @@ WHERE 1 = 1
         under_99: classGoingSubBucketResult[0]?.under_99 ?? 0,
       };
 
-      // Get total count
       const total = countResult[0]?.total || 0;
 
-      let res = result.map((item) => {
+      const res = result.map((item) => {
         const totalAmount = parseFloat(item.total_course_amount || 0);
         const paidAmount = parseFloat(item.paid_amount || 0);
         const trainers = (trainerMap[item.id] || []).map((trainer) => ({
           ...trainer,
-
           commercial_percentage: item.primary_fees
             ? parseFloat(
                 (
@@ -3458,7 +2812,6 @@ WHERE 1 = 1
             : 0,
         }));
 
-        // Format customer result
         return {
           ...item,
           trainer_data: trainers,
@@ -3477,12 +2830,8 @@ WHERE 1 = 1
         };
       });
 
-      // Fetch customer count by status
       const cusStatusCount = {
         ...bucketsCountResult[0],
-        // awaiting_finance:
-        //   financeResult[0].awaiting_finance + paymentStatus[0].awaiting_finance,
-        // rejected_payment: rejectedPaymentCount[0]?.payment_rejected ?? 0,
         awaiting_finance: bucketsCountResult[0].awaiting_finance ?? 0,
         payment_rejected: bucketsCountResult[0].payment_rejected ?? 0,
       };
@@ -3490,12 +2839,9 @@ WHERE 1 = 1
         chennai_region: getStatus[0].chennai_region ?? 0,
         bangalore_region: getStatus[0].bangalore_region ?? 0,
         hub_region: getStatus[0].hub_region ?? 0,
-        // online_mode: getStatus[0].online_mode ?? 0,
-        // classroom_mode: getStatus[0].classroom_mode ?? 0,
       };
 
       const buketStatusCount = {
-        // Bucket Counts
         student_onboarding_count:
           bucketsCountResult[0].student_onboarding_count ?? 0,
         training_coordination_count:
@@ -3508,7 +2854,6 @@ WHERE 1 = 1
           bucketsCountResult[0].reviews_certification_count ?? 0,
       };
 
-      // Return customer result
       return {
         customers: res,
         customer_status_count: cusStatusCount,

@@ -64,7 +64,6 @@ const EMPTY_PAPER_FORM = {
   pass_percentage: "50",
   access_code: "",
   max_attempts: "1",
-  shuffle_questions: false,
   show_result_immediately: true,
   status: "draft",
 };
@@ -299,7 +298,6 @@ export default function OnlineTestPortal() {
       pass_percentage: String(record.pass_percentage || 50),
       access_code: record.access_code || "",
       max_attempts: String(record.max_attempts ?? 1),
-      shuffle_questions: Number(record.shuffle_questions) === 1,
       show_result_immediately: Number(record.show_result_immediately) === 1,
       status: record.status || "draft",
     });
@@ -1873,17 +1871,6 @@ export default function OnlineTestPortal() {
               border: "1px solid #eef0f6",
             }}
           >
-            <Space>
-              <Switch
-                checked={paperForm.shuffle_questions}
-                onChange={(chk) =>
-                  setPaperForm((p) => ({ ...p, shuffle_questions: chk }))
-                }
-              />
-              <span style={{ fontSize: 13 }}>
-                Shuffle Questions per Attempt
-              </span>
-            </Space>
             <Space>
               <Switch
                 checked={paperForm.show_result_immediately}

@@ -25,11 +25,29 @@ import {
 import {
   getTestPaperDetails,
   saveTestSection,
+  reorderTestSections,
   deleteTestSection,
   saveTestQuestion,
+  reorderTestQuestions,
   deleteTestQuestion,
   updateTestPaperStatus,
 } from "../ApiService/action";
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { CommonMessage } from "../Common/CommonMessage";
 import CommonInputField from "../Common/CommonInputField";
 import CommonSelectField from "../Common/CommonSelectField";
@@ -37,6 +55,311 @@ import CommonTextArea from "../Common/CommonTextArea";
 import CommonDeleteModal from "../Common/CommonDeleteModal";
 import { BuilderSkeleton } from "./OnlineTestSkeletons";
 import "./OnlineTest.css";
+
+const DragGripIcon = () => (
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 16 16"
+    fill="currentColor"
+    aria-hidden="true"
+  >
+    <circle cx="5.5" cy="3.5" r="1.25" />
+    <circle cx="10.5" cy="3.5" r="1.25" />
+    <circle cx="5.5" cy="8" r="1.25" />
+    <circle cx="10.5" cy="8" r="1.25" />
+    <circle cx="5.5" cy="12.5" r="1.25" />
+    <circle cx="10.5" cy="12.5" r="1.25" />
+  </svg>
+);
+
+function SortableSectionCard({
+  sec,
+  idx,
+  isActive,
+  onSelect,
+  onEdit,
+  onDelete,
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: sec.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    touchAction: "none",
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      {...attributes}
+      {...listeners}
+      className={`ot-section-item ${isActive ? "active" : ""} ${
+        isDragging ? "ot-sortable-dragging" : ""
+      }`}
+      onClick={() => onSelect(sec.id)}
+    >
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          gap: 6,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "flex-start",
+            gap: 6,
+            flex: 1,
+            minWidth: 0,
+          }}
+        >
+          <span
+            className="ot-drag-handle"
+            style={{ marginTop: 2 }}
+            title="Drag to reorder section"
+          >
+            <DragGripIcon />
+          </span>
+          <div style={{ fontWeight: 600, fontSize: 13.5, color: "#0f172a" }}>
+            {idx + 1}. {sec.title}
+          </div>
+        </div>
+        <Space
+          size={2}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Tooltip title="Edit Section">
+            <Button
+              type="text"
+              size="small"
+              icon={<FiEdit2 size={13} />}
+              onClick={(e) => onEdit(sec, e)}
+            />
+          </Tooltip>
+          <Tooltip title="Delete Section">
+            <Button
+              type="text"
+              size="small"
+              danger
+              icon={<FiTrash2 size={13} />}
+              onClick={() => onDelete(sec)}
+            />
+          </Tooltip>
+        </Space>
+      </div>
+      {sec.description && (
+        <div
+          style={{
+            fontSize: 11.5,
+            color: "#64748b",
+            marginTop: 3,
+            paddingLeft: 20,
+          }}
+        >
+          {sec.description}
+        </div>
+      )}
+      <div
+        style={{
+          display: "flex",
+          gap: 8,
+          marginTop: 8,
+          paddingLeft: 20,
+          fontSize: 11.5,
+          color: "#475569",
+        }}
+      >
+        <span
+          className="ot-kpi-pill"
+          style={{ background: "#eef2ff", color: "#4f46e5" }}
+        >
+          {sec.questions?.length || 0} Qs
+        </span>
+        <span
+          className="ot-kpi-pill"
+          style={{ background: "#f1f5f9", color: "#334155" }}
+        >
+          {sec.total_marks || 0} Marks
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function SortableQuestionCard({ q, qIdx, onEdit, onDelete }) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: q.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    touchAction: "none",
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      {...attributes}
+      {...listeners}
+      className={`ot-question-card ${isDragging ? "ot-sortable-dragging" : ""}`}
+    >
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          gap: 12,
+          marginBottom: 10,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            flexWrap: "wrap",
+          }}
+        >
+          <span className="ot-drag-handle" title="Drag to reorder question">
+            <DragGripIcon />
+          </span>
+          <span className="ot-badge ot-badge-slate" style={{ fontWeight: 700 }}>
+            Q{qIdx + 1}
+          </span>
+          <span
+            className={`ot-badge ${
+              q.question_type === "mcq" ? "ot-badge-sky" : "ot-badge-violet"
+            }`}
+          >
+            <span className="ot-badge-dot" />
+            {q.question_type === "mcq"
+              ? "MCQ (Auto-Scored)"
+              : "Written Answer (Manual Review)"}
+          </span>
+          <span className="ot-badge ot-badge-emerald">
+            +{Number(q.marks)} Marks
+          </span>
+          {Number(q.negative_marks) > 0 && (
+            <span className="ot-badge ot-badge-rose">
+              -{Number(q.negative_marks)} Negative
+            </span>
+          )}
+        </div>
+
+        <div
+          style={{ display: "flex", alignItems: "center", gap: 6 }}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <Tooltip title="Edit Question">
+            <Button
+              size="small"
+              className="ot-table-icon-btn"
+              icon={<FiEdit2 size={13} />}
+              onClick={() => onEdit(q)}
+            />
+          </Tooltip>
+          <Tooltip title="Delete Question">
+            <Button
+              size="small"
+              danger
+              className="ot-table-icon-btn"
+              icon={<FiTrash2 size={13} />}
+              onClick={() => onDelete(q, qIdx)}
+            />
+          </Tooltip>
+        </div>
+      </div>
+
+      <div
+        style={{
+          fontSize: 14,
+          fontWeight: 500,
+          color: "#0f172a",
+          marginBottom: 10,
+          whiteSpace: "pre-wrap",
+        }}
+      >
+        {q.question_text}
+      </div>
+
+      {q.code_snippet && <pre className="ot-code-block">{q.code_snippet}</pre>}
+
+      {q.question_type === "mcq" ? (
+        <div style={{ marginTop: 10 }}>
+          {(q.options || []).map((opt, optIdx) => {
+            const isCorrect = Number(opt.is_correct) === 1;
+            return (
+              <div
+                key={opt.id || optIdx}
+                className={`ot-option-preview ${isCorrect ? "correct" : ""}`}
+              >
+                <span style={{ fontWeight: 600, minWidth: 20 }}>
+                  {String.fromCharCode(65 + optIdx)}.
+                </span>
+                <span style={{ flex: 1 }}>{opt.option_text}</span>
+                {isCorrect && (
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      fontSize: 12,
+                      color: "#16a34a",
+                      fontWeight: 600,
+                    }}
+                  >
+                    <FiCheckCircle /> Correct Answer
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div
+          style={{
+            background: "#faf5ff",
+            border: "1px dashed #c084fc",
+            borderRadius: 10,
+            padding: "10px 14px",
+            fontSize: 12.5,
+            color: "#581c87",
+            marginTop: 8,
+          }}
+        >
+          <div>
+            <b>Answer Mode:</b> Candidate / User writes descriptive text answer.
+            {q.word_limit ? ` (Suggested max ~${q.word_limit} words)` : ""}
+          </div>
+          {q.answer_guideline && (
+            <div style={{ marginTop: 4, color: "#6b21a8" }}>
+              <b>Evaluator Key Points:</b> {q.answer_guideline}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const DEFAULT_OPTIONS = [
   { option_text: "", is_correct: 1 },
@@ -126,6 +449,89 @@ export default function QuestionPaperBuilder({ paperId, onBack, onUpdated }) {
 
   const activeSection =
     paper?.sections?.find((s) => s.id === selectedSectionId) || null;
+
+  const dndSensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 6 },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+
+  const handleSectionDragEnd = async (event) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id || !paper?.sections) return;
+    const oldIndex = paper.sections.findIndex((s) => s.id === active.id);
+    const newIndex = paper.sections.findIndex((s) => s.id === over.id);
+    if (oldIndex === -1 || newIndex === -1) return;
+
+    const prevPaper = paper;
+    const reordered = arrayMove(paper.sections, oldIndex, newIndex).map(
+      (s, idx) => ({ ...s, section_order: idx + 1 }),
+    );
+
+    setPaper((prev) => (prev ? { ...prev, sections: reordered } : prev));
+    try {
+      await reorderTestSections({
+        paper_id: paper.id,
+        section_ids: reordered.map((s) => s.id),
+      });
+      CommonMessage("success", "Section order updated");
+    } catch (err) {
+      setPaper(prevPaper);
+      CommonMessage(
+        "error",
+        err?.response?.data?.message || "Failed to update section order",
+      );
+    }
+  };
+
+  const handleQuestionDragEnd = async (event) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id || !activeSection?.questions) return;
+    const oldIndex = activeSection.questions.findIndex(
+      (q) => q.id === active.id,
+    );
+    const newIndex = activeSection.questions.findIndex(
+      (q) => q.id === over.id,
+    );
+    if (oldIndex === -1 || newIndex === -1) return;
+
+    const prevPaper = paper;
+    const reorderedQuestions = arrayMove(
+      activeSection.questions,
+      oldIndex,
+      newIndex,
+    ).map((q, idx) => ({ ...q, question_order: idx + 1 }));
+
+    setPaper((prev) =>
+      prev
+        ? {
+            ...prev,
+            sections: prev.sections.map((s) =>
+              s.id === activeSection.id
+                ? { ...s, questions: reorderedQuestions }
+                : s,
+            ),
+          }
+        : prev,
+    );
+    try {
+      await reorderTestQuestions({
+        paper_id: paper.id,
+        section_id: activeSection.id,
+        question_ids: reorderedQuestions.map((q) => q.id),
+      });
+      CommonMessage("success", "Question order updated");
+    } catch (err) {
+      setPaper(prevPaper);
+      CommonMessage(
+        "error",
+        err?.response?.data?.message || "Failed to update question order",
+      );
+    }
+  };
 
   // ---------------- Section Handlers ----------------
   const openAddSection = () => {
@@ -505,7 +911,7 @@ export default function QuestionPaperBuilder({ paperId, onBack, onUpdated }) {
                 Sections ({paper.sections?.length || 0})
               </h4>
               <span style={{ fontSize: 11.5, color: "#64748b" }}>
-                Organize questions section-wise
+                Drag to reorder sections
               </span>
             </div>
             <Button
@@ -526,80 +932,40 @@ export default function QuestionPaperBuilder({ paperId, onBack, onUpdated }) {
               description="No sections yet"
             />
           ) : (
-            paper.sections.map((sec, idx) => (
-              <div
-                key={sec.id}
-                className={`ot-section-item ${
-                  selectedSectionId === sec.id ? "active" : ""
-                }`}
-                onClick={() => setSelectedSectionId(sec.id)}
+            <DndContext
+              sensors={dndSensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleSectionDragEnd}
+            >
+              <SortableContext
+                items={paper.sections.map((s) => s.id)}
+                strategy={verticalListSortingStrategy}
               >
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "flex-start",
-                    gap: 6,
-                  }}
-                >
-                  <div style={{ fontWeight: 600, fontSize: 13.5, color: "#0f172a" }}>
-                    {idx + 1}. {sec.title}
-                  </div>
-                  <Space size={2} onClick={(e) => e.stopPropagation()}>
-                    <Tooltip title="Edit Section">
-                      <Button
-                        type="text"
-                        size="small"
-                        icon={<FiEdit2 size={13} />}
-                        onClick={(e) => openEditSection(sec, e)}
-                      />
-                    </Tooltip>
-                    <Tooltip title="Delete Section">
-                      <Button
-                        type="text"
-                        size="small"
-                        danger
-                        icon={<FiTrash2 size={13} />}
-                        onClick={() =>
-                          setDeleteModal({
-                            open: true,
-                            type: "section",
-                            id: sec.id,
-                            title: "Delete Section",
-                            itemName: sec.title,
-                            content:
-                              "Permanently delete this section and all questions inside it?",
-                            warningText: "",
-                            loading: false,
-                          })
-                        }
-                      />
-                    </Tooltip>
-                  </Space>
-                </div>
-                {sec.description && (
-                  <div style={{ fontSize: 11.5, color: "#64748b", marginTop: 3 }}>
-                    {sec.description}
-                  </div>
-                )}
-                <div
-                  style={{
-                    display: "flex",
-                    gap: 8,
-                    marginTop: 8,
-                    fontSize: 11.5,
-                    color: "#475569",
-                  }}
-                >
-                  <span className="ot-kpi-pill" style={{ background: "#eef2ff", color: "#4f46e5" }}>
-                    {sec.questions?.length || 0} Qs
-                  </span>
-                  <span className="ot-kpi-pill" style={{ background: "#f1f5f9", color: "#334155" }}>
-                    {sec.total_marks || 0} Marks
-                  </span>
-                </div>
-              </div>
-            ))
+                {paper.sections.map((sec, idx) => (
+                  <SortableSectionCard
+                    key={sec.id}
+                    sec={sec}
+                    idx={idx}
+                    isActive={selectedSectionId === sec.id}
+                    onSelect={setSelectedSectionId}
+                    onEdit={openEditSection}
+                    onDelete={(targetSec) =>
+                      setDeleteModal({
+                        open: true,
+                        type: "section",
+                        id: targetSec.id,
+                        title: "Delete Section",
+                        itemName: targetSec.title,
+                        content:
+                          "Permanently delete this section and all questions inside it?",
+                        warningText: "",
+                        loading: false,
+                      })
+                    }
+                  />
+                ))}
+              </SortableContext>
+            </DndContext>
           )}
         </div>
 
@@ -625,11 +991,18 @@ export default function QuestionPaperBuilder({ paperId, onBack, onUpdated }) {
                   <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "#0f172a" }}>
                     {activeSection.title}
                   </h3>
-                  {activeSection.description && (
-                    <p style={{ fontSize: 12.5, color: "#64748b", marginTop: 3 }}>
-                      {activeSection.description}
-                    </p>
-                  )}
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 3 }}>
+                    {activeSection.description && (
+                      <span style={{ fontSize: 12.5, color: "#64748b" }}>
+                        {activeSection.description}
+                      </span>
+                    )}
+                    {activeSection.questions?.length > 1 && (
+                      <span style={{ fontSize: 11.5, color: "#94a3b8" }}>
+                        • Drag cards to reorder questions
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <Space wrap>
@@ -664,150 +1037,38 @@ export default function QuestionPaperBuilder({ paperId, onBack, onUpdated }) {
                   />
                 </div>
               ) : (
-                activeSection.questions.map((q, qIdx) => (
-                  <div key={q.id} className="ot-question-card">
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "flex-start",
-                        gap: 12,
-                        marginBottom: 10,
-                      }}
-                    >
-                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                        <span className="ot-badge ot-badge-slate" style={{ fontWeight: 700 }}>
-                          Q{qIdx + 1}
-                        </span>
-                        <span
-                          className={`ot-badge ${
-                            q.question_type === "mcq"
-                              ? "ot-badge-sky"
-                              : "ot-badge-violet"
-                          }`}
-                        >
-                          <span className="ot-badge-dot" />
-                          {q.question_type === "mcq"
-                            ? "MCQ (Auto-Scored)"
-                            : "Written Answer (Manual Review)"}
-                        </span>
-                        <span className="ot-badge ot-badge-emerald">
-                          +{Number(q.marks)} Marks
-                        </span>
-                        {Number(q.negative_marks) > 0 && (
-                          <span className="ot-badge ot-badge-rose">
-                            -{Number(q.negative_marks)} Negative
-                          </span>
-                        )}
-                      </div>
-
-                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                        <Tooltip title="Edit Question">
-                          <Button
-                            size="small"
-                            className="ot-table-icon-btn"
-                            icon={<FiEdit2 size={13} />}
-                            onClick={() => openEditQuestion(q)}
-                          />
-                        </Tooltip>
-                        <Tooltip title="Delete Question">
-                          <Button
-                            size="small"
-                            danger
-                            className="ot-table-icon-btn"
-                            icon={<FiTrash2 size={13} />}
-                            onClick={() =>
-                              setDeleteModal({
-                                open: true,
-                                type: "question",
-                                id: q.id,
-                                title: "Delete Question",
-                                itemName: `Question ${qIdx + 1}`,
-                                content:
-                                  "Permanently delete this question from the section?",
-                                warningText: "",
-                                loading: false,
-                              })
-                            }
-                          />
-                        </Tooltip>
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        fontSize: 14,
-                        fontWeight: 500,
-                        color: "#0f172a",
-                        marginBottom: 10,
-                        whiteSpace: "pre-wrap",
-                      }}
-                    >
-                      {q.question_text}
-                    </div>
-
-                    {q.code_snippet && (
-                      <pre className="ot-code-block">{q.code_snippet}</pre>
-                    )}
-
-                    {q.question_type === "mcq" ? (
-                      <div style={{ marginTop: 10 }}>
-                        {(q.options || []).map((opt, optIdx) => {
-                          const isCorrect = Number(opt.is_correct) === 1;
-                          return (
-                            <div
-                              key={opt.id || optIdx}
-                              className={`ot-option-preview ${
-                                isCorrect ? "correct" : ""
-                              }`}
-                            >
-                              <span style={{ fontWeight: 600, minWidth: 20 }}>
-                                {String.fromCharCode(65 + optIdx)}.
-                              </span>
-                              <span style={{ flex: 1 }}>{opt.option_text}</span>
-                              {isCorrect && (
-                                <span
-                                  style={{
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    gap: 4,
-                                    fontSize: 12,
-                                    color: "#16a34a",
-                                    fontWeight: 600,
-                                  }}
-                                >
-                                  <FiCheckCircle /> Correct Answer
-                                </span>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <div
-                        style={{
-                          background: "#faf5ff",
-                          border: "1px dashed #c084fc",
-                          borderRadius: 10,
-                          padding: "10px 14px",
-                          fontSize: 12.5,
-                          color: "#581c87",
-                          marginTop: 8,
-                        }}
-                      >
-                        <div>
-                          <b>Answer Mode:</b> Candidate / User writes descriptive text answer.
-                          {q.word_limit ? ` (Suggested max ~${q.word_limit} words)` : ""}
-                        </div>
-                        {q.answer_guideline && (
-                          <div style={{ marginTop: 4, color: "#6b21a8" }}>
-                            <b>Evaluator Key Points:</b> {q.answer_guideline}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ))
+                <DndContext
+                  sensors={dndSensors}
+                  collisionDetection={closestCenter}
+                  onDragEnd={handleQuestionDragEnd}
+                >
+                  <SortableContext
+                    items={activeSection.questions.map((q) => q.id)}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    {activeSection.questions.map((q, qIdx) => (
+                      <SortableQuestionCard
+                        key={q.id}
+                        q={q}
+                        qIdx={qIdx}
+                        onEdit={openEditQuestion}
+                        onDelete={(targetQ, targetIdx) =>
+                          setDeleteModal({
+                            open: true,
+                            type: "question",
+                            id: targetQ.id,
+                            title: "Delete Question",
+                            itemName: `Question ${targetIdx + 1}`,
+                            content:
+                              "Permanently delete this question from the section?",
+                            warningText: "",
+                            loading: false,
+                          })
+                        }
+                      />
+                    ))}
+                  </SortableContext>
+                </DndContext>
               )}
             </>
           )}

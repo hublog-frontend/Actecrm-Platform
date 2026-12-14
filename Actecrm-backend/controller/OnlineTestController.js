@@ -163,6 +163,24 @@ const OnlineTestController = {
     }
   },
 
+  reorderSections: async (req, res) => {
+    try {
+      const ctx = await requireManagePermission(req, res);
+      if (!ctx) return;
+      const { paper_id, section_ids } = req.body || {};
+      const data = await OnlineTestModel.reorderSections(paper_id, section_ids);
+      res.status(200).send({
+        message: "Section order updated successfully",
+        data,
+      });
+    } catch (error) {
+      res.status(400).send({
+        message: error.message || "Error reordering sections",
+        details: error.message,
+      });
+    }
+  },
+
   deleteSection: async (req, res) => {
     try {
       const ctx = await requireManagePermission(req, res);
@@ -194,6 +212,28 @@ const OnlineTestController = {
     } catch (error) {
       res.status(400).send({
         message: error.message || "Error saving question",
+        details: error.message,
+      });
+    }
+  },
+
+  reorderQuestions: async (req, res) => {
+    try {
+      const ctx = await requireManagePermission(req, res);
+      if (!ctx) return;
+      const { paper_id, section_id, question_ids } = req.body || {};
+      const data = await OnlineTestModel.reorderQuestions(
+        paper_id,
+        section_id,
+        question_ids,
+      );
+      res.status(200).send({
+        message: "Question order updated successfully",
+        data,
+      });
+    } catch (error) {
+      res.status(400).send({
+        message: error.message || "Error reordering questions",
         details: error.message,
       });
     }

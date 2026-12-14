@@ -964,6 +964,11 @@ router.post(
   verifyToken,
   OnlineTestController.saveSection,
 );
+router.put(
+  "/online-test/sections/reorder",
+  verifyToken,
+  OnlineTestController.reorderSections,
+);
 router.delete(
   "/online-test/sections/:sectionId",
   verifyToken,
@@ -973,6 +978,11 @@ router.post(
   "/online-test/questions",
   verifyToken,
   OnlineTestController.saveQuestion,
+);
+router.put(
+  "/online-test/questions/reorder",
+  verifyToken,
+  OnlineTestController.reorderQuestions,
 );
 router.delete(
   "/online-test/questions/:questionId",
