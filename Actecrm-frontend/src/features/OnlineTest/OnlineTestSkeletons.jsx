@@ -9,12 +9,12 @@ const KPI_THEMES = [
 ];
 
 /**
- * 4-card KPI summary skeleton matching `.ot-stats-grid`.
+ * KPI summary skeleton matching `.ot-stats-grid`.
  */
-export function StatsGridSkeleton() {
+export function StatsGridSkeleton({ count = 4 }) {
   return (
     <div className="ot-stats-grid">
-      {KPI_THEMES.map((theme) => (
+      {KPI_THEMES.slice(0, count).map((theme) => (
         <div key={theme} className={`ot-kpi-card ${theme}`}>
           <div className="ot-kpi-top">
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>

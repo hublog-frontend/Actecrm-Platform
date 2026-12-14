@@ -54,10 +54,11 @@ const OnlineTestController = {
     try {
       const ctx = await requireManagePermission(req, res);
       if (!ctx) return;
-      const data = await OnlineTestModel.getPapers(req.query);
+      const result = await OnlineTestModel.getPapers(req.query);
       res.status(200).send({
         message: "Question papers fetched successfully",
-        data,
+        data: result.data,
+        pagination: result.pagination,
       });
     } catch (error) {
       res.status(500).send({
@@ -372,10 +373,14 @@ const OnlineTestController = {
       const authCtx = await OnlineTestModel.getUserAssessmentContext(
         req.user?.id,
       );
-      const data = await OnlineTestModel.getAttempts(req.body || {}, authCtx);
+      const result = await OnlineTestModel.getAttempts(
+        req.body || {},
+        authCtx,
+      );
       res.status(200).send({
         message: "Attempts fetched successfully",
-        data,
+        data: result.data,
+        pagination: result.pagination,
       });
     } catch (error) {
       res.status(500).send({

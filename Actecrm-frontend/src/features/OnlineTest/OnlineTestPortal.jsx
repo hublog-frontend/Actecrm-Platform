@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
-import { Button, Drawer, Switch, Space, Tooltip, Empty } from "antd";
+import { Button, Drawer, Switch, Space, Tooltip } from "antd";
 import { RedoOutlined } from "@ant-design/icons";
 import {
   FiPlus,
@@ -9,7 +8,6 @@ import {
   FiTrash2,
   FiCopy,
   FiLayers,
-  FiPlay,
   FiCheckCircle,
   FiClock,
   FiFileText,
@@ -32,7 +30,6 @@ import {
   updateTestPaperStatus,
   deleteTestPaper,
   duplicateTestPaper,
-  getAvailableTestsForUser,
   getTestAttemptsList,
   getTestAttemptDetails,
   exportTestAttemptsQA,
@@ -46,11 +43,7 @@ import CommonMultiSelectField from "../Common/CommonMultiSelectField";
 import CommonTextArea from "../Common/CommonTextArea";
 import CommonTable from "../Common/CommonTable";
 import CommonDeleteModal from "../Common/CommonDeleteModal";
-import {
-  StatsGridSkeleton,
-  TestCardsSkeleton,
-  TableSkeleton,
-} from "./OnlineTestSkeletons";
+import { StatsGridSkeleton, TableSkeleton } from "./OnlineTestSkeletons";
 import QuestionPaperBuilder from "./QuestionPaperBuilder";
 import AttemptEvaluationDrawer from "./AttemptEvaluationDrawer";
 import "./OnlineTest.css";
@@ -111,7 +104,6 @@ const EVAL_FILTER_OPTIONS = [
 ];
 
 export default function OnlineTestPortal() {
-  const navigate = useNavigate();
   const permissions = useSelector((state) => state.userpermissions) || [];
   const canManageAssessments = permissions.includes("Manage Assessments");
 
@@ -119,7 +111,9 @@ export default function OnlineTestPortal() {
     localStorage.getItem("loginUserDetails") || "{}",
   );
 
-  const [activeTab, setActiveTab] = useState("take_test");
+  const [activeTab, setActiveTab] = useState(
+    canManageAssessments ? "papers" : "evaluations",
+  );
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [exportingExcel, setExportingExcel] = useState(false);
   const [statsLoading, setStatsLoading] = useState(true);
@@ -138,13 +132,14 @@ export default function OnlineTestPortal() {
   // View modes inside portal
   const [builderPaperId, setBuilderPaperId] = useState(null);
 
-  // Tab 1: Available Tests for CRM User
-  const [availableTests, setAvailableTests] = useState([]);
-  const [availableLoading, setAvailableLoading] = useState(false);
-
-  // Tab 2: Manage Question Papers
+  // Tab 1: Manage Question Papers
   const [papers, setPapers] = useState([]);
+  const [papersTotal, setPapersTotal] = useState(0);
+  const [allPaperOptions, setAllPaperOptions] = useState([]);
   const [papersLoading, setPapersLoading] = useState(false);
+  const [papersInitialized, setPapersInitialized] = useState(false);
+  const [paperPage, setPaperPage] = useState(1);
+  const [paperPageSize, setPaperPageSize] = useState(10);
   const [paperFilters, setPaperFilters] = useState({
     search: "",
     status: "all",
@@ -155,9 +150,13 @@ export default function OnlineTestPortal() {
   const [paperForm, setPaperForm] = useState(EMPTY_PAPER_FORM);
   const [paperTitleError, setPaperTitleError] = useState("");
 
-  // Tab 3: Attempts & Evaluations
+  // Tab 2: Attempts & Evaluations
   const [attempts, setAttempts] = useState([]);
+  const [attemptsTotal, setAttemptsTotal] = useState(0);
   const [attemptsLoading, setAttemptsLoading] = useState(false);
+  const [attemptsInitialized, setAttemptsInitialized] = useState(false);
+  const [attemptPage, setAttemptPage] = useState(1);
+  const [attemptPageSize, setAttemptPageSize] = useState(10);
   const [attemptFilters, setAttemptFilters] = useState({
     paper_id: "all",
     participant_type: "all",
@@ -165,6 +164,10 @@ export default function OnlineTestPortal() {
     result_status: "all",
     search: "",
   });
+  const paperSearchTimerRef = useRef(null);
+  const attemptSearchTimerRef = useRef(null);
+  const papersReqSeqRef = useRef(0);
+  const attemptsReqSeqRef = useRef(0);
   const [evalDrawerOpen, setEvalDrawerOpen] = useState(false);
   const [selectedAttemptId, setSelectedAttemptId] = useState(null);
 
@@ -210,44 +213,115 @@ export default function OnlineTestPortal() {
     }
   };
 
-  const loadAvailableTests = async () => {
-    setAvailableLoading(true);
-    try {
-      const res = await getAvailableTestsForUser(loginUser?.user_id);
-      setAvailableTests(res?.data?.data || []);
-    } catch {
-      setAvailableTests([]);
-    } finally {
-      setAvailableLoading(false);
-    }
-  };
-
-  const loadPapers = async (customFilters = paperFilters) => {
+  const loadAllPaperOptions = async () => {
     if (!canManageAssessments) {
-      setPapers([]);
+      setAllPaperOptions([]);
       return;
     }
-    setPapersLoading(true);
     try {
-      const res = await getTestPapers(customFilters);
-      setPapers(res?.data?.data || []);
+      const res = await getTestPapers({ all: true });
+      setAllPaperOptions(res?.data?.data || []);
     } catch {
-      setPapers([]);
-    } finally {
-      setPapersLoading(false);
+      setAllPaperOptions([]);
     }
   };
 
-  const loadAttempts = async (customFilters = attemptFilters) => {
+  const loadPapers = async (
+    customFilters = paperFilters,
+    targetPage = paperPage,
+    targetLimit = paperPageSize,
+  ) => {
+    if (!canManageAssessments) {
+      setPapers([]);
+      setPapersTotal(0);
+      setPapersInitialized(true);
+      return;
+    }
+    const reqId = ++papersReqSeqRef.current;
+    setPapersLoading(true);
+    try {
+      const res = await getTestPapers({
+        ...customFilters,
+        page: targetPage,
+        limit: targetLimit,
+      });
+      if (reqId !== papersReqSeqRef.current) return;
+      const list = res?.data?.data || [];
+      const total = Number(res?.data?.pagination?.total ?? list.length);
+      if (targetPage > 1 && list.length === 0 && total > 0) {
+        setPaperPage(1);
+        loadPapers(customFilters, 1, targetLimit);
+        return;
+      }
+      setPapers(list);
+      setPapersTotal(total);
+    } catch {
+      if (reqId !== papersReqSeqRef.current) return;
+      setPapers([]);
+      setPapersTotal(0);
+      setPaperPage(1);
+    } finally {
+      if (reqId === papersReqSeqRef.current) {
+        setPapersLoading(false);
+        setPapersInitialized(true);
+      }
+    }
+  };
+
+  const loadAttempts = async (
+    customFilters = attemptFilters,
+    targetPage = attemptPage,
+    targetLimit = attemptPageSize,
+  ) => {
+    const reqId = ++attemptsReqSeqRef.current;
     setAttemptsLoading(true);
     try {
-      const res = await getTestAttemptsList(customFilters);
-      setAttempts(res?.data?.data || []);
+      const res = await getTestAttemptsList({
+        ...customFilters,
+        page: targetPage,
+        limit: targetLimit,
+      });
+      if (reqId !== attemptsReqSeqRef.current) return;
+      const list = res?.data?.data || [];
+      const total = Number(res?.data?.pagination?.total ?? list.length);
+      if (targetPage > 1 && list.length === 0 && total > 0) {
+        setAttemptPage(1);
+        loadAttempts(customFilters, 1, targetLimit);
+        return;
+      }
+      setAttempts(list);
+      setAttemptsTotal(total);
     } catch {
+      if (reqId !== attemptsReqSeqRef.current) return;
       setAttempts([]);
+      setAttemptsTotal(0);
+      setAttemptPage(1);
     } finally {
-      setAttemptsLoading(false);
+      if (reqId === attemptsReqSeqRef.current) {
+        setAttemptsLoading(false);
+        setAttemptsInitialized(true);
+      }
     }
+  };
+
+  const debouncedLoadPapers = (nextFilters) => {
+    if (paperSearchTimerRef.current) {
+      clearTimeout(paperSearchTimerRef.current);
+    }
+    paperSearchTimerRef.current = setTimeout(() => {
+      setPaperPage(1);
+      loadPapers(nextFilters, 1, paperPageSize);
+    }, 400);
+  };
+
+  const debouncedLoadAttempts = (nextFilters) => {
+    if (attemptSearchTimerRef.current) {
+      clearTimeout(attemptSearchTimerRef.current);
+    }
+    attemptSearchTimerRef.current = setTimeout(() => {
+      setAttemptPage(1);
+      loadAttempts(nextFilters, 1, attemptPageSize);
+    }, 400);
   };
 
   const loadCrmUsers = async () => {
@@ -264,11 +338,17 @@ export default function OnlineTestPortal() {
   };
 
   const refreshAll = async () => {
+    if (paperSearchTimerRef.current) {
+      clearTimeout(paperSearchTimerRef.current);
+    }
+    if (attemptSearchTimerRef.current) {
+      clearTimeout(attemptSearchTimerRef.current);
+    }
     setIsRefreshing(true);
     await Promise.all([
       loadStats(),
-      loadAvailableTests(),
       canManageAssessments ? loadPapers() : Promise.resolve(),
+      canManageAssessments ? loadAllPaperOptions() : Promise.resolve(),
       loadAttempts(),
     ]);
     setIsRefreshing(false);
@@ -278,9 +358,17 @@ export default function OnlineTestPortal() {
     refreshAll();
     if (canManageAssessments) {
       loadCrmUsers();
-    } else if (activeTab === "papers") {
-      setActiveTab("take_test");
+    } else {
+      setActiveTab("evaluations");
     }
+    return () => {
+      if (paperSearchTimerRef.current) {
+        clearTimeout(paperSearchTimerRef.current);
+      }
+      if (attemptSearchTimerRef.current) {
+        clearTimeout(attemptSearchTimerRef.current);
+      }
+    };
   }, [canManageAssessments]);
 
   // ---------------- Paper CRUD Handlers ----------------
@@ -596,20 +684,30 @@ export default function OnlineTestPortal() {
   };
 
   const exportAttemptsToExcel = async () => {
-    if (!attempts || attempts.length === 0) {
+    if (!attemptsTotal && (!attempts || attempts.length === 0)) {
       CommonMessage("warning", "No submissions to export");
       return;
     }
     setExportingExcel(true);
     try {
-      const attemptIds = attempts.map((a) => a.id);
+      const allAttemptsRes = await getTestAttemptsList({
+        ...attemptFilters,
+        all: true,
+      });
+      const allAttempts = allAttemptsRes?.data?.data || [];
+      if (allAttempts.length === 0) {
+        CommonMessage("warning", "No submissions to export");
+        return;
+      }
+
+      const attemptIds = allAttempts.map((a) => a.id);
       let qaList = [];
       try {
         const qaRes = await exportTestAttemptsQA({ attempt_ids: attemptIds });
         qaList = qaRes?.data?.data || [];
       } catch (qaErr) {
         if (qaErr?.response?.status === 404) {
-          qaList = await buildFallbackQAList(attempts);
+          qaList = await buildFallbackQAList(allAttempts);
         } else {
           throw qaErr;
         }
@@ -626,8 +724,9 @@ export default function OnlineTestPortal() {
         }
       });
 
-      const rows = attempts.map((a) => {
+      const rows = allAttempts.map((a, idx) => {
         const baseRow = {
+          "SI.NO": idx + 1,
           "Attempt Code": a.attempt_code,
           "Question Paper": a.paper_title,
           "Test Code": a.test_code,
@@ -665,32 +764,17 @@ export default function OnlineTestPortal() {
           const qNum = i + 1;
           baseRow[`Q${qNum} Question`] = qa ? qa.question_text : "-";
           baseRow[`Q${qNum} User Answer`] = qa ? qa.user_answer : "-";
+          baseRow[`Q${qNum} Mark`] = qa ? Number(qa.marks_awarded || 0) : "-";
+          baseRow[`Q${qNum} Max Mark`] = qa ? Number(qa.max_marks || 0) : "-";
+          baseRow[`Q${qNum} Evaluator Comment`] = qa
+            ? qa.evaluator_comment || "-"
+            : "-";
         }
         return baseRow;
       });
 
-      const qaRows = qaList.map((item) => ({
-        "Attempt Code": item.attempt_code,
-        "Question Paper": item.paper_title,
-        "Test Code": item.test_code,
-        "Participant Type": item.participant_type,
-        "User ID": item.user_id || "-",
-        Name: item.participant_name,
-        Branch: item.branch_name || "-",
-        "Mobile Number": item.mobile_number || "-",
-        Section: item.section_title,
-        "Q.No": item.question_no,
-        "Question Type": item.question_type,
-        Question: item.question_text,
-        "User Answer": item.user_answer,
-        "Correct Answer / Key Points": item.correct_or_key || "-",
-        "Answer Status": item.answer_status,
-        "Marks Awarded": Number(item.marks_awarded || 0),
-        "Max Marks": Number(item.max_marks || 0),
-        "Evaluator Comment": item.evaluator_comment || "-",
-      }));
-
       const summaryCols = [
+        { wch: 8 },
         { wch: 18 },
         { wch: 30 },
         { wch: 18 },
@@ -713,7 +797,13 @@ export default function OnlineTestPortal() {
         { wch: 22 },
       ];
       for (let i = 0; i < maxQuestionsInAnyAttempt; i += 1) {
-        summaryCols.push({ wch: 42 }, { wch: 42 });
+        summaryCols.push(
+          { wch: 42 },
+          { wch: 42 },
+          { wch: 12 },
+          { wch: 14 },
+          { wch: 28 },
+        );
       }
 
       const wsSummary = XLSX.utils.json_to_sheet(rows);
@@ -722,42 +812,11 @@ export default function OnlineTestPortal() {
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, wsSummary, "Assessment Results");
 
-      const wsQA = XLSX.utils.json_to_sheet(
-        qaRows.length > 0
-          ? qaRows
-          : [
-              {
-                Info: "No questions and answers found for the selected attempts",
-              },
-            ],
-      );
-      wsQA["!cols"] = [
-        { wch: 18 },
-        { wch: 28 },
-        { wch: 16 },
-        { wch: 18 },
-        { wch: 12 },
-        { wch: 20 },
-        { wch: 16 },
-        { wch: 15 },
-        { wch: 24 },
-        { wch: 8 },
-        { wch: 13 },
-        { wch: 46 },
-        { wch: 46 },
-        { wch: 36 },
-        { wch: 16 },
-        { wch: 14 },
-        { wch: 12 },
-        { wch: 28 },
-      ];
-      XLSX.utils.book_append_sheet(wb, wsQA, "Questions & Answers");
-
       XLSX.writeFile(
         wb,
         `ACTE_Assessment_Results_${moment().format("YYYYMMDD_HHmm")}.xlsx`,
       );
-      CommonMessage("success", "Assessment results & Q&A exported!");
+      CommonMessage("success", "Assessment results exported!");
     } catch (err) {
       CommonMessage(
         "error",
@@ -784,6 +843,13 @@ export default function OnlineTestPortal() {
 
   // ---------------- Table Columns ----------------
   const paperColumns = [
+    {
+      title: "SI.NO",
+      key: "si_no",
+      width: 65,
+      align: "center",
+      render: (_, __, index) => (paperPage - 1) * paperPageSize + index + 1,
+    },
     {
       title: "Question Paper",
       dataIndex: "title",
@@ -976,6 +1042,13 @@ export default function OnlineTestPortal() {
   ];
 
   const attemptColumns = [
+    {
+      title: "SI.NO",
+      key: "si_no",
+      width: 65,
+      align: "center",
+      render: (_, __, index) => (attemptPage - 1) * attemptPageSize + index + 1,
+    },
     ...(canManageAssessments
       ? [
           {
@@ -1241,8 +1314,11 @@ export default function OnlineTestPortal() {
     },
   ];
 
+  const paperSourceForDropdowns =
+    allPaperOptions.length > 0 ? allPaperOptions : papers;
+
   const myPaperOptionsSource = canManageAssessments
-    ? papers.map((p) => ({ id: String(p.id), name: p.title }))
+    ? paperSourceForDropdowns.map((p) => ({ id: String(p.id), name: p.title }))
     : Array.from(
         new Map(
           attempts.map((a) => [String(a.paper_id), a.paper_title]),
@@ -1268,12 +1344,12 @@ export default function OnlineTestPortal() {
             <h2 className="ot-header-title">
               {canManageAssessments
                 ? "Online Assessments & Interview Tests"
-                : "My Assessments & Results"}
+                : "My Assessment Results"}
             </h2>
             <p className="ot-header-subtitle">
               {canManageAssessments
                 ? "Build section-wise question papers (MCQ & Written), share candidate links, and evaluate submissions"
-                : "Take your assigned assessments and track your evaluation results"}
+                : "Track your assessment evaluation results and score breakdown"}
             </p>
           </div>
         </div>
@@ -1329,7 +1405,7 @@ export default function OnlineTestPortal() {
 
       {/* KPI Summary Cards (Global for Managers, Own-Data for Regular Users) */}
       {statsLoading ? (
-        <StatsGridSkeleton />
+        <StatsGridSkeleton count={canManageAssessments ? 4 : 3} />
       ) : (
         <div className="ot-stats-grid">
           {canManageAssessments ? (
@@ -1406,24 +1482,6 @@ export default function OnlineTestPortal() {
             </>
           ) : (
             <>
-              <div className="ot-kpi-card ot-theme-indigo">
-                <div className="ot-kpi-top">
-                  <div>
-                    <div className="ot-kpi-label">Available Assessments</div>
-                    <div className="ot-kpi-value">
-                      {stats.available_papers || availableTests.length}
-                    </div>
-                  </div>
-                  <div className="ot-kpi-icon">
-                    <FiFileText />
-                  </div>
-                </div>
-                <div className="ot-kpi-bottom">
-                  <span className="ot-kpi-pill">Active Tests</span>
-                  <span>Ready to take</span>
-                </div>
-              </div>
-
               <div className="ot-kpi-card ot-theme-sky">
                 <div className="ot-kpi-top">
                   <div>
@@ -1482,24 +1540,6 @@ export default function OnlineTestPortal() {
       <div className="ot-main-card">
         <div className="ot-tabs-toolbar">
           <div className="ot-preset-tabs">
-            <button
-              type="button"
-              className={`ot-preset-tab ${
-                activeTab === "take_test" ? "active" : ""
-              }`}
-              onClick={() => setActiveTab("take_test")}
-            >
-              <FiPlay size={14} />
-              <span>
-                {canManageAssessments
-                  ? "Take Assessment (CRM)"
-                  : "Take Assessment"}
-              </span>
-              <span className="ot-tab-count-badge">
-                {availableTests.length}
-              </span>
-            </button>
-
             {canManageAssessments && (
               <button
                 type="button"
@@ -1510,7 +1550,7 @@ export default function OnlineTestPortal() {
               >
                 <FiLayers size={14} />
                 <span>Question Papers</span>
-                <span className="ot-tab-count-badge">{papers.length}</span>
+                <span className="ot-tab-count-badge">{papersTotal}</span>
               </button>
             )}
 
@@ -1534,7 +1574,7 @@ export default function OnlineTestPortal() {
               >
                 {canManageAssessments && stats.pending_evaluations > 0
                   ? `${stats.pending_evaluations} Pending`
-                  : attempts.length}
+                  : attemptsTotal}
               </span>
             </button>
           </div>
@@ -1560,168 +1600,7 @@ export default function OnlineTestPortal() {
           )}
         </div>
 
-        {/* TAB 1: TAKE ASSESSMENT */}
-        {activeTab === "take_test" && (
-          <div>
-            {availableLoading ? (
-              <TestCardsSkeleton count={3} />
-            ) : availableTests.length === 0 ? (
-              <Empty
-                description="No published assessments available for CRM users yet. Create and publish a Question Paper to begin."
-                style={{ padding: "40px 0" }}
-              />
-            ) : (
-              <div className="ot-cards-grid">
-                {availableTests.map((paper) => {
-                  const completedAttempts = (paper.my_attempts || []).filter(
-                    (a) => a.status !== "in_progress",
-                  );
-                  const inProgressAttempt = (paper.my_attempts || []).find(
-                    (a) => a.status === "in_progress",
-                  );
-                  const latest = completedAttempts[0];
-                  const effectiveMax =
-                    Number(paper.max_attempts) > 0
-                      ? Number(paper.max_attempts) +
-                        Number(paper.extra_attempts_granted || 0)
-                      : 0;
-                  const limitReached =
-                    effectiveMax > 0 &&
-                    completedAttempts.length >= effectiveMax;
-
-                  return (
-                    <div key={paper.id} className="ot-test-card">
-                      <div>
-                        <div className="ot-test-card-top">
-                          <span className="ot-test-code-badge">
-                            {paper.test_code}
-                          </span>
-                          {paper.category && (
-                            <span className="ot-badge ot-badge-sky">
-                              {paper.category}
-                            </span>
-                          )}
-                        </div>
-                        <h3 className="ot-test-title">{paper.title}</h3>
-                        <p className="ot-test-desc">
-                          {paper.description ||
-                            "Complete all sections within the allocated time."}
-                        </p>
-                      </div>
-
-                      <div>
-                        <div
-                          className="ot-meta-pills"
-                          style={{ marginBottom: 12 }}
-                        >
-                          <span className="ot-meta-pill">
-                            <FiClock color="#4f46e5" /> {paper.duration_minutes}{" "}
-                            Mins
-                          </span>
-                          <span className="ot-meta-pill">
-                            <FiLayers color="#4f46e5" /> {paper.section_count}{" "}
-                            Sections
-                          </span>
-                          <span className="ot-meta-pill">
-                            <FiFileText color="#4f46e5" />{" "}
-                            {paper.question_count} Qs
-                          </span>
-                          <span className="ot-meta-pill">
-                            <FiAward color="#4f46e5" /> {paper.total_marks}{" "}
-                            Marks
-                          </span>
-                        </div>
-
-                        {latest && (
-                          <div
-                            style={{
-                              background: "#f8fafc",
-                              border: "1px solid #eef2f7",
-                              borderRadius: 10,
-                              padding: "8px 12px",
-                              fontSize: 12,
-                              marginBottom: 12,
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                            }}
-                          >
-                            <span>
-                              Attempts: <b>{completedAttempts.length}</b> /{" "}
-                              {effectiveMax || "∞"}
-                              {Number(paper.extra_attempts_granted) > 0 && (
-                                <span
-                                  className="ot-badge ot-badge-indigo"
-                                  style={{ marginLeft: 6 }}
-                                >
-                                  +{paper.extra_attempts_granted} Retake
-                                </span>
-                              )}
-                            </span>
-                            <span>
-                              Last:{" "}
-                              <b>
-                                {latest.obtained_marks}/{latest.total_marks}
-                              </b>{" "}
-                              {latest.result_status === "pass" ? (
-                                <span className="ot-badge ot-badge-emerald">
-                                  PASS
-                                </span>
-                              ) : latest.result_status === "fail" ? (
-                                <span className="ot-badge ot-badge-rose">
-                                  FAIL
-                                </span>
-                              ) : (
-                                <span className="ot-badge ot-badge-amber">
-                                  PENDING
-                                </span>
-                              )}
-                            </span>
-                          </div>
-                        )}
-
-                        <Button
-                          type="primary"
-                          block
-                          size="large"
-                          icon={
-                            inProgressAttempt ? (
-                              <FiPlay />
-                            ) : limitReached ? (
-                              <FiCheckCircle />
-                            ) : (
-                              <FiPlay />
-                            )
-                          }
-                          disabled={limitReached && !inProgressAttempt}
-                          className={
-                            limitReached && !inProgressAttempt
-                              ? ""
-                              : "ot-btn-primary"
-                          }
-                          style={{ height: 40 }}
-                          onClick={() =>
-                            navigate(`/take-assessment/${paper.test_code}`)
-                          }
-                        >
-                          {inProgressAttempt
-                            ? "Resume Ongoing Test"
-                            : limitReached
-                              ? "Attempt Completed"
-                              : completedAttempts.length > 0
-                                ? "Start Re-Attempt"
-                                : "Start Assessment"}
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* TAB 2: QUESTION PAPERS (Admin / Assessment Manager Only) */}
+        {/* TAB 1: QUESTION PAPERS (Admin / Assessment Manager Only) */}
         {canManageAssessments && activeTab === "papers" && (
           <div>
             <div
@@ -1757,7 +1636,7 @@ export default function OnlineTestPortal() {
                         search: e.target.value,
                       };
                       setPaperFilters(next);
-                      loadPapers(next);
+                      debouncedLoadPapers(next);
                     }}
                   />
                 </div>
@@ -1768,9 +1647,13 @@ export default function OnlineTestPortal() {
                   value={paperFilters.status}
                   options={STATUS_FILTER_OPTIONS}
                   onChange={(e) => {
+                    if (paperSearchTimerRef.current) {
+                      clearTimeout(paperSearchTimerRef.current);
+                    }
                     const next = { ...paperFilters, status: e.target.value };
                     setPaperFilters(next);
-                    loadPapers(next);
+                    setPaperPage(1);
+                    loadPapers(next, 1, paperPageSize);
                   }}
                 />
                 <CommonSelectField
@@ -1780,12 +1663,16 @@ export default function OnlineTestPortal() {
                   value={paperFilters.audience_type}
                   options={AUDIENCE_FILTER_OPTIONS}
                   onChange={(e) => {
+                    if (paperSearchTimerRef.current) {
+                      clearTimeout(paperSearchTimerRef.current);
+                    }
                     const next = {
                       ...paperFilters,
                       audience_type: e.target.value,
                     };
                     setPaperFilters(next);
-                    loadPapers(next);
+                    setPaperPage(1);
+                    loadPapers(next, 1, paperPageSize);
                   }}
                 />
               </div>
@@ -1801,26 +1688,44 @@ export default function OnlineTestPortal() {
               </Button>
             </div>
 
-            {papersLoading ? (
+            {!papersInitialized && papersLoading ? (
               <TableSkeleton rows={5} columns={7} />
             ) : (
-              <CommonTable
-                rowKey="id"
-                columns={paperColumns}
-                dataSource={papers}
-                loading={false}
-                scroll={{ x: 1080 }}
-                paginationStatus={papers.length > 10}
-                dataPerPage={10}
-                size="middle"
-                tableLayout="fixed"
-                checkBox={"false"}
-              />
+              <div
+                style={{
+                  opacity: papersLoading ? 0.65 : 1,
+                  transition: "opacity 0.15s ease",
+                }}
+              >
+                <CommonTable
+                  rowKey="id"
+                  columns={paperColumns}
+                  dataSource={papers}
+                  loading={false}
+                  scroll={{ x: 1145 }}
+                  disableLocalPagination={true}
+                  page_number={paperPage}
+                  limit={paperPageSize}
+                  totalPageNumber={papersTotal}
+                  showTotal={(total, range) =>
+                    `Showing ${range[0]}–${range[1]} of ${total} Papers`
+                  }
+                  onPaginationChange={({ page, limit }) => {
+                    const nextPage = limit !== paperPageSize ? 1 : page;
+                    setPaperPage(nextPage);
+                    setPaperPageSize(limit);
+                    loadPapers(paperFilters, nextPage, limit);
+                  }}
+                  size="middle"
+                  tableLayout="fixed"
+                  checkBox={"false"}
+                />
+              </div>
             )}
           </div>
         )}
 
-        {/* TAB 3: RESULTS & EVALUATIONS */}
+        {/* TAB 2: RESULTS & EVALUATIONS */}
         {activeTab === "evaluations" && (
           <div>
             <div
@@ -1856,7 +1761,7 @@ export default function OnlineTestPortal() {
                         search: e.target.value,
                       };
                       setAttemptFilters(next);
-                      loadAttempts(next);
+                      debouncedLoadAttempts(next);
                     }}
                   />
                 </div>
@@ -1867,12 +1772,16 @@ export default function OnlineTestPortal() {
                   value={String(attemptFilters.paper_id)}
                   options={paperFilterOptions}
                   onChange={(e) => {
+                    if (attemptSearchTimerRef.current) {
+                      clearTimeout(attemptSearchTimerRef.current);
+                    }
                     const next = {
                       ...attemptFilters,
                       paper_id: e.target.value,
                     };
                     setAttemptFilters(next);
-                    loadAttempts(next);
+                    setAttemptPage(1);
+                    loadAttempts(next, 1, attemptPageSize);
                   }}
                 />
                 {canManageAssessments && (
@@ -1883,12 +1792,16 @@ export default function OnlineTestPortal() {
                     value={attemptFilters.participant_type}
                     options={PARTICIPANT_FILTER_OPTIONS}
                     onChange={(e) => {
+                      if (attemptSearchTimerRef.current) {
+                        clearTimeout(attemptSearchTimerRef.current);
+                      }
                       const next = {
                         ...attemptFilters,
                         participant_type: e.target.value,
                       };
                       setAttemptFilters(next);
-                      loadAttempts(next);
+                      setAttemptPage(1);
+                      loadAttempts(next, 1, attemptPageSize);
                     }}
                   />
                 )}
@@ -1899,32 +1812,54 @@ export default function OnlineTestPortal() {
                   value={attemptFilters.evaluation_status}
                   options={EVAL_FILTER_OPTIONS}
                   onChange={(e) => {
+                    if (attemptSearchTimerRef.current) {
+                      clearTimeout(attemptSearchTimerRef.current);
+                    }
                     const next = {
                       ...attemptFilters,
                       evaluation_status: e.target.value,
                     };
                     setAttemptFilters(next);
-                    loadAttempts(next);
+                    setAttemptPage(1);
+                    loadAttempts(next, 1, attemptPageSize);
                   }}
                 />
               </div>
             </div>
 
-            {attemptsLoading ? (
+            {!attemptsInitialized && attemptsLoading ? (
               <TableSkeleton rows={5} columns={7} />
             ) : (
-              <CommonTable
-                rowKey="id"
-                columns={attemptColumns}
-                dataSource={attempts}
-                loading={false}
-                scroll={{ x: canManageAssessments ? 1320 : 1180 }}
-                paginationStatus={attempts.length > 10}
-                dataPerPage={10}
-                size="middle"
-                tableLayout="fixed"
-                checkBox={"false"}
-              />
+              <div
+                style={{
+                  opacity: attemptsLoading ? 0.65 : 1,
+                  transition: "opacity 0.15s ease",
+                }}
+              >
+                <CommonTable
+                  rowKey="id"
+                  columns={attemptColumns}
+                  dataSource={attempts}
+                  loading={false}
+                  scroll={{ x: canManageAssessments ? 1385 : 1245 }}
+                  disableLocalPagination={true}
+                  page_number={attemptPage}
+                  limit={attemptPageSize}
+                  totalPageNumber={attemptsTotal}
+                  showTotal={(total, range) =>
+                    `Showing ${range[0]}–${range[1]} of ${total} Submissions`
+                  }
+                  onPaginationChange={({ page, limit }) => {
+                    const nextPage = limit !== attemptPageSize ? 1 : page;
+                    setAttemptPage(nextPage);
+                    setAttemptPageSize(limit);
+                    loadAttempts(attemptFilters, nextPage, limit);
+                  }}
+                  size="middle"
+                  tableLayout="fixed"
+                  checkBox={"false"}
+                />
+              </div>
             )}
           </div>
         )}
@@ -2230,7 +2165,7 @@ export default function OnlineTestPortal() {
                 required
                 showLabelStatus="Name"
                 value={String(retakeForm.paper_id)}
-                options={papers.map((p) => ({
+                options={paperSourceForDropdowns.map((p) => ({
                   id: String(p.id),
                   name: `${p.title} (${p.test_code})`,
                 }))}

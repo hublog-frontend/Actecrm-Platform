@@ -278,9 +278,9 @@ const OnlineTestModel = {
     return { id: result.insertId, test_code: finalCode };
   },
 
-  // List Question Papers with aggregate counts
+  // List Question Papers with aggregate counts (supports optional server-side pagination)
   getPapers: async (filters = {}) => {
-    const { search, status, audience_type } = filters;
+    const { search, status, audience_type, page, limit, all } = filters;
     const params = [];
     let whereClause = "WHERE 1=1";
 
@@ -301,7 +301,7 @@ const OnlineTestModel = {
       params.push(audience_type);
     }
 
-    const sql = `
+    const baseSelect = `
       SELECT
         p.*,
         (SELECT COUNT(*) FROM test_sections s WHERE s.paper_id = p.id) AS section_count,
@@ -316,8 +316,48 @@ const OnlineTestModel = {
       ORDER BY p.created_at DESC
     `;
 
-    const [rows] = await pool.query(sql, params);
-    return rows;
+    const shouldPaginate =
+      all !== true &&
+      all !== "true" &&
+      (page !== undefined || limit !== undefined);
+
+    if (shouldPaginate) {
+      const pageNumber = Math.max(1, parseInt(page, 10) || 1);
+      const limitNumber = Math.max(1, Math.min(500, parseInt(limit, 10) || 10));
+      const offset = (pageNumber - 1) * limitNumber;
+
+      const countSql = `SELECT COUNT(*) AS total FROM test_papers p ${whereClause}`;
+      const [[countRows], [rows]] = await Promise.all([
+        pool.query(countSql, params),
+        pool.query(`${baseSelect} LIMIT ? OFFSET ?`, [
+          ...params,
+          limitNumber,
+          offset,
+        ]),
+      ]);
+
+      const total = Number(countRows[0]?.total || 0);
+      return {
+        data: rows,
+        pagination: {
+          total,
+          page: pageNumber,
+          limit: limitNumber,
+          totalPages: Math.ceil(total / limitNumber),
+        },
+      };
+    }
+
+    const [rows] = await pool.query(baseSelect, params);
+    return {
+      data: rows,
+      pagination: {
+        total: rows.length,
+        page: 1,
+        limit: rows.length || 10,
+        totalPages: rows.length > 0 ? 1 : 0,
+      },
+    };
   },
 
   // Full Paper Details (Admin builder view — includes correct answers & guidelines)
@@ -571,15 +611,6 @@ const OnlineTestModel = {
     if (!paper_id || !title || !title.trim()) {
       throw new Error("Paper ID and Section Title are required");
     }
-
-    const resolvedMaxAttempts =
-      max_attempts !== undefined &&
-      max_attempts !== null &&
-      max_attempts !== "" &&
-      Number.isFinite(Number(max_attempts)) &&
-      Number(max_attempts) >= 0
-        ? Number(max_attempts)
-        : 1;
 
     if (id) {
       await pool.query(
@@ -1672,6 +1703,9 @@ const OnlineTestModel = {
       evaluation_status,
       result_status,
       search,
+      page,
+      limit,
+      all,
     } = filters;
 
     const params = [];
@@ -1721,7 +1755,16 @@ const OnlineTestModel = {
       );
     }
 
-    const sql = `
+    const fromJoins = `
+      FROM test_attempts a
+      INNER JOIN test_papers p ON p.id = a.paper_id
+      LEFT JOIN users u ON u.user_id = a.crm_user_id AND a.participant_type = 'crm_user'
+      LEFT JOIN branches ub ON ub.id = u.branch_id
+      LEFT JOIN branches cb ON cb.id = a.branch_id
+      ${whereClause}
+    `;
+
+    const selectSql = `
       SELECT
         a.*,
         p.title AS paper_title,
@@ -1751,25 +1794,68 @@ const OnlineTestModel = {
               AND ${phoneNormalizeSql("o.participant_phone")} = ${phoneNormalizeSql("a.participant_phone")}
           )
         END AS extra_attempts_granted
-      FROM test_attempts a
-      INNER JOIN test_papers p ON p.id = a.paper_id
-      LEFT JOIN users u ON u.user_id = a.crm_user_id AND a.participant_type = 'crm_user'
-      LEFT JOIN branches ub ON ub.id = u.branch_id
-      LEFT JOIN branches cb ON cb.id = a.branch_id
-      ${whereClause}
+      ${fromJoins}
       ORDER BY COALESCE(a.submitted_at, a.started_at) DESC, a.id DESC
     `;
 
-    const [rows] = await pool.query(sql, params);
-    return rows.map((r) => ({
-      ...r,
-      branch_name: r.resolved_branch_name || r.branch_name || null,
-    }));
+    const shouldPaginate =
+      all !== true &&
+      all !== "true" &&
+      (page !== undefined || limit !== undefined);
+
+    let rows;
+    let pagination;
+
+    if (shouldPaginate) {
+      const pageNumber = Math.max(1, parseInt(page, 10) || 1);
+      const limitNumber = Math.max(1, Math.min(500, parseInt(limit, 10) || 10));
+      const offset = (pageNumber - 1) * limitNumber;
+
+      const countSql = `SELECT COUNT(*) AS total ${fromJoins}`;
+      const [[countRows], [pagedRows]] = await Promise.all([
+        pool.query(countSql, params),
+        pool.query(`${selectSql} LIMIT ? OFFSET ?`, [
+          ...params,
+          limitNumber,
+          offset,
+        ]),
+      ]);
+
+      const total = Number(countRows[0]?.total || 0);
+      rows = pagedRows;
+      pagination = {
+        total,
+        page: pageNumber,
+        limit: limitNumber,
+        totalPages: Math.ceil(total / limitNumber),
+      };
+    } else {
+      const [allRows] = await pool.query(selectSql, params);
+      rows = allRows;
+      pagination = {
+        total: allRows.length,
+        page: 1,
+        limit: allRows.length || 10,
+        totalPages: allRows.length > 0 ? 1 : 0,
+      };
+    }
+
+    return {
+      data: rows.map((r) => ({
+        ...r,
+        branch_name: r.resolved_branch_name || r.branch_name || null,
+      })),
+      pagination,
+    };
   },
 
   getAttemptsQAExport: async (attemptIds = []) => {
     const cleanIds = Array.isArray(attemptIds)
-      ? [...new Set(attemptIds.map(Number).filter((n) => Number.isInteger(n) && n > 0))]
+      ? [
+          ...new Set(
+            attemptIds.map(Number).filter((n) => Number.isInteger(n) && n > 0),
+          ),
+        ]
       : [];
     if (cleanIds.length === 0) return [];
 
@@ -2195,11 +2281,16 @@ const OnlineTestModel = {
     const nowIST = getISTDateTime();
 
     if (participant_type === "crm_user") {
-      const targetUserIds = Array.isArray(crm_user_ids) && crm_user_ids.length > 0
-        ? [...new Set(crm_user_ids.map((id) => String(id).trim()).filter(Boolean))]
-        : crm_user_id
-          ? [String(crm_user_id).trim()]
-          : [];
+      const targetUserIds =
+        Array.isArray(crm_user_ids) && crm_user_ids.length > 0
+          ? [
+              ...new Set(
+                crm_user_ids.map((id) => String(id).trim()).filter(Boolean),
+              ),
+            ]
+          : crm_user_id
+            ? [String(crm_user_id).trim()]
+            : [];
 
       if (targetUserIds.length === 0) {
         throw new Error("Please select at least one CRM User");
@@ -2272,10 +2363,7 @@ const OnlineTestModel = {
       ...new Set(rawPhones.map((p) => normalizePhone(p)).filter(Boolean)),
     ];
 
-    if (
-      targetPhones.length === 0 ||
-      targetPhones.some((p) => p.length < 10)
-    ) {
+    if (targetPhones.length === 0 || targetPhones.some((p) => p.length < 10)) {
       throw new Error("Valid Candidate Mobile Number is required");
     }
 

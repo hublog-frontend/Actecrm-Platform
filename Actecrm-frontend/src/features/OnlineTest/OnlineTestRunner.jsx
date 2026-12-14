@@ -143,7 +143,22 @@ export default function OnlineTestRunner({
       try {
         const res = await getPublicAllBranches();
         if (mounted) {
-          setBranchesList(res?.data?.result || []);
+          const rawBranches = res?.data?.result || [];
+          const formattedBranches = rawBranches
+            .filter(
+              (b) =>
+                String(b?.name || "")
+                  .trim()
+                  .toLowerCase() !== "hebbal",
+            )
+            .map((b) =>
+              String(b?.name || "")
+                .trim()
+                .toLowerCase() === "virtual"
+                ? { ...b, name: "Hub" }
+                : b,
+            );
+          setBranchesList(formattedBranches);
         }
       } catch {
         if (mounted) {
