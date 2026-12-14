@@ -56,7 +56,13 @@ import {
 } from "../Redux/Slice";
 import { IoFilter } from "react-icons/io5";
 import { IoIosClose } from "react-icons/io";
-import { LuCloudUpload } from "react-icons/lu";
+import {
+  LuCloudUpload,
+  LuUser,
+  LuBriefcase,
+  LuShieldCheck,
+  LuUserPlus,
+} from "react-icons/lu";
 import { FaUserLarge } from "react-icons/fa6";
 import CommonAntdMultiSelect from "../Common/CommonAntMultiSelect";
 import moment from "moment";
@@ -1282,10 +1288,27 @@ export default function Users({
       </div>
 
       <Drawer
-        title={editUserId ? "Update User" : "Add User"}
+        title={
+          <div className="users_adduser_drawer_header">
+            <div className="users_adduser_drawer_header_icon">
+              <LuUserPlus size={16} />
+            </div>
+            <div>
+              <div className="users_adduser_drawer_title">
+                {editUserId ? "Update User" : "Add New User"}
+              </div>
+              <div className="users_adduser_drawer_subtitle">
+                {editUserId
+                  ? "Modify account profile, branch, roles, and access"
+                  : "Fill in details to onboard a CRM user"}
+              </div>
+            </div>
+          </div>
+        }
         open={isOpenAddDrawer}
         onClose={formReset}
-        width="45%"
+        width="48%"
+        className="users_adduser_drawer"
         style={{ position: "relative", paddingBottom: 65 }}
       >
         <input
@@ -1299,67 +1322,96 @@ export default function Users({
           }}
         />
 
-        <div className="users_profile_upload_container">
-          <Upload
-            listType="picture-circle"
-            fileList={
-              profileImage
-                ? [
-                    {
-                      uid: "-1",
-                      name: "image.png",
-                      status: "done",
-                      url: profileImage,
-                    },
-                  ]
-                : []
-            }
-            onRemove={() => setProfileImage("")}
-            beforeUpload={handleProfileImageUpload}
-            accept=".png,.jpg,.jpeg"
-            onPreview={handlePreview}
-            showUploadList={{ showPreviewIcon: true }}
-          >
-            {profileImage ? null : (
-              <div className="users_profile_empty_state">
-                <div className="users_profile_empty_icon_wrapper">
-                  <LuCloudUpload size={17} />
+        {/* Profile Photo Hero Card */}
+        <div className="users_adduser_hero_card">
+          <div className="users_profile_upload_container">
+            <Upload
+              listType="picture-circle"
+              fileList={
+                profileImage
+                  ? [
+                      {
+                        uid: "-1",
+                        name: "image.png",
+                        status: "done",
+                        url: profileImage,
+                      },
+                    ]
+                  : []
+              }
+              onRemove={() => setProfileImage("")}
+              beforeUpload={handleProfileImageUpload}
+              accept=".png,.jpg,.jpeg"
+              onPreview={handlePreview}
+              showUploadList={{ showPreviewIcon: true }}
+            >
+              {profileImage ? null : (
+                <div className="users_profile_empty_state">
+                  <div className="users_profile_empty_icon_wrapper">
+                    <LuCloudUpload size={17} />
+                  </div>
+                  <div className="users_profile_empty_text">Upload Photo</div>
                 </div>
-                <div className="users_profile_empty_text">Upload Photo</div>
-              </div>
-            )}
-          </Upload>
+              )}
+            </Upload>
+          </div>
+
+          <div className="users_adduser_hero_meta">
+            <div className="users_adduser_hero_title_row">
+              <span className="users_adduser_hero_name">
+                {profileName?.trim()
+                  ? profileName
+                  : editUserId
+                    ? "User Profile"
+                    : "Profile Picture"}
+              </span>
+              <Tag
+                className={`role-status-tag ${
+                  activeStatus === "Active"
+                    ? "role-status-active"
+                    : "role-status-inactive"
+                }`}
+                style={{ margin: 0 }}
+              >
+                <span className="role-status-dot" />
+                {activeStatus}
+              </Tag>
+            </div>
+            <div className="users_adduser_hero_desc">
+              {viewUserId?.trim() ? (
+                <span className="users_adduser_id_chip">ID: {viewUserId}</span>
+              ) : null}
+              <span>Supports JPG or PNG up to 5MB</span>
+            </div>
+          </div>
         </div>
-        <div style={{ marginBottom: "24px" }}>
-          <div className="users_adduser_headings">Personal Details</div>
-          <Row gutter={[16, 20]}>
+
+        {/* Personal Details Card */}
+        <div className="users_adduser_section_card">
+          <div className="users_adduser_section_header">
+            <div className="users_adduser_section_icon users_section_icon_indigo">
+              <LuUser size={15} />
+            </div>
+            <div>
+              <div className="users_adduser_section_title">Personal Details</div>
+              <div className="users_adduser_section_sub">
+                User identifier, display name, and mobile contact
+              </div>
+            </div>
+          </div>
+          <Row gutter={[16, 18]}>
             <Col span={8}>
               <CommonInputField
                 label="User Id"
-                // startAdornment={
-                //   <InputAdornment position="start">
-                //     <span
-                //       style={{
-                //         fontSize: "12px",
-                //         color: "#666",
-                //         fontWeight: 600,
-                //       }}
-                //     >
-                //       {getRegionPrefix(regionId)}
-                //     </span>
-                //   </InputAdornment>
-                // }
                 required={true}
-                height={"34px"}
+                height={"36px"}
                 labelFontSize={"11px"}
                 onChange={(e) => {
                   const val = e.target.value;
-                  // if (val === "" || /^[0-9]+$/.test(val)) {
                   setViewUserId(val);
                   if (validationTrigger) {
                     setViewUserIdError(addressValidator(val));
                   }
-                  // }
                 }}
                 value={viewUserId}
                 error={viewUserIdError}
@@ -1371,7 +1423,7 @@ export default function Users({
               <CommonInputField
                 label="Profile Name"
                 required={true}
-                height={"34px"}
+                height={"36px"}
                 labelFontSize={"11px"}
                 onChange={(e) => {
                   setProfileName(e.target.value);
@@ -1389,7 +1441,7 @@ export default function Users({
               <CommonInputField
                 label="Mobile"
                 required={true}
-                height={"34px"}
+                height={"36px"}
                 labelFontSize={"11px"}
                 onChange={(e) => {
                   setMobile(e.target.value);
@@ -1405,14 +1457,25 @@ export default function Users({
           </Row>
         </div>
 
-        <div style={{ marginBottom: "24px" }}>
-          <div className="users_adduser_headings">Work Information</div>
-          <Row gutter={[16, 20]}>
+        {/* Work Information Card */}
+        <div className="users_adduser_section_card">
+          <div className="users_adduser_section_header">
+            <div className="users_adduser_section_icon users_section_icon_blue">
+              <LuBriefcase size={15} />
+            </div>
+            <div>
+              <div className="users_adduser_section_title">Work Information</div>
+              <div className="users_adduser_section_sub">
+                Assign region, branch, permissions role, and reporting users
+              </div>
+            </div>
+          </div>
+          <Row gutter={[16, 18]}>
             <Col span={12}>
               <CommonSelectField
                 label="Region"
                 required={true}
-                height={"34px"}
+                height={"36px"}
                 labelFontSize={"11px"}
                 options={[
                   { id: 1, name: "Chennai" },
@@ -1441,7 +1504,7 @@ export default function Users({
               <CommonSelectField
                 label="Branch"
                 required={true}
-                height={"34px"}
+                height={"36px"}
                 labelFontSize={"11px"}
                 options={branchOptions}
                 onChange={(e) => {
@@ -1456,10 +1519,10 @@ export default function Users({
                 errorFontSize={"9px"}
               />
             </Col>
-            <Col span={12}>
+            <Col span={12} style={{ marginTop: "6px" }}>
               <CommonAntdMultiSelect
                 label="Roles"
-                height="30px"
+                height="34px"
                 mandatory={true}
                 options={rolesData}
                 onChange={(value) => {
@@ -1478,7 +1541,7 @@ export default function Users({
                 errorFontSize={"9px"}
               />
             </Col>
-            <Col span={12}>
+            <Col span={12} style={{ marginTop: "6px" }}>
               <CommonAntdMultiSelect
                 label="Assign Users"
                 options={assignUsersData}
@@ -1487,21 +1550,34 @@ export default function Users({
                 }}
                 value={childUsers}
                 error=""
-                height="30px"
+                height="34px"
               />
             </Col>
           </Row>
         </div>
 
-        <div style={{ marginBottom: "24px" }}>
-          <div className="users_adduser_headings">Security & Targets</div>
-          <Row gutter={[16, 24]}>
+        {/* Security & Targets Card */}
+        <div className="users_adduser_section_card" style={{ marginBottom: 12 }}>
+          <div className="users_adduser_section_header">
+            <div className="users_adduser_section_icon users_section_icon_emerald">
+              <LuShieldCheck size={15} />
+            </div>
+            <div>
+              <div className="users_adduser_section_title">
+                Security & Targets
+              </div>
+              <div className="users_adduser_section_sub">
+                Password credentials, account status{isSaleIncluded ? ", and sales target" : ""}
+              </div>
+            </div>
+          </div>
+          <Row gutter={[16, 20]}>
             <Col span={12}>
               <CommonOutlinedInput
                 label="Password"
                 type={showPassword ? "text" : "password"}
                 required={true}
-                height={"34px"}
+                height={"36px"}
                 labelFontSize={"11px"}
                 icon={
                   <>
@@ -1550,7 +1626,7 @@ export default function Users({
                 label="Confirm Password"
                 type={showConfirmPassword ? "text" : "password"}
                 required={true}
-                height={"34px"}
+                height={"36px"}
                 labelFontSize={"11px"}
                 icon={
                   <>
@@ -1609,7 +1685,7 @@ export default function Users({
                   <TargetMonthPicker
                     label="Target Month"
                     required={false}
-                    height={"34px"}
+                    height={"36px"}
                     labelFontSize={"11px"}
                     onChange={(value) => {
                       console.log(value, "monthhh");
@@ -1654,7 +1730,7 @@ export default function Users({
                     label="Target"
                     type="number"
                     required={false}
-                    height={"34px"}
+                    height={"36px"}
                     labelFontSize={"11px"}
                     onChange={(e) => {
                       setTarget(e.target.value);
@@ -1670,13 +1746,21 @@ export default function Users({
                 </Col>
               </>
             )}
-          </Row>
 
-          <Row gutter={[16, 24]} style={{ marginTop: "24px" }}>
-            <Col span={12}>
+            <Col
+              span={12}
+              style={{
+                marginTop:
+                  !isSaleIncluded &&
+                  passwordError &&
+                  !passwordError.includes("8 characters")
+                    ? "12px"
+                    : "0px",
+              }}
+            >
               <CommonSelectField
                 label={"Status"}
-                height={"34px"}
+                height={"36px"}
                 labelFontSize={"11px"}
                 options={[
                   { id: "Active", name: "Active" },

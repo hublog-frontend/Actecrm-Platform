@@ -737,8 +737,36 @@
 .users_profile_upload_container {
   display: flex;
   justify-content: center;
-  margin-bottom: 16px;
-  margin-top: 0px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.users_profile_upload_container .ant-upload-wrapper.ant-upload-picture-circle-wrapper {
+  width: auto !important;
+  display: flex;
+  align-items: center;
+}
+
+.users_profile_upload_container .ant-upload.ant-upload-select {
+  width: 82px !important;
+  height: 82px !important;
+  margin-inline-end: 0 !important;
+  margin-bottom: 0 !important;
+  background-color: #ffffff !important;
+  border: 1.5px dashed #c7d2fe !important;
+  transition: all 0.2s ease !important;
+}
+
+.users_profile_upload_container .ant-upload.ant-upload-select:hover {
+  border-color: #5b69ca !important;
+  background-color: #f5f7ff !important;
+}
+
+.users_profile_upload_container .ant-upload-list-item-container {
+  width: 82px !important;
+  height: 82px !important;
+  margin-inline-end: 0 !important;
+  margin-bottom: 0 !important;
 }
 
 .users_profile_empty_state {
@@ -754,17 +782,17 @@
 .users_profile_empty_icon_wrapper {
   background-color: #5b6aca18;
   border-radius: 50%;
-  padding: 8px;
+  padding: 7px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 4px;
+  margin-bottom: 3px;
 }
 
 .users_profile_empty_text {
-  font-size: 11px;
-  font-weight: 500;
-  color: #666;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #5b69ca;
 }
 
 .users_adduser_headings {
@@ -774,6 +802,170 @@
   padding-bottom: 8px;
   border-bottom: 1px solid #f0f0f0;
   margin-bottom: 16px;
+}
+
+/* Add / Update User Drawer UI */
+.users_adduser_drawer .ant-drawer-header {
+  padding: 14px 20px !important;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.users_adduser_drawer .ant-drawer-body {
+  background-color: #f8fafc;
+  padding: 16px 20px 80px 20px !important;
+}
+
+.users_adduser_drawer input:-webkit-autofill,
+.users_adduser_drawer input:-webkit-autofill:hover,
+.users_adduser_drawer input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+.users_adduser_drawer_header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.users_adduser_drawer_header_icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: #eef0ff;
+  color: #5b69ca;
+  border: 1px solid #d5dafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.users_adduser_drawer_title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.25;
+}
+
+.users_adduser_drawer_subtitle {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.users_adduser_hero_card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: linear-gradient(135deg, #ffffff 0%, #f1f4ff 100%);
+  border: 1px solid #dfe5fa;
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.users_adduser_hero_meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.users_adduser_hero_title_row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.users_adduser_hero_name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #1e293b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.users_adduser_hero_desc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.users_adduser_id_chip {
+  font-size: 11px;
+  font-weight: 600;
+  color: #5b69ca;
+  background: #eef0ff;
+  border: 1px solid #d5dafc;
+  padding: 1px 8px;
+  border-radius: 999px;
+}
+
+.users_adduser_section_card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 16px 18px 18px 18px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.users_adduser_section_header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.users_adduser_section_icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.users_section_icon_indigo {
+  background-color: #eef0ff;
+  color: #5b69ca;
+}
+
+.users_section_icon_blue {
+  background-color: #eff6ff;
+  color: #2563eb;
+}
+
+.users_section_icon_emerald {
+  background-color: #ecfdf5;
+  color: #059669;
+}
+
+.users_adduser_section_title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #1e293b;
+  line-height: 1.25;
+}
+
+.users_adduser_section_sub {
+  font-size: 11.5px;
+  color: #64748b;
+  margin-top: 1px;
 }
 
 /* User Track Drawer styles */
