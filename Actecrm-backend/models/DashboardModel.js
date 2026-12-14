@@ -4,152 +4,104 @@ const { CONSTANT_STATUS } = require("../constants/constant");
 const DashboardModel = {
   getScoreBoard: async (user_ids, start_date, end_date, region_id) => {
     try {
-      let leadQuery = `SELECT COUNT(id) AS total_leads FROM lead_master WHERE 1 = 1`;
-      let joinQuery = `SELECT COUNT(c.id) AS join_count FROM customers AS c INNER JOIN lead_master AS l ON c.lead_id = l.id WHERE 1 = 1`;
-      let followupQuery = `SELECT COUNT(lf.id) AS total_followups, SUM(CASE WHEN lf.is_updated = 1 THEN 1 ELSE 0 END) AS follow_up_handled, SUM(CASE WHEN lf.is_updated = 0 THEN 1 ELSE 0 END) AS follow_up_unhandled, ROUND(((SUM(CASE WHEN lf.is_updated = 1 THEN 1 ELSE 0 END) / COUNT(lf.id)) * 100), 2) AS percentage FROM lead_follow_up_history AS lf INNER JOIN lead_master AS l ON l.id = lf.lead_id LEFT JOIN customers AS c ON c.lead_id = l.id WHERE c.id IS NULL`;
+      let regionFilter = "";
+      if (region_id) {
+        let region = "";
+        const [regionName] = await pool.query(
+          `SELECT name FROM region WHERE id = ? AND is_active = 1`,
+          [region_id],
+        );
 
-      let saleVolumeQuery = `SELECT IFNULL(SUM(pm.total_amount), 0) AS sale_volume FROM customers AS c INNER JOIN payment_master AS pm ON c.lead_id = pm.lead_id INNER JOIN lead_master AS l ON l.id = c.lead_id WHERE 1 = 1`;
-      let collectionQuery = `SELECT (IFNULL(SUM(pt.amount), 0) + IFNULL(SUM(pt.convenience_fees), 0)) AS collection FROM customers AS c INNER JOIN payment_master AS pm ON c.lead_id = pm.lead_id INNER JOIN lead_master AS l ON l.id = c.lead_id INNER JOIN payment_trans AS pt ON pt.payment_master_id = pm.id WHERE pt.payment_status <> 'Rejected'`;
-      let pendingCollectionQuery = `WITH CTE AS (SELECT pm.id FROM customers AS c INNER JOIN payment_master AS pm ON c.lead_id = pm.lead_id INNER JOIN lead_master AS l ON l.id = c.lead_id WHERE 1 = 1`;
+        if (regionName.length > 0) {
+          if (regionName[0].name === "Chennai") {
+            region = `${CONSTANT_STATUS.CHENNAI}`;
+          } else if (regionName[0].name === "Bangalore") {
+            region = `${CONSTANT_STATUS.BANGALORE}`;
+          } else if (regionName[0].name === "Hub") {
+            region = `${CONSTANT_STATUS.ONLINE}`;
+          }
+        }
+        regionFilter = `%${region}%`;
+      }
 
-      let totalCollectionQuery = `SELECT (IFNULL(SUM(pt.amount), 0) + IFNULL(SUM(pt.convenience_fees), 0)) AS total_collection FROM lead_master AS l INNER JOIN customers AS c ON c.lead_id = l.id INNER JOIN payment_master AS pm ON pm.lead_id = c.lead_id INNER JOIN payment_trans AS pt ON pt.payment_master_id = pm.id AND pt.payment_status <> 'Rejected' WHERE 1 = 1`;
+      const hasUserArray = Array.isArray(user_ids) && user_ids.length > 0;
+      const userPlaceholders = hasUserArray
+        ? user_ids.map(() => "?").join(", ")
+        : "";
+
+      const buildLeadFilters = (alias, params) => {
+        let sql = "";
+        const prefix = alias ? `${alias}.` : "";
+        if (region_id) {
+          sql += ` AND ${prefix}assigned_to LIKE ?`;
+          params.push(regionFilter);
+        }
+        if (hasUserArray) {
+          sql += ` AND ${prefix}assigned_to IN (${userPlaceholders})`;
+          params.push(...user_ids);
+        }
+        return sql;
+      };
+
       const leadParams = [];
       const joinParams = [];
       const followupParams = [];
       const saleVolumeParams = [];
       const collectionParams = [];
-      const pendingCollectionParams = [];
       const totalCollectionParams = [];
-      // Handle user_ids parameter for both queries
 
-      if (region_id) {
-        let region = "";
-        const [regionName] = await pool.query(
-          `SELECT name FROM region WHERE id = ? AND is_active = 1`,
-          [region_id],
-        );
+      const leadUserWhere = buildLeadFilters("", leadParams);
+      const joinUserWhere = buildLeadFilters("l", joinParams);
+      const followupUserWhere = buildLeadFilters("l", followupParams);
+      const saleVolumeUserWhere = buildLeadFilters("l", saleVolumeParams);
+      const collectionUserWhere = buildLeadFilters("l", collectionParams);
+      const totalCollectionUserWhere = buildLeadFilters("l", totalCollectionParams);
 
-        if (regionName.length > 0) {
-          if (regionName[0].name === "Chennai") {
-            region = `${CONSTANT_STATUS.CHENNAI}`;
-          } else if (regionName[0].name === "Bangalore") {
-            region = `${CONSTANT_STATUS.BANGALORE}`;
-          } else if (regionName[0].name === "Hub") {
-            region = `${CONSTANT_STATUS.ONLINE}`;
-          } else {
-            region = "";
-          }
-        }
-
-        leadQuery += ` AND assigned_to LIKE '%${region}%'`;
-        joinQuery += ` AND l.assigned_to LIKE '%${region}%'`;
-        followupQuery += ` AND l.assigned_to LIKE '%${region}%'`;
-        saleVolumeQuery += ` AND l.assigned_to LIKE '%${region}%'`;
-        collectionQuery += ` AND l.assigned_to LIKE '%${region}%'`;
-        pendingCollectionQuery += ` AND l.assigned_to LIKE '%${region}%'`;
-        totalCollectionQuery += ` AND l.assigned_to LIKE '%${region}%'`;
-      }
-      if (user_ids) {
-        if (Array.isArray(user_ids) && user_ids.length > 0) {
-          const placeholders = user_ids.map(() => "?").join(", ");
-          leadQuery += ` AND assigned_to IN (${placeholders})`;
-          joinQuery += ` AND l.assigned_to IN (${placeholders})`;
-          followupQuery += ` AND l.assigned_to IN (${placeholders})`;
-          saleVolumeQuery += ` AND l.assigned_to IN (${placeholders})`;
-          collectionQuery += ` AND l.assigned_to IN (${placeholders})`;
-          pendingCollectionQuery += ` AND l.assigned_to IN (${placeholders})`;
-          totalCollectionQuery += ` AND l.assigned_to IN (${placeholders})`;
-          leadParams.push(...user_ids);
-          joinParams.push(...user_ids);
-          followupParams.push(...user_ids);
-          saleVolumeParams.push(...user_ids);
-          collectionParams.push(...user_ids);
-          pendingCollectionParams.push(...user_ids);
-          totalCollectionParams.push(...user_ids);
-        }
-      }
+      let leadDateWhere = "";
+      let joinDateWhere = "";
+      let followupDateWhere = "";
+      let saleVolumeDateWhere = "";
+      let collectionDateWhere = "";
+      let totalCollectionDateWhere = "";
 
       if (start_date && end_date) {
-        leadQuery += ` AND CAST(created_date AS DATE) BETWEEN ? AND ?`;
-        joinQuery += ` AND CAST(c.created_date AS DATE) BETWEEN ? AND ?`;
-        followupQuery += ` AND CAST(lf.next_follow_up_date AS DATE) BETWEEN ? AND ?`;
-        saleVolumeQuery += ` AND CAST(c.created_date AS DATE) BETWEEN ? AND ?`;
-        collectionQuery += ` AND CAST(c.created_date AS DATE) BETWEEN ? AND ?`;
-        pendingCollectionQuery += ` AND CAST(c.created_date AS DATE) BETWEEN ? AND ?`;
-        totalCollectionQuery += ` AND CAST(pt.invoice_date AS DATE) BETWEEN ? AND ?`;
+        leadDateWhere = ` AND created_date >= ? AND created_date < DATE_ADD(?, INTERVAL 1 DAY)`;
+        joinDateWhere = ` AND c.created_date >= ? AND c.created_date < DATE_ADD(?, INTERVAL 1 DAY)`;
+        followupDateWhere = ` AND lf.next_follow_up_date >= ? AND lf.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY)`;
+        saleVolumeDateWhere = joinDateWhere;
+        collectionDateWhere = joinDateWhere;
+        totalCollectionDateWhere = ` AND pt.invoice_date >= ? AND pt.invoice_date < DATE_ADD(?, INTERVAL 1 DAY)`;
+
         leadParams.push(start_date, end_date);
         joinParams.push(start_date, end_date);
         followupParams.push(start_date, end_date);
         saleVolumeParams.push(start_date, end_date);
         collectionParams.push(start_date, end_date);
-        pendingCollectionParams.push(start_date, end_date);
         totalCollectionParams.push(start_date, end_date);
       }
 
-      pendingCollectionQuery += `) SELECT IFNULL(SUM(pt.amount), 0) AS pending_collection FROM lead_master AS l INNER JOIN customers AS c ON c.lead_id = l.id INNER JOIN payment_master AS pm ON pm.lead_id = c.lead_id INNER JOIN payment_trans AS pt ON pm.id = pt.payment_master_id WHERE pt.payment_master_id NOT IN (SELECT id FROM CTE)`;
+      const leadQuery = `SELECT COUNT(id) AS total_leads FROM lead_master WHERE 1 = 1 ${leadUserWhere} ${leadDateWhere}`;
+      const joinQuery = `SELECT COUNT(c.id) AS join_count FROM customers AS c INNER JOIN lead_master AS l ON c.lead_id = l.id WHERE 1 = 1 ${joinUserWhere} ${joinDateWhere}`;
+      const followupQuery = `SELECT COUNT(lf.id) AS total_followups, SUM(CASE WHEN lf.is_updated = 1 THEN 1 ELSE 0 END) AS follow_up_handled, SUM(CASE WHEN lf.is_updated = 0 THEN 1 ELSE 0 END) AS follow_up_unhandled, ROUND(((SUM(CASE WHEN lf.is_updated = 1 THEN 1 ELSE 0 END) / COUNT(lf.id)) * 100), 2) AS percentage FROM lead_follow_up_history AS lf INNER JOIN lead_master AS l ON l.id = lf.lead_id LEFT JOIN customers AS c ON c.lead_id = l.id WHERE c.id IS NULL ${followupUserWhere} ${followupDateWhere}`;
+      const saleVolumeQuery = `SELECT IFNULL(SUM(pm.total_amount), 0) AS sale_volume FROM customers AS c INNER JOIN payment_master AS pm ON c.lead_id = pm.lead_id INNER JOIN lead_master AS l ON l.id = c.lead_id WHERE 1 = 1 ${saleVolumeUserWhere} ${saleVolumeDateWhere}`;
+      const collectionQuery = `SELECT (IFNULL(SUM(pt.amount), 0) + IFNULL(SUM(pt.convenience_fees), 0)) AS collection FROM customers AS c INNER JOIN payment_master AS pm ON c.lead_id = pm.lead_id INNER JOIN lead_master AS l ON l.id = c.lead_id INNER JOIN payment_trans AS pt ON pt.payment_master_id = pm.id WHERE pt.payment_status <> 'Rejected' ${collectionUserWhere} ${collectionDateWhere}`;
+      const totalCollectionQuery = `SELECT (IFNULL(SUM(pt.amount), 0) + IFNULL(SUM(pt.convenience_fees), 0)) AS total_collection FROM lead_master AS l INNER JOIN customers AS c ON c.lead_id = l.id INNER JOIN payment_master AS pm ON pm.lead_id = c.lead_id INNER JOIN payment_trans AS pt ON pt.payment_master_id = pm.id AND pt.payment_status <> 'Rejected' WHERE 1 = 1 ${totalCollectionUserWhere} ${totalCollectionDateWhere}`;
 
-      if (region_id) {
-        let region = "";
-        const [regionName] = await pool.query(
-          `SELECT name FROM region WHERE id = ? AND is_active = 1`,
-          [region_id],
-        );
-
-        if (regionName.length > 0) {
-          if (regionName[0].name === "Chennai") {
-            region = `${CONSTANT_STATUS.CHENNAI}`;
-          } else if (regionName[0].name === "Bangalore") {
-            region = `${CONSTANT_STATUS.BANGALORE}`;
-          } else if (regionName[0].name === "Hub") {
-            region = `${CONSTANT_STATUS.ONLINE}`;
-          } else {
-            region = "";
-          }
-        }
-
-        pendingCollectionQuery += ` AND l.assigned_to LIKE '%${region}%'`;
-      }
-
-      if (user_ids) {
-        if (Array.isArray(user_ids) && user_ids.length > 0) {
-          const placeholders = user_ids.map(() => "?").join(", ");
-          pendingCollectionQuery += ` AND l.assigned_to IN (${placeholders})`;
-          pendingCollectionParams.push(...user_ids);
-        } else {
-          pendingCollectionQuery += ` AND l.assigned_to = ?`;
-          pendingCollectionParams.push(user_ids);
-        }
-      }
-
-      if (start_date && end_date) {
-        pendingCollectionQuery += ` AND CAST(pt.invoice_date AS DATE) BETWEEN ? AND ?`;
-        pendingCollectionParams.push(start_date, end_date);
-      }
-
-      const [getTotalLeads] = await pool.query(leadQuery, leadParams);
-      const [getTotalJoins] = await pool.query(joinQuery, joinParams);
-      const [getFollowupCount] = await pool.query(
-        followupQuery,
-        followupParams,
-      );
-      const [getSaleVolume] = await pool.query(
-        saleVolumeQuery,
-        saleVolumeParams,
-      );
-      const [getCollection] = await pool.query(
-        collectionQuery,
-        collectionParams,
-      );
-
-      const [getPendingCollection] = await pool.query(
-        pendingCollectionQuery,
-        pendingCollectionParams,
-      );
-
-      const [getTotalCollection] = await pool.query(
-        totalCollectionQuery,
-        totalCollectionParams,
-      );
+      const [
+        [getTotalLeads],
+        [getTotalJoins],
+        [getFollowupCount],
+        [getSaleVolume],
+        [getCollection],
+        [getTotalCollection],
+      ] = await Promise.all([
+        pool.query(leadQuery, leadParams),
+        pool.query(joinQuery, joinParams),
+        pool.query(followupQuery, followupParams),
+        pool.query(saleVolumeQuery, saleVolumeParams),
+        pool.query(collectionQuery, collectionParams),
+        pool.query(totalCollectionQuery, totalCollectionParams),
+      ]);
 
       return {
         total_leads: getTotalLeads[0].total_leads,
