@@ -2368,8 +2368,8 @@ const LeadModel = {
 
   globalFilter: async (filter) => {
     try {
-      const queryParams = [];
-      let getQuery = `SELECT
+      const trimmedFilter = filter ? filter.trim() : "";
+      const selectColumns = `SELECT
                         l.id,
                         l.user_id,
                         u.user_name,
@@ -2412,7 +2412,9 @@ const LeadModel = {
                         lh.lead_action_id,
                         lh.lead_action_name,
                         l.is_reassigned,
-                        l.re_assigned_date
+                        l.re_assigned_date`;
+
+      const joinTables = `
                     FROM
                         lead_master AS l
                     LEFT JOIN users AS u ON u.user_id = l.user_id
@@ -2425,39 +2427,86 @@ const LeadModel = {
                     LEFT JOIN branches AS b ON b.id = l.branch_id
                     LEFT JOIN batch_track AS bt ON bt.id = l.batch_track_id
                     LEFT JOIN customers AS c ON c.lead_id = l.id
-                    LEFT JOIN areas AS a ON a.id = l.district
-                    LEFT JOIN (
-                        SELECT 
-                            lh1.lead_id,
-                            lh1.id AS lead_history_id, 
-                            lh1.lead_action_id, 
-                            la.name AS lead_action_name 
-                        FROM lead_follow_up_history AS lh1 
-                        INNER JOIN (
-                            SELECT lead_id, MAX(id) AS max_id
-                            FROM lead_follow_up_history
-                            GROUP BY lead_id
-                        ) AS latest ON lh1.id = latest.max_id
-                        LEFT JOIN lead_action AS la ON lh1.lead_action_id = la.id
-                    ) AS lh ON lh.lead_id = l.id
-                    WHERE 1 = 1`;
+                    LEFT JOIN areas AS a ON a.id = l.district`;
 
-      if (filter && filter.trim() !== "") {
-        getQuery += `
-                  AND (
-                        l.name  COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', ?, '%')
-                    OR l.phone COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', ?, '%')
-                    OR l.email COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', ?, '%')
-                    OR l.whatsapp COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', ?, '%')
-                    OR c.student_id COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', ?, '%')
-                  )
-                `;
+      if (trimmedFilter !== "") {
+        const [leadMatches, customerMatches] = await Promise.all([
+          pool.query(
+            `SELECT l.id
+             FROM lead_master AS l
+             WHERE (
+                   l.name COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', ?, '%')
+                OR l.phone COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', ?, '%')
+                OR l.email COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', ?, '%')
+                OR l.whatsapp COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', ?, '%')
+             )`,
+            [filter, filter, filter, filter],
+          ),
+          pool.query(
+            `SELECT c.lead_id AS id
+             FROM customers AS c
+             WHERE c.lead_id IS NOT NULL
+               AND c.student_id COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', ?, '%')`,
+            [filter],
+          ),
+        ]);
 
-        queryParams.push(filter, filter, filter, filter, filter);
+        const matchedIdSet = new Set();
+        leadMatches[0].forEach((row) => matchedIdSet.add(row.id));
+        customerMatches[0].forEach((row) => matchedIdSet.add(row.id));
+
+        if (matchedIdSet.size === 0) {
+          return [];
+        }
+
+        const matchedIds = Array.from(matchedIdSet);
+        const scopedQuery = `
+          ${selectColumns}
+          ${joinTables}
+          LEFT JOIN (
+              SELECT
+                  lh1.lead_id,
+                  lh1.id AS lead_history_id,
+                  lh1.lead_action_id,
+                  la.name AS lead_action_name
+              FROM lead_follow_up_history AS lh1
+              INNER JOIN (
+                  SELECT lead_id, MAX(id) AS max_id
+                  FROM lead_follow_up_history
+                  WHERE lead_id IN (?)
+                  GROUP BY lead_id
+              ) AS latest ON lh1.id = latest.max_id
+              LEFT JOIN lead_action AS la ON lh1.lead_action_id = la.id
+          ) AS lh ON lh.lead_id = l.id
+          WHERE l.id IN (?)`;
+
+        const [result] = await pool.query(scopedQuery, [
+          matchedIds,
+          matchedIds,
+        ]);
+        return result;
       }
 
-      const [result] = await pool.query(getQuery, queryParams);
+      const fullQuery = `
+        ${selectColumns}
+        ${joinTables}
+        LEFT JOIN (
+            SELECT
+                lh1.lead_id,
+                lh1.id AS lead_history_id,
+                lh1.lead_action_id,
+                la.name AS lead_action_name
+            FROM lead_follow_up_history AS lh1
+            INNER JOIN (
+                SELECT lead_id, MAX(id) AS max_id
+                FROM lead_follow_up_history
+                GROUP BY lead_id
+            ) AS latest ON lh1.id = latest.max_id
+            LEFT JOIN lead_action AS la ON lh1.lead_action_id = la.id
+        ) AS lh ON lh.lead_id = l.id
+        WHERE 1 = 1`;
 
+      const [result] = await pool.query(fullQuery);
       return result;
     } catch (error) {
       throw new Error(error.message);

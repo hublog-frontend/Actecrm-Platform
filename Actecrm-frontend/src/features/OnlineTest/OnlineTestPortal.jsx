@@ -256,7 +256,7 @@ export default function OnlineTestPortal() {
       return;
     }
     try {
-      const res = await getUsers({ page: 1, limit: 250 });
+      const res = await getUsers({ page: 1, limit: 1000 });
       setCrmUsersList(res?.data?.data?.data || []);
     } catch {
       setCrmUsersList([]);

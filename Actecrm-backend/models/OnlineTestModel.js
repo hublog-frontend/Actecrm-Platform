@@ -180,6 +180,15 @@ const OnlineTestModel = {
 
     const nowIST = getISTDateTime();
 
+    const resolvedMaxAttempts =
+      max_attempts !== undefined &&
+      max_attempts !== null &&
+      max_attempts !== "" &&
+      Number.isFinite(Number(max_attempts)) &&
+      Number(max_attempts) >= 0
+        ? Number(max_attempts)
+        : 1;
+
     if (id) {
       const [existingCode] = await pool.query(
         `SELECT id FROM test_papers WHERE test_code = ? AND id <> ?`,
@@ -215,7 +224,7 @@ const OnlineTestModel = {
           Number(duration_minutes) || 30,
           Number(pass_percentage) || 50,
           access_code && access_code.trim() ? access_code.trim() : null,
-          Number(max_attempts) || 1,
+          resolvedMaxAttempts,
           show_result_immediately ? 1 : 0,
           status,
           nowIST,
@@ -249,7 +258,7 @@ const OnlineTestModel = {
         Number(duration_minutes) || 30,
         Number(pass_percentage) || 50,
         access_code && access_code.trim() ? access_code.trim() : null,
-        Number(max_attempts) || 1,
+        resolvedMaxAttempts,
         show_result_immediately ? 1 : 0,
         status,
         created_by || null,
@@ -562,6 +571,15 @@ const OnlineTestModel = {
     if (!paper_id || !title || !title.trim()) {
       throw new Error("Paper ID and Section Title are required");
     }
+
+    const resolvedMaxAttempts =
+      max_attempts !== undefined &&
+      max_attempts !== null &&
+      max_attempts !== "" &&
+      Number.isFinite(Number(max_attempts)) &&
+      Number(max_attempts) >= 0
+        ? Number(max_attempts)
+        : 1;
 
     if (id) {
       await pool.query(
@@ -967,8 +985,8 @@ const OnlineTestModel = {
         (SELECT COUNT(*) FROM test_questions q WHERE q.paper_id = p.id AND q.question_type = 'written') AS written_count,
         (SELECT COALESCE(SUM(q.marks), 0) FROM test_questions q WHERE q.paper_id = p.id) AS total_marks
       FROM test_papers p
-      WHERE p.test_code = ?`,
-      [testCode],
+      WHERE UPPER(p.test_code) = UPPER(?)`,
+      [String(testCode || "").trim()],
     );
 
     if (!paper) {
@@ -1088,8 +1106,8 @@ const OnlineTestModel = {
     const [[paper]] = await pool.query(
       paper_id
         ? `SELECT * FROM test_papers WHERE id = ?`
-        : `SELECT * FROM test_papers WHERE test_code = ?`,
-      [paper_id || test_code],
+        : `SELECT * FROM test_papers WHERE UPPER(test_code) = UPPER(?)`,
+      [paper_id || String(test_code || "").trim()],
     );
 
     if (!paper) {
@@ -1188,7 +1206,7 @@ const OnlineTestModel = {
       const elapsed = Math.max(0, Number(existingAttempt.elapsed_seconds || 0));
       const remainingSeconds = totalAllowedSeconds - elapsed;
 
-      if (remainingSeconds > 10) {
+      if (remainingSeconds > 3) {
         const [savedAnswers] = await pool.query(
           `SELECT question_id, selected_option_id, written_answer, is_marked_for_review
            FROM test_attempt_answers WHERE attempt_id = ?`,
@@ -1410,8 +1428,15 @@ const OnlineTestModel = {
       if (!attempt) throw new Error("Test attempt not found");
 
       if (attempt.status !== "in_progress") {
+        const [[alreadyUpdated]] = await connection.query(
+          `SELECT a.*, p.title AS paper_title, p.show_result_immediately, p.pass_percentage
+           FROM test_attempts a
+           INNER JOIN test_papers p ON p.id = a.paper_id
+           WHERE a.id = ?`,
+          [attempt_id],
+        );
         await connection.commit();
-        return attempt;
+        return alreadyUpdated || attempt;
       }
 
       const [[paper]] = await connection.query(
@@ -1566,6 +1591,24 @@ const OnlineTestModel = {
           : "fail";
 
       const finalStatus = auto_submitted ? "auto_submitted" : "submitted";
+      const [[elapsedRow]] = await connection.query(
+        `SELECT TIMESTAMPDIFF(SECOND, started_at, ?) AS elapsed_sec FROM test_attempts WHERE id = ?`,
+        [nowIST, attempt_id],
+      );
+      const maxPaperSecs = Number(paper?.duration_minutes || 0) * 60;
+      const serverElapsed = Math.max(
+        0,
+        maxPaperSecs > 0
+          ? Math.min(maxPaperSecs, Number(elapsedRow?.elapsed_sec || 0))
+          : Number(elapsedRow?.elapsed_sec || 0),
+      );
+      const clientElapsed = Number(time_taken_seconds) || 0;
+      const finalTimeTaken =
+        clientElapsed > 1
+          ? maxPaperSecs > 0
+            ? Math.min(maxPaperSecs, clientElapsed)
+            : clientElapsed
+          : serverElapsed || clientElapsed;
 
       await connection.query(
         `UPDATE test_attempts
@@ -1593,7 +1636,7 @@ const OnlineTestModel = {
           obtainedMarks,
           percentage,
           resultStatus,
-          Number(time_taken_seconds) || 0,
+          finalTimeTaken,
           typeof tab_switch_count === "number" ? tab_switch_count : null,
           nowIST,
           attempt_id,

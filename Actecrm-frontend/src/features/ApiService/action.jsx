@@ -2961,6 +2961,14 @@ const publicApi = axios.create({
   },
 });
 
+export const getPublicAllBranches = async (payload) => {
+  try {
+    return await publicApi.get("/api/getAllBranches", { params: payload });
+  } catch (error) {
+    throw error;
+  }
+};
+
 export const getPublicPaperByCode = async (testCode) => {
   try {
     return await publicApi.get(`/api/online-test/public/paper/${testCode}`);

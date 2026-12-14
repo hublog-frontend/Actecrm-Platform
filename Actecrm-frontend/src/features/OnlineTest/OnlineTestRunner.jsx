@@ -18,7 +18,7 @@ import {
   FiShield,
 } from "react-icons/fi";
 import {
-  getAllBranches,
+  getPublicAllBranches,
   getPublicPaperByCode,
   startOnlineTestAttempt,
   saveOnlineTestAnswer,
@@ -63,7 +63,7 @@ export default function OnlineTestRunner({
     participant_name: crmUser?.user_name || "",
     participant_phone: crmUser?.phone || "",
     branch_id: "",
-    applied_position: "Sale Executive",
+    applied_position: "",
     experience_years: "",
     access_code: "",
   });
@@ -87,16 +87,32 @@ export default function OnlineTestRunner({
   const answersRef = useRef({});
   const attemptRef = useRef(null);
   const startTimeRef = useRef(null);
+  const examEndTimeMsRef = useRef(null);
+  const remainingSecondsRef = useRef(0);
   const autoSubmittedRef = useRef(false);
+  const submittingRef = useRef(false);
   const tabSwitchCountRef = useRef(0);
+  const writtenSaveTimerRef = useRef(null);
 
   useEffect(() => {
     answersRef.current = answersMap;
   }, [answersMap]);
 
   useEffect(() => {
+    remainingSecondsRef.current = remainingSeconds;
+  }, [remainingSeconds]);
+
+  useEffect(() => {
     attemptRef.current = attempt;
   }, [attempt]);
+
+  useEffect(() => {
+    return () => {
+      if (writtenSaveTimerRef.current) {
+        clearTimeout(writtenSaveTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const fetchPaper = async () => {
@@ -125,7 +141,7 @@ export default function OnlineTestRunner({
     const fetchBranches = async () => {
       setBranchesLoading(true);
       try {
-        const res = await getAllBranches();
+        const res = await getPublicAllBranches();
         if (mounted) {
           setBranchesList(res?.data?.result || []);
         }
@@ -145,24 +161,42 @@ export default function OnlineTestRunner({
     };
   }, [participantType]);
 
-  // Countdown timer during exam
+  // Countdown timer during exam (wall-clock anchored so background tab throttling never drifts)
   useEffect(() => {
     if (stage !== "exam") return;
-    const interval = setInterval(() => {
-      setRemainingSeconds((prev) => {
-        if (prev <= 1) {
-          clearInterval(interval);
-          if (!autoSubmittedRef.current) {
-            autoSubmittedRef.current = true;
-            setAutoSubmitReason("timer");
-            handleFinalSubmit(true, "timer");
-          }
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    const syncRemaining = () => {
+      if (!examEndTimeMsRef.current) return;
+      const nextRemaining = Math.max(
+        0,
+        Math.ceil((examEndTimeMsRef.current - Date.now()) / 1000),
+      );
+      remainingSecondsRef.current = nextRemaining;
+      setRemainingSeconds(nextRemaining);
+      if (nextRemaining <= 0 && !autoSubmittedRef.current) {
+        autoSubmittedRef.current = true;
+        setAutoSubmitReason("timer");
+        handleFinalSubmit(true, "timer");
+      }
+    };
+
+    syncRemaining();
+    const interval = setInterval(syncRemaining, 1000);
     return () => clearInterval(interval);
+  }, [stage]);
+
+  // Warn before accidental browser reload/close during active exam
+  useEffect(() => {
+    if (stage !== "exam") return;
+    const handleBeforeUnload = (e) => {
+      if (!autoSubmittedRef.current && !submittingRef.current) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
   }, [stage]);
 
   // Tab switch / window blur detection during active exam (3rd switch auto-submits)
@@ -187,6 +221,19 @@ export default function OnlineTestRunner({
           handleFinalSubmit(true, "tab_switch", nextCount);
         } else {
           setTabWarningModalOpen(true);
+        }
+      } else if (!document.hidden && examEndTimeMsRef.current) {
+        const nextRemaining = Math.max(
+          0,
+          Math.ceil((examEndTimeMsRef.current - Date.now()) / 1000),
+        );
+        remainingSecondsRef.current = nextRemaining;
+        setRemainingSeconds(nextRemaining);
+        if (nextRemaining <= 0 && !autoSubmittedRef.current) {
+          autoSubmittedRef.current = true;
+          setTabWarningModalOpen(false);
+          setAutoSubmitReason("timer");
+          handleFinalSubmit(true, "timer");
         }
       }
     };
@@ -311,11 +358,15 @@ export default function OnlineTestRunner({
       });
 
       const initialTabCount = Number(data.attempt?.tab_switch_count || 0);
+      const initialRemainingSecs = Number(data.remaining_seconds || 0);
       tabSwitchCountRef.current = initialTabCount;
+      answersRef.current = initialAnswers;
+      remainingSecondsRef.current = initialRemainingSecs;
+      examEndTimeMsRef.current = Date.now() + initialRemainingSecs * 1000;
       setAttempt(data.attempt);
       setSections(data.sections || []);
       setAnswersMap(initialAnswers);
-      setRemainingSeconds(Number(data.remaining_seconds || 0));
+      setRemainingSeconds(initialRemainingSecs);
       setTabSwitchCount(initialTabCount);
       setTabWarningModalOpen(false);
       setAutoSubmitReason(null);
@@ -323,6 +374,7 @@ export default function OnlineTestRunner({
       setActiveQuestionIdx(0);
       startTimeRef.current = Date.now();
       autoSubmittedRef.current = false;
+      submittingRef.current = false;
       setStage("exam");
 
       if (data.resumed) {
@@ -354,48 +406,69 @@ export default function OnlineTestRunner({
   };
 
   const handleSelectMcqOption = (questionId, optionId) => {
-    const prev = answersMap[questionId] || {};
+    const prev = answersRef.current[questionId] || {};
     const updated = {
       ...prev,
       selected_option_id: optionId,
     };
-    setAnswersMap((m) => ({ ...m, [questionId]: updated }));
+    const nextMap = { ...answersRef.current, [questionId]: updated };
+    answersRef.current = nextMap;
+    setAnswersMap(nextMap);
     persistAnswer(questionId, updated);
   };
 
   const handleClearResponse = (question) => {
-    const prev = answersMap[question.id] || {};
+    const prev = answersRef.current[question.id] || {};
     const updated = {
       ...prev,
       selected_option_id: null,
       written_answer: "",
     };
-    setAnswersMap((m) => ({ ...m, [question.id]: updated }));
+    const nextMap = { ...answersRef.current, [question.id]: updated };
+    answersRef.current = nextMap;
+    setAnswersMap(nextMap);
     persistAnswer(question.id, updated);
   };
 
   const handleWrittenChange = (questionId, text) => {
-    const prev = answersMap[questionId] || {};
+    const prev = answersRef.current[questionId] || {};
     const updated = {
       ...prev,
       written_answer: text,
     };
-    setAnswersMap((m) => ({ ...m, [questionId]: updated }));
+    const nextMap = { ...answersRef.current, [questionId]: updated };
+    answersRef.current = nextMap;
+    setAnswersMap(nextMap);
+
+    if (writtenSaveTimerRef.current) {
+      clearTimeout(writtenSaveTimerRef.current);
+    }
+    writtenSaveTimerRef.current = setTimeout(() => {
+      persistAnswer(questionId, answersRef.current[questionId] || updated);
+    }, 1200);
   };
 
   const handleToggleMarkReview = (questionId) => {
-    const prev = answersMap[questionId] || {};
+    const prev = answersRef.current[questionId] || {};
     const updated = {
       ...prev,
       is_marked_for_review: !prev.is_marked_for_review,
     };
-    setAnswersMap((m) => ({ ...m, [questionId]: updated }));
+    const nextMap = { ...answersRef.current, [questionId]: updated };
+    answersRef.current = nextMap;
+    setAnswersMap(nextMap);
     persistAnswer(questionId, updated);
   };
 
   const goToNextQuestion = () => {
+    if (writtenSaveTimerRef.current) {
+      clearTimeout(writtenSaveTimerRef.current);
+    }
     if (currentQuestion) {
-      persistAnswer(currentQuestion.id, answersMap[currentQuestion.id] || {});
+      persistAnswer(
+        currentQuestion.id,
+        answersRef.current[currentQuestion.id] || {},
+      );
     }
     if (!currentSection) return;
     if (activeQuestionIdx < currentSection.questions.length - 1) {
@@ -407,8 +480,14 @@ export default function OnlineTestRunner({
   };
 
   const goToPrevQuestion = () => {
+    if (writtenSaveTimerRef.current) {
+      clearTimeout(writtenSaveTimerRef.current);
+    }
     if (currentQuestion) {
-      persistAnswer(currentQuestion.id, answersMap[currentQuestion.id] || {});
+      persistAnswer(
+        currentQuestion.id,
+        answersRef.current[currentQuestion.id] || {},
+      );
     }
     if (activeQuestionIdx > 0) {
       setActiveQuestionIdx(activeQuestionIdx - 1);
@@ -424,7 +503,11 @@ export default function OnlineTestRunner({
     reason = null,
     explicitTabCount = null,
   ) => {
-    if (!attemptRef.current?.id) return;
+    if (!attemptRef.current?.id || submittingRef.current) return;
+    submittingRef.current = true;
+    if (writtenSaveTimerRef.current) {
+      clearTimeout(writtenSaveTimerRef.current);
+    }
     setSubmitting(true);
     setSubmitDrawerOpen(false);
     setTabWarningModalOpen(false);
@@ -441,10 +524,14 @@ export default function OnlineTestRunner({
       const elapsedSeconds = paperInfo?.duration_minutes
         ? Math.max(
             1,
-            Number(paperInfo.duration_minutes) * 60 - remainingSeconds,
+            Number(paperInfo.duration_minutes) * 60 -
+              remainingSecondsRef.current,
           )
-        : Math.floor(
-            (Date.now() - (startTimeRef.current || Date.now())) / 1000,
+        : Math.max(
+            1,
+            Math.floor(
+              (Date.now() - (startTimeRef.current || Date.now())) / 1000,
+            ),
           );
 
       const finalTabSwitches =
@@ -461,6 +548,7 @@ export default function OnlineTestRunner({
       });
 
       const resolvedReason = reason || (isAuto ? "timer" : null);
+      autoSubmittedRef.current = true;
       setAutoSubmitReason(resolvedReason);
       setResultData(res?.data?.data);
       setStage("completed");
@@ -474,11 +562,15 @@ export default function OnlineTestRunner({
       );
       onSubmitted && onSubmitted(res?.data?.data);
     } catch (err) {
+      if (isAuto) {
+        autoSubmittedRef.current = false;
+      }
       CommonMessage(
         "error",
         err?.response?.data?.message || "Failed to submit assessment",
       );
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -894,6 +986,7 @@ export default function OnlineTestRunner({
                       }
                       value={candidateForm.access_code}
                       error={formErrors.access_code}
+                      errorFontSize={"9px"}
                       onChange={(e) => {
                         setCandidateForm((p) => ({
                           ...p,
@@ -1318,6 +1411,15 @@ export default function OnlineTestRunner({
                 activeSectionIdx === sIdx ? "active" : ""
               }`}
               onClick={() => {
+                if (writtenSaveTimerRef.current) {
+                  clearTimeout(writtenSaveTimerRef.current);
+                }
+                if (currentQuestion) {
+                  persistAnswer(
+                    currentQuestion.id,
+                    answersRef.current[currentQuestion.id] || {},
+                  );
+                }
                 setActiveSectionIdx(sIdx);
                 setActiveQuestionIdx(0);
               }}

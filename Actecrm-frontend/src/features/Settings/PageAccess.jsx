@@ -9,7 +9,10 @@ import {
   Button,
   Skeleton,
   Table,
+  Tooltip,
+  Tag,
 } from "antd";
+import { LuShieldCheck, LuKeyRound, LuArrowRight } from "react-icons/lu";
 import CommonOutlinedInput from "../Common/CommonOutlinedInput";
 import { CiSearch } from "react-icons/ci";
 import { IoIosClose } from "react-icons/io";
@@ -157,8 +160,121 @@ export default function PageAccess({
   const [isOpenRoleDeleteModal, setIsOpenRoleDeleteModal] = useState(false);
   //permission usestates
   const [isOpenPermissionDrawer, setIsOpenPermissionDrawer] = useState(false);
+  const [permissionDrawerLoading, setPermissionDrawerLoading] = useState(false);
+  const [permissionSearch, setPermissionSearch] = useState("");
   const [rolePermissions, setRolePermissions] = useState([]);
   const [permissionButtonLoading, setPermissionButtonLoading] = useState(false);
+
+  const permissionModules = [
+    {
+      key: "common",
+      title: "Common",
+      items: commonModulePermissionData || [],
+      setter: storeCommonModulePermissionList,
+    },
+    {
+      key: "dashboard",
+      title: "Dashboard Page",
+      items: dashboardModulePermissionData || [],
+      setter: storeDashboardModulePermissionList,
+    },
+    {
+      key: "leads",
+      title: "Leads Page",
+      items: leadsModulePermissionData || [],
+      setter: storeLeadsModulePermissionList,
+    },
+    {
+      key: "leadFollowup",
+      title: "Lead Followup Page",
+      items: leadFollowupModulePermissionData || [],
+      setter: storeLeadFollowupModulePermissionList,
+    },
+    {
+      key: "bulkSearch",
+      title: "Bulk Search Page",
+      items: bulkSearchModulePermissionData || [],
+      setter: storeBulkSearchModulePermissionList,
+    },
+    {
+      key: "admissions",
+      title: "Admissions Page",
+      items: admissionsModulePermissionData || [],
+      setter: storeAdmissionsModulePermissionList,
+    },
+    {
+      key: "customers",
+      title: "Post Sale Page",
+      items: customersModulePermissionData || [],
+      setter: storeCustomersModulePermissionList,
+    },
+    {
+      key: "feesPending",
+      title: "Accounts Page",
+      items: feesPendingModulePermissionData || [],
+      setter: storeFeesPendingModulePermissionList,
+    },
+    {
+      key: "server",
+      title: "Server Page",
+      items: serverModulePermissionData || [],
+      setter: storeServerModulePermissionList,
+    },
+    {
+      key: "placement",
+      title: "Placement Page",
+      items: placementModulePermissionData || [],
+      setter: storePlacementModulePermissionList,
+    },
+    {
+      key: "trainers",
+      title: "Trainers Page",
+      items: trainersModulePermissionData || [],
+      setter: storeTrainersModulePermissionList,
+    },
+    {
+      key: "trainerPayment",
+      title: "Trainer Payment Page",
+      items: trainerPaymentModulePermissionData || [],
+      setter: storeTrainerPaymentModulePermissionList,
+    },
+    {
+      key: "emailTemplate",
+      title: "Email Template",
+      items: emailTemplateModulePermissionData || [],
+      setter: storeEmailTemplateModulePermissionList,
+    },
+    {
+      key: "reports",
+      title: "Reports Page",
+      items: reportsModulePermissionData || [],
+      setter: storeReportsModulePermissionList,
+    },
+    {
+      key: "tickets",
+      title: "Tickets Page",
+      items: ticketsModulePermissionData || [],
+      setter: storeTicketsModulePermissionList,
+    },
+    {
+      key: "settings",
+      title: "Settings Page",
+      items: settingsModulePermissionData || [],
+      setter: storeSettingsModulePermissionList,
+    },
+    {
+      key: "marketing",
+      title: "Marketing Page",
+      items: marketingModulePermissionData || [],
+      setter: storeMarketingModulePermissionList,
+    },
+    {
+      key: "assessment",
+      title: "Assessment Page",
+      items: assessmentModulePermissionData || [],
+      setter: storeAssessmentModulePermissionList,
+    },
+  ];
 
   useEffect(() => {
     if (roleSearchValue) {
@@ -167,6 +283,20 @@ export default function PageAccess({
       setSearchValue("");
     }
   }, []);
+
+  const ROLE_CARD_THEMES = [
+    { accent: "#5b69ca", soft: "#eef0ff", border: "#d8defc" },
+    { accent: "#2563eb", soft: "#eff6ff", border: "#dbeafe" },
+    { accent: "#7c3aed", soft: "#f5f3ff", border: "#ede9fe" },
+    { accent: "#059669", soft: "#ecfdf5", border: "#d1fae5" },
+    { accent: "#0891b2", soft: "#ecfeff", border: "#cffafe" },
+    { accent: "#d97706", soft: "#fffbeb", border: "#fef3c7" },
+    { accent: "#e11d48", soft: "#fff1f2", border: "#ffe4e6" },
+    { accent: "#4f46e5", soft: "#eef2ff", border: "#e0e7ff" },
+  ];
+
+  const getRoleTheme = (index) =>
+    ROLE_CARD_THEMES[index % ROLE_CARD_THEMES.length];
 
   //group color functions
   const getInitials = (fullName) => {
@@ -400,232 +530,26 @@ export default function PageAccess({
   };
 
   const getRolePermissionsData = async (role_id) => {
+    setPermissionSearch("");
+    setPermissionDrawerLoading(true);
+    setIsOpenPermissionDrawer(true);
     try {
       const response = await getRolePermissionsByRoleId(role_id);
       const role_permissions = response?.data?.data?.permissions || [];
 
-      // Update state
       setRolePermissions(role_permissions);
 
-      console.log("role permissions", role_permissions);
+      const permissionIdSet = new Set(
+        role_permissions.map((rp) => rp.permission_id),
+      );
 
-      //common module
-      const updatedCommonPermissions = (commonModulePermissionData || []).map(
-        (lp) => ({
+      permissionModules.forEach(({ items, setter }) => {
+        const updated = (items || []).map((lp) => ({
           ...lp,
-          checked: role_permissions.some(
-            (rp) => rp.permission_id === lp.permission_id,
-          ),
-        }),
-      );
-      dispatch(storeCommonModulePermissionList(updatedCommonPermissions));
-
-      //assessment module
-      const updatedAssessmentPermissions = (
-        assessmentModulePermissionData || []
-      ).map((lp) => ({
-        ...lp,
-        checked: role_permissions.some(
-          (rp) => rp.permission_id === lp.permission_id,
-        ),
-      }));
-      dispatch(
-        storeAssessmentModulePermissionList(updatedAssessmentPermissions),
-      );
-
-      //dashboard module
-      const updatedDashboardPermissions = (
-        dashboardModulePermissionData || []
-      ).map((lp) => ({
-        ...lp,
-        checked: role_permissions.some(
-          (rp) => rp.permission_id === lp.permission_id,
-        ),
-      }));
-      dispatch(storeDashboardModulePermissionList(updatedDashboardPermissions));
-
-      //leads module
-      const updatedLeadsPermissions = (leadsModulePermissionData || []).map(
-        (lp) => ({
-          ...lp,
-          checked: role_permissions.some(
-            (rp) => rp.permission_id === lp.permission_id,
-          ),
-        }),
-      );
-      dispatch(storeLeadsModulePermissionList(updatedLeadsPermissions));
-
-      //leads module
-      const updatedLeadFollowupPermissions = (
-        leadFollowupModulePermissionData || []
-      ).map((lp) => ({
-        ...lp,
-        checked: role_permissions.some(
-          (rp) => rp.permission_id === lp.permission_id,
-        ),
-      }));
-      dispatch(
-        storeLeadFollowupModulePermissionList(updatedLeadFollowupPermissions),
-      );
-
-      //admissions module
-      const updatedAdmissionPermissions = (
-        admissionsModulePermissionData || []
-      ).map((lp) => ({
-        ...lp,
-        checked: role_permissions.some(
-          (rp) => rp.permission_id === lp.permission_id,
-        ),
-      }));
-      dispatch(
-        storeAdmissionsModulePermissionList(updatedAdmissionPermissions),
-      );
-
-      //customers module
-      const updatedCustomersPermissions = (
-        customersModulePermissionData || []
-      ).map((lp) => ({
-        ...lp,
-        checked: role_permissions.some(
-          (rp) => rp.permission_id === lp.permission_id,
-        ),
-      }));
-      dispatch(storeCustomersModulePermissionList(updatedCustomersPermissions));
-
-      //fees pending module
-      const updatedFeesPendingPermissions = (
-        feesPendingModulePermissionData || []
-      ).map((lp) => ({
-        ...lp,
-        checked: role_permissions.some(
-          (rp) => rp.permission_id === lp.permission_id,
-        ),
-      }));
-      dispatch(
-        storeFeesPendingModulePermissionList(updatedFeesPendingPermissions),
-      );
-
-      //fees pending module
-      const updatedBulkSearchPermissions = (
-        bulkSearchModulePermissionData || []
-      ).map((lp) => ({
-        ...lp,
-        checked: role_permissions.some(
-          (rp) => rp.permission_id === lp.permission_id,
-        ),
-      }));
-      dispatch(
-        storeBulkSearchModulePermissionList(updatedBulkSearchPermissions),
-      );
-
-      //server module
-      const updatedServerPermissions = (serverModulePermissionData || []).map(
-        (lp) => ({
-          ...lp,
-          checked: role_permissions.some(
-            (rp) => rp.permission_id === lp.permission_id,
-          ),
-        }),
-      );
-      dispatch(storeServerModulePermissionList(updatedServerPermissions));
-
-      //placement module
-      const updatedPlacementPermissions = (
-        placementModulePermissionData || []
-      ).map((lp) => ({
-        ...lp,
-        checked: role_permissions.some(
-          (rp) => rp.permission_id === lp.permission_id,
-        ),
-      }));
-      dispatch(storePlacementModulePermissionList(updatedPlacementPermissions));
-
-      //trainers module
-      const updatedTrainersPermissions = (
-        trainersModulePermissionData || []
-      ).map((lp) => ({
-        ...lp,
-        checked: role_permissions.some(
-          (rp) => rp.permission_id === lp.permission_id,
-        ),
-      }));
-      dispatch(storeTrainersModulePermissionList(updatedTrainersPermissions));
-
-      //trainer payment module
-      const updatedTrainerPaymentPermissions = (
-        trainerPaymentModulePermissionData || []
-      ).map((lp) => ({
-        ...lp,
-        checked: role_permissions.some(
-          (rp) => rp.permission_id === lp.permission_id,
-        ),
-      }));
-      dispatch(
-        storeTrainerPaymentModulePermissionList(
-          updatedTrainerPaymentPermissions,
-        ),
-      );
-
-      //email template module
-      const updatedEmailTemplatePermissions = (
-        emailTemplateModulePermissionData || []
-      ).map((lp) => ({
-        ...lp,
-        checked: role_permissions.some(
-          (rp) => rp.permission_id === lp.permission_id,
-        ),
-      }));
-      dispatch(
-        storeEmailTemplateModulePermissionList(updatedEmailTemplatePermissions),
-      );
-
-      //reports module
-      const updatedReportsPermissions = (reportsModulePermissionData || []).map(
-        (lp) => ({
-          ...lp,
-          checked: role_permissions.some(
-            (rp) => rp.permission_id === lp.permission_id,
-          ),
-        }),
-      );
-      dispatch(storeReportsModulePermissionList(updatedReportsPermissions));
-
-      //tickets module
-      const updatedTicketsPermissions = (ticketsModulePermissionData || []).map(
-        (lp) => ({
-          ...lp,
-          checked: role_permissions.some(
-            (rp) => rp.permission_id === lp.permission_id,
-          ),
-        }),
-      );
-      dispatch(storeTicketsModulePermissionList(updatedTicketsPermissions));
-
-      //settings module
-      const updatedSettingsPermissions = (
-        settingsModulePermissionData || []
-      ).map((lp) => ({
-        ...lp,
-        checked: role_permissions.some(
-          (rp) => rp.permission_id === lp.permission_id,
-        ),
-      }));
-      dispatch(storeSettingsModulePermissionList(updatedSettingsPermissions));
-
-      //marketing module
-      const updatedMarketingPermissions = (
-        marketingModulePermissionData || []
-      ).map((lp) => ({
-        ...lp,
-        checked: role_permissions.some(
-          (rp) => rp.permission_id === lp.permission_id,
-        ),
-      }));
-      dispatch(storeMarketingModulePermissionList(updatedMarketingPermissions));
-
-      setTimeout(() => {
-        setIsOpenPermissionDrawer(true);
-      }, 150);
+          checked: permissionIdSet.has(lp.permission_id),
+        }));
+        dispatch(setter(updated));
+      });
     } catch (error) {
       setRolePermissions([]);
       CommonMessage(
@@ -633,6 +557,8 @@ export default function PageAccess({
         error?.response?.data?.details ||
           "Something went wrong. Try again later",
       );
+    } finally {
+      setPermissionDrawerLoading(false);
     }
   };
 
@@ -677,6 +603,7 @@ export default function PageAccess({
       await insertRolePermissions(payload);
       setTimeout(() => {
         CommonMessage("success", "Permissions Updated");
+        getRolesData(searchValue);
         getUserDownlineData();
       }, 300);
     } catch (error) {
@@ -927,6 +854,8 @@ export default function PageAccess({
     setIsOpenRoleDeleteModal(false);
     //permission usestates
     setIsOpenPermissionDrawer(false);
+    setPermissionDrawerLoading(false);
+    setPermissionSearch("");
     setPermissionButtonLoading(false);
     //user assign usestates
     setIsOpenUserModal(false);
@@ -1105,22 +1034,24 @@ export default function PageAccess({
         </Row> */}
 
         <div className="settings_roles_container">
-          <p className="settings_roles_heading">Roles</p>
-          <Row gutter={[24, 24]} style={{ paddingBottom: "30px" }}>
+          <div className="settings_roles_header_row">
+            <div className="settings_roles_title_group">
+              <p className="settings_roles_heading">Roles</p>
+              <span className="settings_roles_count_badge">
+                {rolesData.length} {rolesData.length === 1 ? "Role" : "Roles"}
+              </span>
+            </div>
+          </div>
+          <Row gutter={[18, 18]} style={{ paddingBottom: "30px" }}>
             {roleLoading ? (
               [1, 2, 3, 4, 5, 6].map((_, index) => (
-                <Col span={8} key={index}>
-                  <div
-                    className="settings_groupcard"
-                    style={{ borderLeft: "4px solid #e0e0e0" }}
-                  >
-                    <div style={{ height: "120px" }}>
+                <Col xs={24} sm={12} md={8} lg={6} key={index}>
+                  <div className="settings_role_card_modern">
+                    <div style={{ padding: "18px" }}>
                       <Skeleton
-                        avatar
+                        avatar={{ size: 42, shape: "square" }}
                         active
-                        paragraph={{
-                          rows: 0,
-                        }}
+                        paragraph={{ rows: 2 }}
                       />
                     </div>
                   </div>
@@ -1129,95 +1060,130 @@ export default function PageAccess({
             ) : rolesData.length >= 1 ? (
               <>
                 {rolesData.map((item, index) => {
+                  const theme = getRoleTheme(index);
                   return (
-                    <Col span={8} key={index}>
-                      <div
-                        className="settings_groupcard"
-                        style={{
-                          borderLeft: `4px solid ${item.text_color}`,
-                        }}
-                      >
+                    <Col
+                      xs={24}
+                      sm={12}
+                      md={8}
+                      lg={6}
+                      key={item.role_id || index}
+                    >
+                      <div className="settings_role_card_modern">
                         <div
+                          className="settings_role_card_glow"
                           style={{
-                            display: "flex",
-                            gap: "16px",
-                            alignItems: "flex-start",
+                            background: `radial-gradient(circle at top right, ${theme.soft} 0%, transparent 70%)`,
                           }}
-                        >
+                        />
+
+                        <div className="settings_role_card_head">
                           <div
-                            className="groupname_container"
+                            className="settings_role_card_emblem"
                             style={{
-                              backgroundColor: item.background_color,
-                              color: item.text_color,
+                              backgroundColor: theme.soft,
+                              color: theme.accent,
+                              borderColor: theme.border,
                             }}
                           >
-                            <p>{getInitials(item.role_name)}</p>
+                            <span>{getInitials(item.role_name)}</span>
                           </div>
 
-                          <div className="settings_group_contentContainer">
-                            <p>
-                              Role Name:{" "}
-                              <span style={{ fontWeight: 600, color: "#333" }}>
-                                {item.role_name}
-                              </span>
-                            </p>
-                            <p>
-                              Description:{" "}
-                              <span style={{ fontWeight: 600, color: "#333" }}>
-                                {item.description ? item.description : "-"}
-                              </span>
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="settings_groupcard_footer_container">
-                          <div className="settings_groupcard_editbutton_conatiner">
+                          <div className="settings_role_card_actions">
                             {permissions.includes("Update Role") && (
-                              <AiOutlineEdit
-                                size={16}
-                                className="trainers_action_icons"
-                                onClick={() => {
-                                  setRoleName(item.role_name);
-                                  setRoleId(item.role_id);
-                                  setIsOpenAddRoleModal(true);
-                                }}
-                              />
+                              <Tooltip title="Edit Role">
+                                <button
+                                  type="button"
+                                  className="settings_role_icon_btn"
+                                  onClick={() => {
+                                    setRoleName(item.role_name);
+                                    setRoleId(item.role_id);
+                                    setIsOpenAddRoleModal(true);
+                                  }}
+                                >
+                                  <AiOutlineEdit size={14} />
+                                </button>
+                              </Tooltip>
                             )}
 
                             {permissions.includes("Delete Role") && (
-                              <RiDeleteBinLine
-                                size={16}
-                                color="#dc2626"
-                                className="trainers_action_icons delete-icon"
-                                onClick={() => {
-                                  setRoleId(item.role_id);
-                                  setIsOpenRoleDeleteModal(true);
-                                }}
-                              />
+                              <Tooltip title="Delete Role">
+                                <button
+                                  type="button"
+                                  className="settings_role_icon_btn settings_role_icon_btn_danger"
+                                  onClick={() => {
+                                    setRoleId(item.role_id);
+                                    setIsOpenRoleDeleteModal(true);
+                                  }}
+                                >
+                                  <RiDeleteBinLine size={14} />
+                                </button>
+                              </Tooltip>
                             )}
                           </div>
-                          {permissions.includes("Add Permissions") && (
-                            <button
-                              className="settings_addpermission_button"
-                              onClick={() => {
-                                setRoleId(item.role_id);
-                                setRoleName(item.role_name);
-                                getRolePermissionsData(item.role_id);
+                        </div>
+
+                        <div className="settings_role_card_info">
+                          <div
+                            className="settings_role_card_title"
+                            title={item.role_name}
+                          >
+                            {item.role_name}
+                          </div>
+
+                          <div className="settings_role_card_meta">
+                            {/* <span
+                              className="settings_role_perm_badge"
+                              style={{
+                                color: theme.accent,
+                                backgroundColor: theme.soft,
+                                borderColor: theme.border,
                               }}
                             >
-                              Permissions
-                            </button>
-                          )}
+                              <LuKeyRound size={11} />
+                              {item.permission_count ?? 0}{" "}
+                              {Number(item.permission_count) === 1
+                                ? "Permission"
+                                : "Permissions"}
+                            </span> */}
+                            <span className="settings_role_active_pill">
+                              <span className="settings_role_active_dot" />
+                              Active
+                            </span>
+                          </div>
                         </div>
+
+                        {permissions.includes("Add Permissions") && (
+                          <button
+                            type="button"
+                            className="settings_role_manage_btn"
+                            onClick={() => {
+                              setRoleId(item.role_id);
+                              setRoleName(item.role_name);
+                              getRolePermissionsData(item.role_id);
+                            }}
+                          >
+                            <span className="settings_role_manage_btn_left">
+                              <LuShieldCheck size={14} />
+                              <span>Manage Permissions</span>
+                            </span>
+                            <LuArrowRight
+                              size={14}
+                              className="settings_role_manage_arrow"
+                            />
+                          </button>
+                        )}
                       </div>
                     </Col>
                   );
                 })}
               </>
             ) : (
-              <div className="settings_nogroups_container">
-                <p>No Roles Found</p>
-              </div>
+              <Col span={24}>
+                <div className="settings_nogroups_container">
+                  <p>No Roles Found</p>
+                </div>
+              </Col>
             )}
           </Row>
         </div>
@@ -1396,696 +1362,235 @@ export default function PageAccess({
         {/* permission drawer */}
         <Drawer
           title={
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-              }}
-            >
-              <span>Manage Permission</span>
-              <div
-                style={{ fontSize: "13.5px", paddingTop: "3px", color: "#333" }}
-              >
-                <span style={{ fontWeight: 600, color: "#333" }}>
-                  Role: {roleName}
-                </span>
+            <div className="settings_perm_drawer_header">
+              <div className="settings_perm_drawer_header_left">
+                <div className="settings_perm_drawer_icon">
+                  <LuShieldCheck size={16} />
+                </div>
+                <div>
+                  <div className="settings_perm_drawer_title">
+                    Manage Permission
+                  </div>
+                  <div className="settings_perm_drawer_sub">
+                    Configure module access and action permissions
+                  </div>
+                </div>
+              </div>
+              <div className="settings_perm_drawer_badges">
+                {!permissionDrawerLoading && (
+                  <span className="settings_perm_summary_pill">
+                    {permissionModules.reduce(
+                      (acc, mod) =>
+                        acc + mod.items.filter((i) => i.checked).length,
+                      0,
+                    )}{" "}
+                    /{" "}
+                    {permissionModules.reduce(
+                      (acc, mod) => acc + mod.items.length,
+                      0,
+                    )}{" "}
+                    Enabled
+                  </span>
+                )}
+                <Tag className="settings_perm_role_tag">Role: {roleName}</Tag>
               </div>
             </div>
           }
           open={isOpenPermissionDrawer}
           onClose={formReset}
-          width="48%"
-          className="settings_addgroup_drawer"
-          style={{ position: "relative", paddingBottom: 65 }}
+          width="50%"
+          className="settings_addgroup_drawer settings_perm_drawer_enhanced"
+          style={{ position: "relative" }}
         >
-          <p className="settings_permission_subheading">Common</p>
-          <div className="settings_permission_rowcontainer">
-            <Row>
-              {commonModulePermissionData.map((item) => {
-                return (
-                  <Col
-                    span={8}
-                    style={{
-                      marginTop: "16px",
-                    }}
-                  >
-                    <Checkbox
-                      className="settings_pageaccess_checkbox"
-                      checked={item.checked}
-                      onChange={(e) => {
-                        const { checked } = e.target;
-                        const updateItem = commonModulePermissionData.map(
-                          (i) => {
-                            if (i.permission_id === item.permission_id) {
-                              return { ...i, checked: checked };
-                            } else {
-                              return { ...i };
-                            }
-                          },
-                        );
-                        console.log("updateItem", updateItem);
-                        dispatch(storeCommonModulePermissionList(updateItem));
-                      }}
-                    >
-                      {item.permission_name}
-                    </Checkbox>{" "}
-                  </Col>
-                );
-              })}
-            </Row>
-          </div>
-          <Divider className="settings_addgroupdrawer_divider" />
-          <p className="settings_permission_subheading">Dashboard Page</p>
-          <div className="settings_permission_rowcontainer">
-            <Row>
-              {dashboardModulePermissionData.map((item) => {
-                return (
-                  <Col
-                    span={8}
-                    style={{
-                      marginTop: "16px",
-                    }}
-                  >
-                    <Checkbox
-                      className="settings_pageaccess_checkbox"
-                      checked={item.checked}
-                      onChange={(e) => {
-                        const { checked } = e.target;
-                        const updateItem = dashboardModulePermissionData.map(
-                          (i) => {
-                            if (i.permission_id === item.permission_id) {
-                              return { ...i, checked: checked };
-                            } else {
-                              return { ...i };
-                            }
-                          },
-                        );
-                        console.log("updateItem", updateItem);
-                        dispatch(
-                          storeDashboardModulePermissionList(updateItem),
-                        );
-                      }}
-                    >
-                      {item.permission_name}
-                    </Checkbox>{" "}
-                  </Col>
-                );
-              })}
-            </Row>
-          </div>
-          <Divider className="settings_addgroupdrawer_divider" />
-          <p className="settings_permission_subheading">Leads Page</p>
-          <div className="settings_permission_rowcontainer">
-            <Row>
-              {leadsModulePermissionData.map((item) => {
-                return (
-                  <Col
-                    span={8}
-                    style={{
-                      marginTop: "16px",
-                    }}
-                  >
-                    <Checkbox
-                      className="settings_pageaccess_checkbox"
-                      checked={item.checked}
-                      onChange={(e) => {
-                        const { checked } = e.target;
-                        const updateItem = leadsModulePermissionData.map(
-                          (i) => {
-                            if (i.permission_id === item.permission_id) {
-                              return { ...i, checked: checked };
-                            } else {
-                              return { ...i };
-                            }
-                          },
-                        );
-                        console.log("updateItem", updateItem);
-                        dispatch(storeLeadsModulePermissionList(updateItem));
-                      }}
-                    >
-                      {item.permission_name}
-                    </Checkbox>{" "}
-                  </Col>
-                );
-              })}
-            </Row>
-          </div>
+          {permissionDrawerLoading ? (
+            <div className="settings_perm_scroll_area">
+              <div className="settings_perm_body_wrap">
+                {[1, 2, 3, 4, 5].map((block) => (
+                  <div key={block} className="settings_perm_skeleton_card">
+                    <div className="settings_perm_skeleton_header">
+                      <Skeleton.Input
+                        active
+                        size="small"
+                        style={{ width: 150, height: 18 }}
+                      />
+                      <Skeleton.Input
+                        active
+                        size="small"
+                        style={{ width: 70, height: 18 }}
+                      />
+                    </div>
+                    <Row gutter={[12, 12]}>
+                      {[1, 2, 3, 4, 5, 6].map((cell) => (
+                        <Col span={8} key={cell}>
+                          <div className="settings_perm_skeleton_item">
+                            <Skeleton.Avatar
+                              active
+                              size={16}
+                              shape="square"
+                              style={{ borderRadius: 4 }}
+                            />
+                            <Skeleton.Input
+                              active
+                              size="small"
+                              style={{ width: "80%", height: 14 }}
+                            />
+                          </div>
+                        </Col>
+                      ))}
+                    </Row>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="settings_perm_search_bar">
+                <CommonOutlinedInput
+                  label="Search permissions or module..."
+                  width="100%"
+                  height="34px"
+                  labelFontSize="12px"
+                  labelMarginTop="-1px"
+                  value={permissionSearch}
+                  onChange={(e) => setPermissionSearch(e.target.value)}
+                  icon={
+                    permissionSearch ? (
+                      <div
+                        className="users_filter_closeIconContainer"
+                        onClick={() => setPermissionSearch("")}
+                      >
+                        <IoIosClose size={11} />
+                      </div>
+                    ) : (
+                      <CiSearch size={16} />
+                    )
+                  }
+                  style={{
+                    padding: permissionSearch
+                      ? "0px 26px 0px 0px"
+                      : "0px 8px 0px 0px",
+                    background: "#ffffff",
+                  }}
+                />
+              </div>
 
-          <Divider className="settings_addgroupdrawer_divider" />
-          <p className="settings_permission_subheading">Lead Followup Page</p>
-          <div className="settings_permission_rowcontainer">
-            <Row>
-              {leadFollowupModulePermissionData.map((item) => {
-                return (
-                  <Col
-                    span={8}
-                    style={{
-                      marginTop: "16px",
-                    }}
-                  >
-                    <Checkbox
-                      className="settings_pageaccess_checkbox"
-                      checked={item.checked}
-                      onChange={(e) => {
-                        const { checked } = e.target;
-                        const updateItem = leadFollowupModulePermissionData.map(
-                          (i) => {
-                            if (i.permission_id === item.permission_id) {
-                              return { ...i, checked: checked };
-                            } else {
-                              return { ...i };
-                            }
-                          },
-                        );
-                        console.log("updateItem", updateItem);
-                        dispatch(
-                          storeLeadFollowupModulePermissionList(updateItem),
-                        );
-                      }}
-                    >
-                      {item.permission_name}
-                    </Checkbox>{" "}
-                  </Col>
-                );
-              })}
-            </Row>
-          </div>
+              <div className="settings_perm_scroll_area">
+                <div className="settings_perm_body_wrap">
+                  {(() => {
+                    const query = permissionSearch.trim().toLowerCase();
+                    const visibleModules = permissionModules
+                      .map((mod) => {
+                        const moduleMatches = mod.title
+                          .toLowerCase()
+                          .includes(query);
+                        const filteredItems =
+                          !query || moduleMatches
+                            ? mod.items
+                            : mod.items.filter((item) => {
+                                const displayName =
+                                  item.permission_name === "Finance Verify"
+                                    ? "Payment Verify"
+                                    : item.permission_name || "";
+                                return displayName
+                                  .toLowerCase()
+                                  .includes(query);
+                              });
+                        return { ...mod, filteredItems };
+                      })
+                      .filter((mod) => mod.filteredItems.length > 0);
 
-          <Divider className="settings_addgroupdrawer_divider" />
-          <p className="settings_permission_subheading">Bulk Search Page</p>
-          <div className="settings_permission_rowcontainer">
-            <Row>
-              {bulkSearchModulePermissionData.map((item) => {
-                return (
-                  <Col
-                    span={8}
-                    style={{
-                      marginTop: "16px",
-                    }}
-                  >
-                    <Checkbox
-                      className="settings_pageaccess_checkbox"
-                      checked={item.checked}
-                      onChange={(e) => {
-                        const { checked } = e.target;
-                        const updateItem = bulkSearchModulePermissionData.map(
-                          (i) => {
-                            if (i.permission_id === item.permission_id) {
-                              return { ...i, checked: checked };
-                            } else {
-                              return { ...i };
-                            }
-                          },
-                        );
-                        console.log("updateItem", updateItem);
-                        dispatch(
-                          storeBulkSearchModulePermissionList(updateItem),
-                        );
-                      }}
-                    >
-                      {item.permission_name}
-                    </Checkbox>{" "}
-                  </Col>
-                );
-              })}
-            </Row>
-          </div>
+                    if (visibleModules.length === 0) {
+                      return (
+                        <div className="settings_perm_empty_search">
+                          No permissions match "{permissionSearch}"
+                        </div>
+                      );
+                    }
 
-          <Divider className="settings_addgroupdrawer_divider" />
-          <p className="settings_permission_subheading">Admissions Page</p>
-          <div className="settings_permission_rowcontainer">
-            <Row>
-              {admissionsModulePermissionData.map((item, index) => {
-                return (
-                  <Col
-                    span={8}
-                    style={{
-                      marginTop: "16px",
-                    }}
-                  >
-                    <Checkbox
-                      className="settings_pageaccess_checkbox"
-                      checked={item.checked}
-                      onChange={(e) => {
-                        const { checked } = e.target;
-                        const updateItem = admissionsModulePermissionData.map(
-                          (i) => {
-                            if (i.permission_id === item.permission_id) {
-                              return { ...i, checked: checked };
-                            } else {
-                              return { ...i };
-                            }
-                          },
-                        );
-                        console.log("updateItem", updateItem);
-                        dispatch(
-                          storeAdmissionsModulePermissionList(updateItem),
-                        );
-                      }}
-                    >
-                      {item.permission_name}
-                    </Checkbox>{" "}
-                  </Col>
-                );
-              })}
-            </Row>
-          </div>
+                    return visibleModules.map((mod) => {
+                      const totalCount = mod.items.length;
+                      const checkedCount = mod.items.filter(
+                        (i) => i.checked,
+                      ).length;
+                      const allSelected =
+                        totalCount > 0 && checkedCount === totalCount;
+                      const partiallySelected =
+                        checkedCount > 0 && checkedCount < totalCount;
 
-          <Divider className="settings_addgroupdrawer_divider" />
-          <p className="settings_permission_subheading">Post Sale Page</p>
-          <div className="settings_permission_rowcontainer">
-            <Row>
-              {customersModulePermissionData.map((item, index) => {
-                return (
-                  <Col
-                    span={8}
-                    style={{
-                      marginTop: "16px",
-                    }}
-                  >
-                    <Checkbox
-                      className="settings_pageaccess_checkbox"
-                      checked={item.checked}
-                      onChange={(e) => {
-                        const { checked } = e.target;
-                        const updateItem = customersModulePermissionData.map(
-                          (i) => {
-                            if (i.permission_id === item.permission_id) {
-                              return { ...i, checked: checked };
-                            } else {
-                              return { ...i };
-                            }
-                          },
-                        );
-                        console.log("updateItem", updateItem);
-                        dispatch(
-                          storeCustomersModulePermissionList(updateItem),
-                        );
-                      }}
-                    >
-                      {item.permission_name}
-                    </Checkbox>{" "}
-                  </Col>
-                );
-              })}
-            </Row>
-          </div>
+                      return (
+                        <div
+                          key={mod.key}
+                          className="settings_perm_module_card"
+                        >
+                          <div className="settings_perm_module_header">
+                            <div className="settings_perm_module_title_wrap">
+                              <span className="settings_perm_module_accent" />
+                              <span className="settings_perm_module_title">
+                                {mod.title}
+                              </span>
+                              <span
+                                className={`settings_perm_module_count ${
+                                  checkedCount > 0 ? "is-active" : ""
+                                }`}
+                              >
+                                {checkedCount} / {totalCount}
+                              </span>
+                            </div>
 
-          <Divider className="settings_addgroupdrawer_divider" />
-          <p className="settings_permission_subheading">Accounts Page</p>
-          <div className="settings_permission_rowcontainer">
-            <Row>
-              {feesPendingModulePermissionData.map((item, index) => {
-                return (
-                  <Col
-                    span={8}
-                    style={{
-                      marginTop: "16px",
-                    }}
-                  >
-                    <Checkbox
-                      className="settings_pageaccess_checkbox"
-                      checked={item.checked}
-                      onChange={(e) => {
-                        const { checked } = e.target;
-                        const updateItem = feesPendingModulePermissionData.map(
-                          (i) => {
-                            if (i.permission_id === item.permission_id) {
-                              return { ...i, checked: checked };
-                            } else {
-                              return { ...i };
-                            }
-                          },
-                        );
-                        console.log("updateItem", updateItem);
-                        dispatch(
-                          storeFeesPendingModulePermissionList(updateItem),
-                        );
-                      }}
-                    >
-                      {item.permission_name === "Finance Verify"
-                        ? "Payment Verify"
-                        : item.permission_name}
-                    </Checkbox>{" "}
-                  </Col>
-                );
-              })}
-            </Row>
-          </div>
+                            <Checkbox
+                              className="settings_perm_select_all"
+                              checked={allSelected}
+                              indeterminate={partiallySelected}
+                              onChange={(e) => {
+                                const { checked } = e.target;
+                                const updatedList = mod.items.map((i) => ({
+                                  ...i,
+                                  checked,
+                                }));
+                                dispatch(mod.setter(updatedList));
+                              }}
+                            >
+                              Select All
+                            </Checkbox>
+                          </div>
 
-          <Divider className="settings_addgroupdrawer_divider" />
-          <p className="settings_permission_subheading">Server Page</p>
-          <div className="settings_permission_rowcontainer">
-            <Row>
-              {serverModulePermissionData.map((item, index) => {
-                return (
-                  <Col
-                    span={8}
-                    style={{
-                      marginTop: "16px",
-                    }}
-                  >
-                    <Checkbox
-                      className="settings_pageaccess_checkbox"
-                      checked={item.checked}
-                      onChange={(e) => {
-                        const { checked } = e.target;
-                        const updateItem = serverModulePermissionData.map(
-                          (i) => {
-                            if (i.permission_id === item.permission_id) {
-                              return { ...i, checked: checked };
-                            } else {
-                              return { ...i };
-                            }
-                          },
-                        );
-                        console.log("updateItem", updateItem);
-                        dispatch(storeServerModulePermissionList(updateItem));
-                      }}
-                    >
-                      {item.permission_name}
-                    </Checkbox>{" "}
-                  </Col>
-                );
-              })}
-            </Row>
-          </div>
-
-          <Divider className="settings_addgroupdrawer_divider" />
-          <p className="settings_permission_subheading">Placement Page</p>
-          <div className="settings_permission_rowcontainer">
-            <Row>
-              {placementModulePermissionData.map((item, index) => {
-                return (
-                  <Col
-                    span={8}
-                    style={{
-                      marginTop: "16px",
-                    }}
-                  >
-                    <Checkbox
-                      className="settings_pageaccess_checkbox"
-                      checked={item.checked}
-                      onChange={(e) => {
-                        const { checked } = e.target;
-                        const updateItem = placementModulePermissionData.map(
-                          (i) => {
-                            if (i.permission_id === item.permission_id) {
-                              return { ...i, checked: checked };
-                            } else {
-                              return { ...i };
-                            }
-                          },
-                        );
-                        console.log("updateItem", updateItem);
-                        dispatch(
-                          storePlacementModulePermissionList(updateItem),
-                        );
-                      }}
-                    >
-                      {item.permission_name}
-                    </Checkbox>{" "}
-                  </Col>
-                );
-              })}
-            </Row>
-          </div>
-
-          <Divider className="settings_addgroupdrawer_divider" />
-          <p className="settings_permission_subheading">Trainers Page</p>
-          <div className="settings_permission_rowcontainer">
-            <Row>
-              {trainersModulePermissionData.map((item) => {
-                return (
-                  <Col span={8} style={{ marginTop: "16px" }}>
-                    <Checkbox
-                      className="settings_pageaccess_checkbox"
-                      checked={item.checked}
-                      onChange={(e) => {
-                        const { checked } = e.target;
-                        const updateItem = trainersModulePermissionData.map(
-                          (i) => {
-                            if (i.permission_id === item.permission_id) {
-                              return { ...i, checked: checked };
-                            } else {
-                              return { ...i };
-                            }
-                          },
-                        );
-                        console.log("updateItem", updateItem);
-                        dispatch(storeTrainersModulePermissionList(updateItem));
-                      }}
-                    >
-                      {item.permission_name}
-                    </Checkbox>{" "}
-                  </Col>
-                );
-              })}
-            </Row>
-          </div>
-
-          <Divider className="settings_addgroupdrawer_divider" />
-          <p className="settings_permission_subheading">Trainer Payment Page</p>
-          <div className="settings_permission_rowcontainer">
-            <Row>
-              {trainerPaymentModulePermissionData.map((item) => {
-                return (
-                  <Col span={8} style={{ marginTop: "16px" }}>
-                    <Checkbox
-                      className="settings_pageaccess_checkbox"
-                      checked={item.checked}
-                      onChange={(e) => {
-                        const { checked } = e.target;
-                        const updateItem =
-                          trainerPaymentModulePermissionData.map((i) => {
-                            if (i.permission_id === item.permission_id) {
-                              return { ...i, checked: checked };
-                            } else {
-                              return { ...i };
-                            }
-                          });
-                        console.log("updateItem", updateItem);
-                        dispatch(
-                          storeTrainerPaymentModulePermissionList(updateItem),
-                        );
-                      }}
-                    >
-                      {item.permission_name}
-                    </Checkbox>{" "}
-                  </Col>
-                );
-              })}
-            </Row>
-          </div>
-
-          <Divider className="settings_addgroupdrawer_divider" />
-          <p className="settings_permission_subheading">Email Template</p>
-          <div className="settings_permission_rowcontainer">
-            <Row>
-              {emailTemplateModulePermissionData.map((item) => {
-                return (
-                  <Col span={8} style={{ marginTop: "16px" }}>
-                    <Checkbox
-                      className="settings_pageaccess_checkbox"
-                      checked={item.checked}
-                      onChange={(e) => {
-                        const { checked } = e.target;
-                        const updateItem =
-                          emailTemplateModulePermissionData.map((i) => {
-                            if (i.permission_id === item.permission_id) {
-                              return { ...i, checked: checked };
-                            } else {
-                              return { ...i };
-                            }
-                          });
-                        console.log("updateItem", updateItem);
-                        dispatch(
-                          storeEmailTemplateModulePermissionList(updateItem),
-                        );
-                      }}
-                    >
-                      {item.permission_name}
-                    </Checkbox>{" "}
-                  </Col>
-                );
-              })}
-            </Row>
-          </div>
-
-          <Divider className="settings_addgroupdrawer_divider" />
-          <p className="settings_permission_subheading">Reports Page</p>
-          <div className="settings_permission_rowcontainer">
-            <Row>
-              {reportsModulePermissionData.map((item) => {
-                return (
-                  <Col span={8} style={{ marginTop: "16px" }}>
-                    <Checkbox
-                      className="settings_pageaccess_checkbox"
-                      checked={item.checked}
-                      onChange={(e) => {
-                        const { checked } = e.target;
-                        const updateItem = reportsModulePermissionData.map(
-                          (i) => {
-                            if (i.permission_id === item.permission_id) {
-                              return { ...i, checked: checked };
-                            } else {
-                              return { ...i };
-                            }
-                          },
-                        );
-                        console.log("updateItem", updateItem);
-                        dispatch(storeReportsModulePermissionList(updateItem));
-                      }}
-                    >
-                      {item.permission_name}
-                    </Checkbox>{" "}
-                  </Col>
-                );
-              })}
-            </Row>
-          </div>
-
-          <Divider className="settings_addgroupdrawer_divider" />
-          <p className="settings_permission_subheading">Tickets Page</p>
-          <div className="settings_permission_rowcontainer">
-            <Row>
-              {ticketsModulePermissionData.map((item) => {
-                return (
-                  <Col span={8} style={{ marginTop: "16px" }}>
-                    <Checkbox
-                      className="settings_pageaccess_checkbox"
-                      checked={item.checked}
-                      onChange={(e) => {
-                        const { checked } = e.target;
-                        const updateItem = ticketsModulePermissionData.map(
-                          (i) => {
-                            if (i.permission_id === item.permission_id) {
-                              return { ...i, checked: checked };
-                            } else {
-                              return { ...i };
-                            }
-                          },
-                        );
-                        console.log("updateItem", updateItem);
-                        dispatch(storeTicketsModulePermissionList(updateItem));
-                      }}
-                    >
-                      {item.permission_name}
-                    </Checkbox>{" "}
-                  </Col>
-                );
-              })}
-            </Row>
-          </div>
-
-          <Divider className="settings_addgroupdrawer_divider" />
-          <p className="settings_permission_subheading">Settings Page</p>
-          <div className="settings_permission_rowcontainer">
-            <Row>
-              {settingsModulePermissionData.map((item) => {
-                return (
-                  <Col span={8} style={{ marginTop: "16px" }}>
-                    <Checkbox
-                      className="settings_pageaccess_checkbox"
-                      checked={item.checked}
-                      onChange={(e) => {
-                        const { checked } = e.target;
-                        const updateItem = settingsModulePermissionData.map(
-                          (i) => {
-                            if (i.permission_id === item.permission_id) {
-                              return { ...i, checked: checked };
-                            } else {
-                              return { ...i };
-                            }
-                          },
-                        );
-                        console.log("updateItem", updateItem);
-                        dispatch(storeSettingsModulePermissionList(updateItem));
-                      }}
-                    >
-                      {item.permission_name}
-                    </Checkbox>{" "}
-                  </Col>
-                );
-              })}
-            </Row>
-          </div>
-
-          <Divider className="settings_addgroupdrawer_divider" />
-          <p className="settings_permission_subheading">Marketing Page</p>
-          <div className="settings_permission_rowcontainer">
-            <Row>
-              {marketingModulePermissionData.map((item) => {
-                return (
-                  <Col span={8} style={{ marginTop: "16px" }}>
-                    <Checkbox
-                      className="settings_pageaccess_checkbox"
-                      checked={item.checked}
-                      onChange={(e) => {
-                        const { checked } = e.target;
-                        const updateItem = marketingModulePermissionData.map(
-                          (i) => {
-                            if (i.permission_id === item.permission_id) {
-                              return { ...i, checked: checked };
-                            } else {
-                              return { ...i };
-                            }
-                          },
-                        );
-                        console.log("updateItem", updateItem);
-                        dispatch(
-                          storeMarketingModulePermissionList(updateItem),
-                        );
-                      }}
-                    >
-                      {item.permission_name}
-                    </Checkbox>{" "}
-                  </Col>
-                );
-              })}
-            </Row>
-          </div>
-
-          <Divider className="settings_addgroupdrawer_divider" />
-          <p className="settings_permission_subheading">Assessment Page</p>
-          <div className="settings_permission_rowcontainer">
-            <Row>
-              {assessmentModulePermissionData.map((item) => {
-                return (
-                  <Col
-                    span={8}
-                    style={{
-                      marginTop: "16px",
-                    }}
-                  >
-                    <Checkbox
-                      className="settings_pageaccess_checkbox"
-                      checked={item.checked}
-                      onChange={(e) => {
-                        const { checked } = e.target;
-                        const updateItem = assessmentModulePermissionData.map(
-                          (i) => {
-                            if (i.permission_id === item.permission_id) {
-                              return { ...i, checked: checked };
-                            } else {
-                              return { ...i };
-                            }
-                          },
-                        );
-                        console.log("updateItem", updateItem);
-                        dispatch(
-                          storeAssessmentModulePermissionList(updateItem),
-                        );
-                      }}
-                    >
-                      {item.permission_name}
-                    </Checkbox>{" "}
-                  </Col>
-                );
-              })}
-            </Row>
-          </div>
+                          <Row gutter={[12, 10]}>
+                            {mod.filteredItems.map((item) => (
+                              <Col span={8} key={item.permission_id}>
+                                <div
+                                  className={`settings_perm_item_tile ${
+                                    item.checked ? "is-checked" : ""
+                                  }`}
+                                >
+                                  <Checkbox
+                                    className="settings_pageaccess_checkbox"
+                                    checked={item.checked}
+                                    onChange={(e) => {
+                                      const { checked } = e.target;
+                                      const updateItem = mod.items.map((i) =>
+                                        i.permission_id === item.permission_id
+                                          ? { ...i, checked }
+                                          : { ...i },
+                                      );
+                                      dispatch(mod.setter(updateItem));
+                                    }}
+                                  >
+                                    {item.permission_name === "Finance Verify"
+                                      ? "Payment Verify"
+                                      : item.permission_name}
+                                  </Checkbox>
+                                </div>
+                              </Col>
+                            ))}
+                          </Row>
+                        </div>
+                      );
+                    });
+                  })()}
+                </div>
+              </div>
+            </>
+          )}
 
           <div className="leadmanager_tablefiler_footer">
             <div className="leadmanager_submitlead_buttoncontainer">
@@ -2100,6 +1605,7 @@ export default function PageAccess({
                 <Button
                   type="primary"
                   className="settings_permissions_savebutton"
+                  disabled={permissionDrawerLoading}
                   onClick={handleInsertRolePermissions}
                 >
                   Save

@@ -14,13 +14,27 @@ const PageAccessModel = {
   getRoles: async (name) => {
     try {
       const queryParams = [];
-      let getQuery = `SELECT role_id, role_name, background_color, text_color, CASE WHEN is_active = 1 THEN 1 ELSE 0 END AS is_active FROM roles WHERE is_active = 1`;
+      let getQuery = `SELECT
+                        r.role_id,
+                        r.role_name,
+                        r.background_color,
+                        r.text_color,
+                        CASE WHEN r.is_active = 1 THEN 1 ELSE 0 END AS is_active,
+                        COALESCE(rp.permission_count, 0) AS permission_count
+                      FROM roles AS r
+                      LEFT JOIN (
+                        SELECT role_id, COUNT(*) AS permission_count
+                        FROM role_permissions
+                        GROUP BY role_id
+                      ) AS rp ON rp.role_id = r.role_id
+                      WHERE r.is_active = 1`;
 
       if (name) {
-        getQuery += ` AND role_name LIKE '%${name}%'`;
+        getQuery += ` AND r.role_name LIKE ?`;
+        queryParams.push(`%${name}%`);
       }
 
-      getQuery += ` ORDER BY role_id ASC`;
+      getQuery += ` ORDER BY r.role_id ASC`;
       const [result] = await pool.query(getQuery, queryParams);
       return result;
     } catch (error) {

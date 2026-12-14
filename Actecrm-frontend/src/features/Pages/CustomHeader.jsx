@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useEffect, useContext, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { LuMessageCircleMore } from "react-icons/lu";
 import { IoMdNotificationsOutline } from "react-icons/io";
@@ -18,13 +18,14 @@ import {
   Upload,
   Modal,
   Input,
+  Skeleton,
 } from "antd";
 import { FaRegCircleUser } from "react-icons/fa6";
 import { MdOutlineEmail } from "react-icons/md";
 import { PiShareFat } from "react-icons/pi";
 import { GoCopy } from "react-icons/go";
 import GmailIcon from "../../assets/gmail_icon.png";
-import { IoCallOutline } from "react-icons/io5";
+import { IoCallOutline, IoChevronDown } from "react-icons/io5";
 import { FaWhatsapp } from "react-icons/fa";
 import { IoLocationOutline } from "react-icons/io5";
 import { FaRegUser } from "react-icons/fa";
@@ -35,7 +36,7 @@ import { MdAutorenew } from "react-icons/md";
 import { IoFilter } from "react-icons/io5";
 import { FiEyeOff, FiEye } from "react-icons/fi";
 import { RiErrorWarningFill } from "react-icons/ri";
-import { IoIosArrowBack, IoIosArrowForward } from "react-icons/io";
+import { IoIosArrowBack, IoIosArrowForward, IoIosClose } from "react-icons/io";
 import "./styles.css";
 import {
   changePassword,
@@ -82,6 +83,7 @@ export default function CustomHeader() {
   const [userName, setUserName] = useState("");
   const [searchValue, setSearchValue] = useState("");
   const [searchLoading, setSearchLoading] = useState(false);
+  const [courseSearchLoading, setCourseSearchLoading] = useState(false);
   const [filterType, setFilterType] = useState(1);
   const [leadData, setLeadData] = useState([]);
   const [isOpenSearchOptions, setIsOpenSearchOptions] = useState(true);
@@ -96,10 +98,13 @@ export default function CustomHeader() {
   const [isOpenCourseSearchOptions, setIsOpenCourseSearchOptions] =
     useState(true);
   const [sharingItemId, setSharingItemId] = useState(null);
+  const candidateSearchTimerRef = useRef(null);
+  const courseSearchTimerRef = useRef(null);
 
   //notification
   const [isOpenNotificationsDrawer, setIsOpenNotificationsDrawer] =
     useState(false);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [notificationData, setNotificationData] = useState([]);
   const [pagination, setPagination] = useState({
     page: 1,
@@ -263,19 +268,17 @@ export default function CustomHeader() {
     setSearchLoading(true);
     try {
       const response = await globalFilter(searchvalue);
-      console.log("global lead response", response);
       setLeadData(response?.data?.result || []);
     } catch (error) {
       setLeadData([]);
       console.log("get leads error");
     } finally {
-      setTimeout(() => {
-        setSearchLoading(false);
-      }, 300);
+      setSearchLoading(false);
     }
   };
 
   const getCourseData = async (searchvalue) => {
+    setCourseSearchLoading(true);
     const payload = {
       ...(searchvalue && { name: searchvalue }),
     };
@@ -286,37 +289,43 @@ export default function CustomHeader() {
       setCourseData([]);
       console.log("response status error", error);
     } finally {
-      setTimeout(() => {
-        setSearchLoading(false);
-      }, 300);
+      setCourseSearchLoading(false);
     }
   };
 
   const handleSearch = (e) => {
-    setSearchValue(e.target.value);
+    const val = e.target.value;
+    setSearchValue(val);
     setIsOpenSearchOptions(true);
-    setSearchLoading(true);
-    if (e.target.value === "") {
+    if (candidateSearchTimerRef.current) {
+      clearTimeout(candidateSearchTimerRef.current);
+    }
+    if (val.trim() === "") {
       setLeadData([]);
       setSearchLoading(false);
       return;
     }
-    setTimeout(() => {
-      getAllLeadData(e.target.value);
-    }, 300);
+    setSearchLoading(true);
+    candidateSearchTimerRef.current = setTimeout(() => {
+      getAllLeadData(val.trim());
+    }, 350);
   };
 
   const handleCourseSearch = (e) => {
-    setCourseSearchValue(e.target.value);
+    const val = e.target.value;
+    setCourseSearchValue(val);
     setIsOpenCourseSearchOptions(true);
-    setSearchLoading(true);
-    if (e.target.value === "") {
+    if (courseSearchTimerRef.current) {
+      clearTimeout(courseSearchTimerRef.current);
+    }
+    if (val.trim() === "") {
       setCourseData([]);
-      setSearchLoading(false);
+      setCourseSearchLoading(false);
       return;
     }
-    setTimeout(() => {
-      getCourseData(e.target.value);
+    setCourseSearchLoading(true);
+    courseSearchTimerRef.current = setTimeout(() => {
+      getCourseData(val.trim());
     }, 300);
   };
 
@@ -393,6 +402,7 @@ export default function CustomHeader() {
   };
 
   const getNotificationData = async (page_number) => {
+    setNotificationsLoading(true);
     const getLoginUserDetails = localStorage.getItem("loginUserDetails");
     const convertAsJson = JSON.parse(getLoginUserDetails);
     const payload = {
@@ -415,6 +425,8 @@ export default function CustomHeader() {
     } catch (error) {
       setNotificationData([]);
       console.log("notification error", error);
+    } finally {
+      setNotificationsLoading(false);
     }
   };
 
@@ -567,6 +579,7 @@ export default function CustomHeader() {
     setPasswordValidationTrigger(false);
     //notifications
     setIsOpenNotificationsDrawer(false);
+    setNotificationsLoading(false);
     setNotificationData([]);
   };
 
@@ -752,67 +765,58 @@ Course Advisor
     setIsOpenShareModal(false);
   };
 
+  const PAGE_TITLES = {
+    "/dashboard": "Dashboard",
+    "/leads": "Leads",
+    "/leads/add-lead": "Add Lead",
+    "/presales": "Pre Sales",
+    "/accounts": "Accounts",
+    "/lead-followup": "Lead Followup",
+    "/postsales": "Post Sales",
+    "/admissions": "Admissions",
+    "/fee-pending-customers": "Fee Pending Customers",
+    "/batchmanagement": "Batch Management",
+    "/bulk-search": "Bulk Search",
+    "/trainers": "Trainers",
+    "/trainer-payment": "Trainer Payment",
+    "/server": "Server",
+    "/placement": "Placement",
+    "/marketing": "Marketing",
+    "/tickets": "Tickets",
+    "/assessments": "Assessments",
+    "/settings": "Settings",
+    "/reports": "Reports",
+    "/newreports": "Reports",
+  };
+
+  const currentPageTitle = PAGE_TITLES[location.pathname] || "";
+
+  const resolvedProfileImage = loginUserProfileImage
+    ? loginUserProfileImage.startsWith("data:image") ||
+      loginUserProfileImage.startsWith("http")
+      ? loginUserProfileImage
+      : `${import.meta.env.VITE_API_URL}/${loginUserProfileImage}`
+    : "";
+
   return (
     <div className="header_maincontainer">
       <div className="header_innercontainer">
         {/* left div */}
         <div className="header_titleContainer">
-          <p className="header_pagetitle">
-            {location.pathname === "/dashboard"
-              ? "Dashboard"
-              : location.pathname === "/leads"
-                ? "Leads"
-                : location.pathname === "/leads/add-lead"
-                  ? "Add Lead"
-                  : location.pathname === "/presales"
-                    ? "Pre Sales"
-                    : location.pathname === "/accounts"
-                      ? "Accounts"
-                      : location.pathname === "/lead-followup"
-                        ? "Lead Followup"
-                        : location.pathname === "/postsales"
-                          ? "Post Sales"
-                          : location.pathname === "/admissions"
-                            ? "Admissions"
-                            : location.pathname === "/fee-pending-customers"
-                              ? "Fee Pending Customers"
-                              : location.pathname === "/batchmanagement"
-                                ? "Batch Management"
-                                : location.pathname === "/bulk-search"
-                                  ? "Bulk Search"
-                                  : location.pathname === "/trainers"
-                                    ? "Trainers"
-                                    : location.pathname === "/trainer-payment"
-                                      ? "Trainer Payment"
-                                      : location.pathname === "/server"
-                                        ? "Server"
-                                        : location.pathname === "/placement"
-                                          ? "Placement"
-                                          : location.pathname === "/marketing"
-                                            ? "Marketing"
-                                            : location.pathname === "/tickets"
-                                              ? "Tickets"
-                                              : location.pathname ===
-                                                  "/assessments"
-                                                ? "Assessments"
-                                                : location.pathname ===
-                                                    "/settings"
-                                                ? "Settings"
-                                                : location.pathname ===
-                                                      "/reports" ||
-                                                    location.pathname ===
-                                                      "/newreports"
-                                                  ? "Reports"
-                                                  : ""}
-          </p>
+          <span className="header_title_accent" />
+          <div className="header_title_text_group">
+            <p className="header_pagetitle">{currentPageTitle}</p>
+            <span className="header_workspace_pill">ACTE CRM</span>
+          </div>
         </div>
 
         {/* right div */}
-        <div style={{ display: "flex" }}>
+        <div className="header_actions_right">
           <div className="header_searchbar_container">
+            <CiSearch className="header_searchbar_icon" size={16} />
             <input
               className="header_searchbar"
-              placeholder="Fees Search"
+              placeholder="Fees Search..."
               onChange={handleCourseSearch}
               value={courseSearchValue}
               onBlur={() => {
@@ -824,16 +828,31 @@ Course Advisor
                 setIsOpenCourseSearchOptions(true);
               }}
             />
-            <CiSearch className="header_searchbar_icon" />
+            {courseSearchValue && (
+              <button
+                type="button"
+                className="header_search_clear_btn"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  if (courseSearchTimerRef.current) {
+                    clearTimeout(courseSearchTimerRef.current);
+                  }
+                  setCourseSearchValue("");
+                  setCourseData([]);
+                  setCourseSearchLoading(false);
+                }}
+              >
+                <IoIosClose size={14} />
+              </button>
+            )}
             <div
               className={
                 courseSearchValue && isOpenCourseSearchOptions
                   ? "header_search_options_container"
                   : "header_search_options_hidecontainer"
               }
-              // className="header_search_options_container"
             >
-              {searchLoading ? (
+              {courseSearchLoading ? (
                 <div className="header_search_loader_container">
                   <Spin size="small" style={{ paddingTop: "0px" }} />
                 </div>
@@ -1058,10 +1077,11 @@ Course Advisor
             </div>
           </div>
 
-          <div className="header_searchbar_container">
+          <div className="header_searchbar_container header_candidate_search_wrap">
+            <CiSearch className="header_searchbar_icon" size={16} />
             <input
               className="header_searchbar"
-              placeholder="Candidate Search"
+              placeholder="Candidate Search..."
               onChange={handleSearch}
               value={searchValue}
               onBlur={() => {
@@ -1073,11 +1093,27 @@ Course Advisor
                 setIsOpenSearchOptions(true);
               }}
             />
-            <CiSearch className="header_searchbar_icon" />
+            {searchValue && (
+              <button
+                type="button"
+                className="header_search_clear_btn"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  if (candidateSearchTimerRef.current) {
+                    clearTimeout(candidateSearchTimerRef.current);
+                  }
+                  setSearchValue("");
+                  setLeadData([]);
+                  setSearchLoading(false);
+                }}
+              >
+                <IoIosClose size={14} />
+              </button>
+            )}
             <div
               className={
                 searchValue && isOpenSearchOptions
-                  ? "header_search_options_container"
+                  ? "header_search_options_container header_candidate_dropdown"
                   : "header_search_options_hidecontainer"
               }
             >
@@ -1091,20 +1127,30 @@ Course Advisor
                     <>
                       {leadData.map((item, index) => {
                         return (
-                          <React.Fragment key={index}>
-                            <div
-                              onClick={() => {
-                                setIsOpenLeadDetailsDrawer(true);
-                                console.log("global search lead details", item);
-                                fetchLeadDetails(item.id);
-                              }}
-                            >
-                              <p className="header_search_options_name">
-                                {item.name}
-                              </p>
-                              <Divider style={{ margin: 0 }} />
+                          <div
+                            key={item.id || index}
+                            className="header_candidate_option_row"
+                            onClick={() => {
+                              setIsOpenLeadDetailsDrawer(true);
+                              fetchLeadDetails(item.id);
+                            }}
+                          >
+                            <div className="header_candidate_option_top">
+                              <span className="header_search_options_name">
+                                {item.name || "-"}
+                              </span>
+                              {item.lead_status && (
+                                <span className="header_candidate_status_chip">
+                                  {item.lead_status}
+                                </span>
+                              )}
                             </div>
-                          </React.Fragment>
+                            {item.phone && (
+                              <div className="header_candidate_option_sub">
+                                {item.phone}
+                              </div>
+                            )}
+                          </div>
                         );
                       })}
                     </>
@@ -1118,52 +1164,60 @@ Course Advisor
             </div>
           </div>
 
-          <div className="header_profile_container">
-            <div className="header_notificationicon_maincontainer">
-              {/* <div className="header_notificationicon_container">
-                <LuMessageCircleMore size={16} />
-              </div> */}
+          <span className="header_toolbar_divider" />
 
+          <div className="header_profile_container">
+            <Tooltip title="Notifications" placement="bottom">
               <div
                 className="header_notificationicon_container"
-                style={{ cursor: "pointer" }}
                 onClick={() => {
                   setIsOpenNotificationsDrawer(true);
                   getNotificationData(1);
                 }}
               >
-                <IoMdNotificationsOutline size={16} />
+                <IoMdNotificationsOutline size={19} />
 
                 {unreadCount > 0 && (
-                  <div className="header_notification_count_container">
-                    <p>{unreadCount}</p>
-                  </div>
+                  <span className="header_notification_count_container">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
                 )}
               </div>
-            </div>
+            </Tooltip>
 
-            <div style={{ display: "flex", gap: "12px" }}>
-              <div>
-                <p className="header_nametext">{userName}</p>
-                <p className="header_roletext">ACTE</p>
-              </div>
+            <Dropdown
+              menu={{ items: items }}
+              placement="bottomRight"
+              arrow={{ pointAtCenter: true }}
+              trigger={["click"]}
+            >
+              <div className="header_profile_pill">
+                <div className="header_profile_avatar_wrap">
+                  {resolvedProfileImage ? (
+                    <img
+                      src={resolvedProfileImage}
+                      alt={userName}
+                      className="header_profile_avatar_img"
+                    />
+                  ) : (
+                    <div className="header_profileContainer">
+                      <FcManager size={24} />
+                    </div>
+                  )}
+                  <span className="header_profile_online_dot" />
+                </div>
 
-              <div className="header_profileContainer">
-                <Space direction="vertical">
-                  <Space wrap>
-                    <Dropdown
-                      menu={{ items: items }}
-                      placement="bottomLeft"
-                      arrow={{ pointAtCenter: true }}
-                      // popupRender={() => <CustomDropdownContent />}
-                      trigger={["click"]}
-                    >
-                      <FcManager size={32} style={{ cursor: "pointer" }} />
-                    </Dropdown>
-                  </Space>
-                </Space>
+                <div className="header_profile_text_col">
+                  <p className="header_nametext">{userName}</p>
+                  <p className="header_roletext">ACTE</p>
+                </div>
+
+                <IoChevronDown
+                  size={13}
+                  className="header_profile_chevron"
+                />
               </div>
-            </div>
+            </Dropdown>
           </div>
         </div>
       </div>
@@ -1387,7 +1441,7 @@ Course Advisor
                 }}
               >
                 {/* forward */}
-                {pagination.page == 1 ? (
+                {pagination.page == 1 || notificationsLoading ? (
                   <div className="header_notification_disable_arrowbutton">
                     <IoIosArrowBack size={15} />
                   </div>
@@ -1403,7 +1457,8 @@ Course Advisor
                 )}
 
                 {/* backward */}
-                {pagination.page == pagination.totalPages ? (
+                {pagination.page == pagination.totalPages ||
+                notificationsLoading ? (
                   <div className="header_notification_disable_arrowbutton">
                     <IoIosArrowForward size={15} />
                   </div>
@@ -1427,7 +1482,37 @@ Course Advisor
         style={{ position: "relative", paddingBottom: "20px" }}
         className="header_notification_drawer"
       >
-        {notificationData.length >= 1 ? (
+        {notificationsLoading ? (
+          <div className="header_notification_skeleton_list">
+            {[1, 2, 3, 4, 5, 6].map((idx) => (
+              <React.Fragment key={idx}>
+                <div className="header_notification_skeleton_row">
+                  <Skeleton.Avatar active size={42} shape="circle" />
+                  <div className="header_notification_skeleton_body">
+                    <div className="header_notification_skeleton_top">
+                      <Skeleton.Input
+                        active
+                        size="small"
+                        style={{ width: 130, height: 15 }}
+                      />
+                      <Skeleton.Input
+                        active
+                        size="small"
+                        style={{ width: 52, height: 12 }}
+                      />
+                    </div>
+                    <Skeleton
+                      active
+                      title={false}
+                      paragraph={{ rows: 2, width: ["95%", "65%"] }}
+                    />
+                  </div>
+                </div>
+                <Divider className="header_notification_drawer_divider" />
+              </React.Fragment>
+            ))}
+          </div>
+        ) : notificationData.length >= 1 ? (
           <>
             {notificationData.map((item, index) => {
               const message = (() => {

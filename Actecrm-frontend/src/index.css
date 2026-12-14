@@ -83,7 +83,9 @@ button:focus-visible {
 .ant-input {
   font-family: "Poppins", sans-serif !important;
 }
-.ant-input-outlined:not(.ant-input-status-error):not(.ant-input-disabled):hover {
+.ant-input-outlined:not(.ant-input-status-error):not(
+    .ant-input-disabled
+  ):hover {
   border-color: #5b69ca !important;
 }
 .ant-input-outlined:focus-within {
@@ -575,7 +577,7 @@ button:focus-visible {
   padding: 5px 16px;
   border-radius: 7px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   user-select: none;
