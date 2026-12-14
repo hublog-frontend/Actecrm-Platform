@@ -31,6 +31,7 @@ router.post("/addUser", UserController.addUser);
 router.post("/getUsers", verifyToken, UserController.getUsers);
 router.post("/getUsersByRoleId", verifyToken, UserController.getUsersByRoleId);
 router.put("/updateUser", verifyToken, UserController.updateUser);
+router.get("/getUserTrack", verifyToken, UserController.getUserTrack);
 router.put("/changePassword", verifyToken, LoginController.changePassword);
 // User end
 
@@ -998,6 +999,11 @@ router.post(
   "/online-test/attempts/list",
   verifyToken,
   OnlineTestController.getAttempts,
+);
+router.post(
+  "/online-test/attempts/export-qa",
+  verifyToken,
+  OnlineTestController.exportAttemptsQA,
 );
 router.get(
   "/online-test/attempts/:attemptId",

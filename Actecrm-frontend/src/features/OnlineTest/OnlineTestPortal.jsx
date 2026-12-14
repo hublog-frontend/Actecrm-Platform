@@ -20,7 +20,7 @@ import {
   FiSearch,
   FiExternalLink,
   FiClipboard,
-  FiRotateCcw,
+  FiRepeat,
 } from "react-icons/fi";
 import { MdOutlineQuiz } from "react-icons/md";
 import * as XLSX from "xlsx";
@@ -34,12 +34,15 @@ import {
   duplicateTestPaper,
   getAvailableTestsForUser,
   getTestAttemptsList,
+  getTestAttemptDetails,
+  exportTestAttemptsQA,
   grantExtraTestAttempt,
   getUsers,
 } from "../ApiService/action";
 import { CommonMessage } from "../Common/CommonMessage";
 import CommonInputField from "../Common/CommonInputField";
 import CommonSelectField from "../Common/CommonSelectField";
+import CommonMultiSelectField from "../Common/CommonMultiSelectField";
 import CommonTextArea from "../Common/CommonTextArea";
 import CommonTable from "../Common/CommonTable";
 import CommonDeleteModal from "../Common/CommonDeleteModal";
@@ -118,6 +121,7 @@ export default function OnlineTestPortal() {
 
   const [activeTab, setActiveTab] = useState("take_test");
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [exportingExcel, setExportingExcel] = useState(false);
   const [statsLoading, setStatsLoading] = useState(true);
   const [stats, setStats] = useState({
     available_papers: 0,
@@ -174,6 +178,7 @@ export default function OnlineTestPortal() {
     paper_title: "",
     participant_type: "crm_user",
     crm_user_id: "",
+    crm_user_ids: [],
     crm_view_user_id: "",
     participant_phone: "",
     participant_name: "",
@@ -407,6 +412,7 @@ export default function OnlineTestPortal() {
       paper_title: record.paper_title,
       participant_type: record.participant_type,
       crm_user_id: record.crm_user_id ? String(record.crm_user_id) : "",
+      crm_user_ids: record.crm_user_id ? [String(record.crm_user_id)] : [],
       crm_view_user_id: record.crm_view_user_id || "",
       participant_phone: record.participant_phone || "",
       participant_name: record.crm_user_name || record.participant_name || "",
@@ -423,6 +429,7 @@ export default function OnlineTestPortal() {
       paper_title: "",
       participant_type: "crm_user",
       crm_user_id: "",
+      crm_user_ids: [],
       crm_view_user_id: "",
       participant_phone: "",
       participant_name: "",
@@ -437,8 +444,18 @@ export default function OnlineTestPortal() {
       CommonMessage("warning", "Please select a Question Paper");
       return;
     }
-    if (retakeForm.participant_type === "crm_user" && !retakeForm.crm_user_id) {
-      CommonMessage("warning", "Please select a CRM User");
+
+    const selectedCrmUserIds = retakeForm.locked
+      ? retakeForm.crm_user_id
+        ? [retakeForm.crm_user_id]
+        : []
+      : retakeForm.crm_user_ids || [];
+
+    if (
+      retakeForm.participant_type === "crm_user" &&
+      selectedCrmUserIds.length === 0
+    ) {
+      CommonMessage("warning", "Please select at least one CRM User");
       return;
     }
     if (
@@ -451,12 +468,17 @@ export default function OnlineTestPortal() {
 
     setRetakeSaving(true);
     try {
-      await grantExtraTestAttempt({
+      const res = await grantExtraTestAttempt({
         paper_id: Number(retakeForm.paper_id),
         participant_type: retakeForm.participant_type,
         crm_user_id:
+          retakeForm.participant_type === "crm_user" &&
+          selectedCrmUserIds.length === 1
+            ? selectedCrmUserIds[0]
+            : null,
+        crm_user_ids:
           retakeForm.participant_type === "crm_user"
-            ? retakeForm.crm_user_id
+            ? selectedCrmUserIds
             : null,
         participant_phone:
           retakeForm.participant_type === "candidate"
@@ -467,9 +489,13 @@ export default function OnlineTestPortal() {
         granted_by: loginUser?.user_id || null,
         granted_by_name: loginUser?.user_name || "Manager",
       });
+      const count =
+        res?.data?.data?.granted_count || selectedCrmUserIds.length || 1;
       CommonMessage(
         "success",
-        "Extra attempt granted! User can now take the test again.",
+        count > 1
+          ? `Extra attempt granted for ${count} participants!`
+          : "Extra attempt granted! User can now take the test again.",
       );
       setRetakeDrawerOpen(false);
       refreshAll();
@@ -488,47 +514,258 @@ export default function OnlineTestPortal() {
     CommonMessage("success", `${label} copied to clipboard!`);
   };
 
-  const exportAttemptsToExcel = () => {
+  const buildFallbackQAList = async (attemptList) => {
+    const detailsList = await Promise.all(
+      attemptList.map((a) => getTestAttemptDetails(a.id)),
+    );
+    const fallbackRows = [];
+    detailsList.forEach((res) => {
+      const payload = res?.data?.data;
+      const att = payload?.attempt;
+      const secs = payload?.sections || [];
+      if (!att) return;
+      let qCounter = 0;
+      secs.forEach((sec) => {
+        (sec.questions || []).forEach((q) => {
+          qCounter += 1;
+          const opts = q.options || [];
+          let userAnswer = "Not Answered";
+          let expectedAnswer = "-";
+          let answerStatus = "Not Answered";
+
+          if (q.question_type === "mcq") {
+            const selOpt = opts.find(
+              (o) => Number(o.id) === Number(q.selected_option_id),
+            );
+            userAnswer = selOpt ? selOpt.option_text : "Not Answered";
+            expectedAnswer =
+              opts
+                .filter((o) => Number(o.is_correct) === 1)
+                .map((o) => o.option_text)
+                .join(", ") || "-";
+            if (q.selected_option_id) {
+              answerStatus =
+                Number(q.is_correct) === 1 ? "Correct" : "Incorrect";
+            }
+          } else {
+            const writtenText = q.written_answer
+              ? String(q.written_answer).trim()
+              : "";
+            userAnswer = writtenText || "Not Answered";
+            expectedAnswer = q.answer_guideline || "-";
+            if (writtenText) {
+              answerStatus =
+                Number(q.is_evaluated) === 1 ? "Evaluated" : "Pending Review";
+            }
+          }
+
+          fallbackRows.push({
+            attempt_id: att.id,
+            attempt_code: att.attempt_code,
+            paper_title: att.paper_title,
+            test_code: att.test_code,
+            participant_type:
+              att.participant_type === "crm_user"
+                ? "CRM User"
+                : "Interview Candidate",
+            user_id:
+              att.participant_type === "crm_user"
+                ? att.crm_view_user_id || "-"
+                : "-",
+            participant_name:
+              att.participant_type === "crm_user"
+                ? att.crm_user_name || att.participant_name
+                : att.participant_name,
+            branch_name: att.branch_name || "-",
+            mobile_number: att.participant_phone || "-",
+            section_title: sec.title,
+            question_no: `Q${qCounter}`,
+            question_type: q.question_type === "mcq" ? "MCQ" : "Written",
+            question_text: q.question_text,
+            user_answer: userAnswer,
+            correct_or_key: expectedAnswer,
+            answer_status: answerStatus,
+            marks_awarded: Number(q.marks_awarded || 0),
+            max_marks: Number(q.marks || 0),
+            evaluator_comment: q.evaluator_comment || "-",
+          });
+        });
+      });
+    });
+    return fallbackRows;
+  };
+
+  const exportAttemptsToExcel = async () => {
     if (!attempts || attempts.length === 0) {
       CommonMessage("warning", "No submissions to export");
       return;
     }
-    const rows = attempts.map((a) => ({
-      "Attempt Code": a.attempt_code,
-      "Question Paper": a.paper_title,
-      "Test Code": a.test_code,
-      "Participant Type":
-        a.participant_type === "crm_user" ? "CRM User" : "Interview Candidate",
-      "User ID":
-        a.participant_type === "crm_user" ? a.crm_view_user_id || "-" : "-",
-      Name:
-        a.participant_type === "crm_user"
-          ? a.crm_user_name || a.participant_name
-          : a.participant_name,
-      Branch: a.branch_name || "-",
-      "Mobile Number": a.participant_phone || "-",
-      "Applied Position": a.applied_position || "-",
-      Experience: a.experience_years || "-",
-      Answered: `${a.answered_count}/${a.total_questions}`,
-      "MCQ Score": Number(a.mcq_score),
-      "Written Score": Number(a.written_score),
-      "Obtained Marks": Number(a.obtained_marks),
-      "Total Marks": Number(a.total_marks),
-      "Percentage (%)": Number(a.percentage),
-      "Evaluation Status": a.evaluation_status,
-      Result: String(a.result_status).toUpperCase(),
-      "Tab Switches": a.tab_switch_count,
-      "Submitted At": a.submitted_at
-        ? moment(a.submitted_at).format("DD-MM-YYYY hh:mm A")
-        : "-",
-    }));
-    const ws = XLSX.utils.json_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Assessment Results");
-    XLSX.writeFile(
-      wb,
-      `ACTE_Assessment_Results_${moment().format("YYYYMMDD_HHmm")}.xlsx`,
-    );
+    setExportingExcel(true);
+    try {
+      const attemptIds = attempts.map((a) => a.id);
+      let qaList = [];
+      try {
+        const qaRes = await exportTestAttemptsQA({ attempt_ids: attemptIds });
+        qaList = qaRes?.data?.data || [];
+      } catch (qaErr) {
+        if (qaErr?.response?.status === 404) {
+          qaList = await buildFallbackQAList(attempts);
+        } else {
+          throw qaErr;
+        }
+      }
+
+      const qaByAttemptId = new Map();
+      let maxQuestionsInAnyAttempt = 0;
+      qaList.forEach((item) => {
+        const list = qaByAttemptId.get(item.attempt_id) || [];
+        list.push(item);
+        qaByAttemptId.set(item.attempt_id, list);
+        if (list.length > maxQuestionsInAnyAttempt) {
+          maxQuestionsInAnyAttempt = list.length;
+        }
+      });
+
+      const rows = attempts.map((a) => {
+        const baseRow = {
+          "Attempt Code": a.attempt_code,
+          "Question Paper": a.paper_title,
+          "Test Code": a.test_code,
+          "Participant Type":
+            a.participant_type === "crm_user"
+              ? "CRM User"
+              : "Interview Candidate",
+          "User ID":
+            a.participant_type === "crm_user" ? a.crm_view_user_id || "-" : "-",
+          Name:
+            a.participant_type === "crm_user"
+              ? a.crm_user_name || a.participant_name
+              : a.participant_name,
+          Branch: a.branch_name || "-",
+          "Mobile Number": a.participant_phone || "-",
+          "Applied Position": a.applied_position || "-",
+          Experience: a.experience_years || "-",
+          Answered: `${a.answered_count}/${a.total_questions}`,
+          "MCQ Score": Number(a.mcq_score),
+          "Written Score": Number(a.written_score),
+          "Obtained Marks": Number(a.obtained_marks),
+          "Total Marks": Number(a.total_marks),
+          "Percentage (%)": Number(a.percentage),
+          "Evaluation Status": a.evaluation_status,
+          Result: String(a.result_status).toUpperCase(),
+          "Tab Switches": a.tab_switch_count,
+          "Submitted At": a.submitted_at
+            ? moment(a.submitted_at).format("DD-MM-YYYY hh:mm A")
+            : "-",
+        };
+
+        const attemptQAs = qaByAttemptId.get(a.id) || [];
+        for (let i = 0; i < maxQuestionsInAnyAttempt; i += 1) {
+          const qa = attemptQAs[i];
+          const qNum = i + 1;
+          baseRow[`Q${qNum} Question`] = qa ? qa.question_text : "-";
+          baseRow[`Q${qNum} User Answer`] = qa ? qa.user_answer : "-";
+        }
+        return baseRow;
+      });
+
+      const qaRows = qaList.map((item) => ({
+        "Attempt Code": item.attempt_code,
+        "Question Paper": item.paper_title,
+        "Test Code": item.test_code,
+        "Participant Type": item.participant_type,
+        "User ID": item.user_id || "-",
+        Name: item.participant_name,
+        Branch: item.branch_name || "-",
+        "Mobile Number": item.mobile_number || "-",
+        Section: item.section_title,
+        "Q.No": item.question_no,
+        "Question Type": item.question_type,
+        Question: item.question_text,
+        "User Answer": item.user_answer,
+        "Correct Answer / Key Points": item.correct_or_key || "-",
+        "Answer Status": item.answer_status,
+        "Marks Awarded": Number(item.marks_awarded || 0),
+        "Max Marks": Number(item.max_marks || 0),
+        "Evaluator Comment": item.evaluator_comment || "-",
+      }));
+
+      const summaryCols = [
+        { wch: 18 },
+        { wch: 30 },
+        { wch: 18 },
+        { wch: 20 },
+        { wch: 14 },
+        { wch: 22 },
+        { wch: 18 },
+        { wch: 16 },
+        { wch: 20 },
+        { wch: 12 },
+        { wch: 12 },
+        { wch: 12 },
+        { wch: 14 },
+        { wch: 15 },
+        { wch: 13 },
+        { wch: 15 },
+        { wch: 18 },
+        { wch: 12 },
+        { wch: 14 },
+        { wch: 22 },
+      ];
+      for (let i = 0; i < maxQuestionsInAnyAttempt; i += 1) {
+        summaryCols.push({ wch: 42 }, { wch: 42 });
+      }
+
+      const wsSummary = XLSX.utils.json_to_sheet(rows);
+      wsSummary["!cols"] = summaryCols;
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, wsSummary, "Assessment Results");
+
+      const wsQA = XLSX.utils.json_to_sheet(
+        qaRows.length > 0
+          ? qaRows
+          : [
+              {
+                Info: "No questions and answers found for the selected attempts",
+              },
+            ],
+      );
+      wsQA["!cols"] = [
+        { wch: 18 },
+        { wch: 28 },
+        { wch: 16 },
+        { wch: 18 },
+        { wch: 12 },
+        { wch: 20 },
+        { wch: 16 },
+        { wch: 15 },
+        { wch: 24 },
+        { wch: 8 },
+        { wch: 13 },
+        { wch: 46 },
+        { wch: 46 },
+        { wch: 36 },
+        { wch: 16 },
+        { wch: 14 },
+        { wch: 12 },
+        { wch: 28 },
+      ];
+      XLSX.utils.book_append_sheet(wb, wsQA, "Questions & Answers");
+
+      XLSX.writeFile(
+        wb,
+        `ACTE_Assessment_Results_${moment().format("YYYYMMDD_HHmm")}.xlsx`,
+      );
+      CommonMessage("success", "Assessment results & Q&A exported!");
+    } catch (err) {
+      CommonMessage(
+        "error",
+        err?.response?.data?.message || "Failed to export assessment results",
+      );
+    } finally {
+      setExportingExcel(false);
+    }
   };
 
   // ---------------- Question Paper Builder Mode ----------------
@@ -994,7 +1231,7 @@ export default function OnlineTestPortal() {
               <Button
                 size="small"
                 className="ot-table-icon-btn"
-                icon={<FiRotateCcw size={13} />}
+                icon={<FiRepeat size={13} />}
                 onClick={() => openRetakeFromAttempt(r)}
               />
             </Tooltip>
@@ -1305,7 +1542,7 @@ export default function OnlineTestPortal() {
           {canManageAssessments && activeTab === "evaluations" && (
             <Space>
               <Button
-                icon={<FiRotateCcw />}
+                icon={<FiRepeat />}
                 className="ot-btn-outline"
                 onClick={openManualRetakeDrawer}
               >
@@ -1314,6 +1551,7 @@ export default function OnlineTestPortal() {
               <Button
                 icon={<FiDownload />}
                 className="ot-btn-outline"
+                loading={exportingExcel}
                 onClick={exportAttemptsToExcel}
               >
                 Export Excel
@@ -1913,7 +2151,7 @@ export default function OnlineTestPortal() {
             </Button>
             <Button
               type="primary"
-              icon={<FiRotateCcw />}
+              icon={<FiRepeat />}
               loading={retakeSaving}
               className="ot-btn-primary"
               onClick={handleGrantExtraAttempt}
@@ -2016,27 +2254,31 @@ export default function OnlineTestPortal() {
                     participant_type: e.target.value,
                   }))
                 }
+                height={"35px"}
+                labelFontSize={"11px"}
               />
 
               {retakeForm.participant_type === "crm_user" ? (
-                <CommonSelectField
-                  label="Select CRM User"
+                <CommonMultiSelectField
+                  label="Select CRM Users"
                   required
-                  value={retakeForm.crm_user_id}
+                  value={retakeForm.crm_user_ids}
                   options={crmUsersList}
                   onChange={(e) =>
                     setRetakeForm((p) => ({
                       ...p,
-                      crm_user_id: e.target.value,
+                      crm_user_ids: e.target.value,
                     }))
                   }
+                  height={"35px"}
+                  labelFontSize={"11px"}
                 />
               ) : (
                 <CommonInputField
-                  label="Candidate Mobile Number"
+                  label="Candidate Mobile Number(s)"
                   required
                   disableAutoCapitalize={true}
-                  placeholder="Enter candidate mobile number"
+                  placeholder="Enter mobile number (comma-separated for multiple)"
                   value={retakeForm.participant_phone}
                   onChange={(e) =>
                     setRetakeForm((p) => ({
@@ -2044,6 +2286,8 @@ export default function OnlineTestPortal() {
                       participant_phone: e.target.value,
                     }))
                   }
+                  height={"35px"}
+                  labelFontSize={"11px"}
                 />
               )}
             </>
@@ -2058,6 +2302,8 @@ export default function OnlineTestPortal() {
             onChange={(e) =>
               setRetakeForm((p) => ({ ...p, extra_attempts: e.target.value }))
             }
+            height={"35px"}
+            labelFontSize={"11px"}
           />
 
           <CommonTextArea

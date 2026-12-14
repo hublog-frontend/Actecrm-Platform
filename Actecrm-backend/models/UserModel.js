@@ -1,4 +1,141 @@
 const pool = require("../config/dbconfig");
+const moment = require("moment-timezone");
+
+const getIstTimestamp = () =>
+  moment().tz("Asia/Kolkata").format("YYYY-MM-DD HH:mm:ss");
+
+const parseJsonSafe = (value, fallback = []) => {
+  if (Array.isArray(value)) return value;
+  if (!value) return fallback;
+  try {
+    const parsed = JSON.parse(value);
+    return parsed ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const formatTargetMonthLabel = (start, end) => {
+  if (!start || !end) return "";
+  const s = moment(start);
+  const e = moment(end);
+  if (!s.isValid() || !e.isValid()) return "";
+  return `${s.format("MMM YYYY")} - ${e.format("MMM YYYY")}`;
+};
+
+const resolveActorUser = async (actorIdentifier) => {
+  if (!actorIdentifier && actorIdentifier !== 0) return null;
+  const raw = String(actorIdentifier).trim();
+  if (!raw) return null;
+  const numericId = /^\d+$/.test(raw) ? Number(raw) : -1;
+  const [rows] = await pool.query(
+    `SELECT id, user_id, view_user_id, user_name
+     FROM users
+     WHERE id = ? OR user_id = ?
+     LIMIT 1`,
+    [numericId, raw],
+  );
+  return rows[0] || null;
+};
+
+const getBranchLabel = async (branchId) => {
+  if (!branchId) return "";
+  const [rows] = await pool.query(
+    `SELECT b.name AS branch_name, r.name AS region_name
+     FROM branches AS b
+     LEFT JOIN region AS r ON r.id = b.region_id
+     WHERE b.id = ?
+     LIMIT 1`,
+    [branchId],
+  );
+  if (!rows.length) return String(branchId);
+  const { branch_name, region_name } = rows[0];
+  return region_name ? `${branch_name} (${region_name})` : branch_name || "";
+};
+
+const insertUserTrack = async ({
+  user_id,
+  target_id = null,
+  action_type,
+  status,
+  details = null,
+  actor_id = null,
+  updated_at = null,
+}) => {
+  try {
+    const actor = await resolveActorUser(actor_id);
+    const updatedBy = actor
+      ? actor.user_id
+      : actor_id
+        ? String(actor_id)
+        : null;
+    const updatedByName = actor ? actor.user_name || actor.user_id : null;
+    const timestamp = updated_at || getIstTimestamp();
+    const serializedDetails =
+      details === null || details === undefined
+        ? null
+        : typeof details === "string"
+          ? details
+          : JSON.stringify(details);
+
+    await pool.query(
+      `INSERT INTO user_track
+       (user_id, target_id, action_type, status, details, updated_by, updated_by_name, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        String(user_id),
+        target_id || null,
+        action_type,
+        status,
+        serializedDetails,
+        updatedBy,
+        updatedByName,
+        timestamp,
+      ],
+    );
+  } catch (trackError) {
+    console.error("Failed to insert user_track:", trackError.message);
+  }
+};
+
+const normalizeEntityList = (items = [], idKey, nameKey) =>
+  (Array.isArray(items) ? items : [])
+    .filter((item) => item && item[idKey] !== undefined && item[idKey] !== null)
+    .map((item) => ({
+      id: String(item[idKey]),
+      label: item[nameKey] ? String(item[nameKey]) : String(item[idKey]),
+      fullLabel:
+        item[nameKey] && String(item[nameKey]) !== String(item[idKey])
+          ? `${item[idKey]} - ${item[nameKey]}`
+          : String(item[nameKey] || item[idKey]),
+    }));
+
+const diffNamedLists = (prevList, nextList, useFullLabel = false) => {
+  const prevIds = new Set(prevList.map((i) => i.id));
+  const nextIds = new Set(nextList.map((i) => i.id));
+  const changed =
+    prevIds.size !== nextIds.size ||
+    [...prevIds].some((id) => !nextIds.has(id));
+  if (!changed) return null;
+
+  const added = nextList
+    .filter((i) => !prevIds.has(i.id))
+    .map((i) => (useFullLabel ? i.fullLabel : i.label));
+  const removed = prevList
+    .filter((i) => !nextIds.has(i.id))
+    .map((i) => (useFullLabel ? i.fullLabel : i.label));
+
+  return {
+    old_value:
+      prevList.map((i) => (useFullLabel ? i.fullLabel : i.label)).join(", ") ||
+      "-",
+    new_value:
+      nextList.map((i) => (useFullLabel ? i.fullLabel : i.label)).join(", ") ||
+      "-",
+    added,
+    removed,
+  };
+};
 
 const UserModel = {
   addUser: async (
@@ -13,6 +150,7 @@ const UserModel = {
     target_value,
     target_start,
     target_end,
+    actor_id = null,
   ) => {
     try {
       let affectedRows = 0;
@@ -50,6 +188,7 @@ const UserModel = {
 
       const [result] = await pool.query(insertQuery, values);
       affectedRows += result.affectedRows;
+      const insertedUserPk = result.insertId || null;
 
       const [isTargetExists] = await pool.query(
         `SELECT * FROM user_target_master WHERE target_month = CONCAT(DATE_FORMAT(?, '%b %Y'), ' - ', DATE_FORMAT(?, '%b %Y')) AND user_id = ?`,
@@ -139,6 +278,48 @@ const UserModel = {
           ]);
         }
       }
+
+      const branchLabel = await getBranchLabel(branch_id);
+      const roleLabels = normalizeEntityList(roles, "role_id", "role_name")
+        .map((r) => r.label)
+        .join(", ");
+      const assignedLabels = normalizeEntityList(
+        users,
+        "user_id",
+        "user_name",
+      ).map((u) => u.fullLabel);
+      const monthLabel = formatTargetMonthLabel(target_start, target_end);
+
+      const initialFields = [
+        { field: "user_id", label: "User ID", new_value: user_id },
+        { field: "user_name", label: "Profile Name", new_value: user_name },
+        { field: "phone", label: "Mobile Number", new_value: phone || "-" },
+        { field: "branch_id", label: "Branch", new_value: branchLabel || "-" },
+        { field: "roles", label: "Roles", new_value: roleLabels || "-" },
+        {
+          field: "child_users",
+          label: "Assigned Users",
+          new_value: assignedLabels.length ? assignedLabels.join(", ") : "-",
+        },
+        {
+          field: "target_value",
+          label: monthLabel ? `Target (${monthLabel})` : "Target",
+          new_value: String(target_value ?? 0),
+        },
+        { field: "is_active", label: "Status", new_value: "Active" },
+      ];
+
+      await insertUserTrack({
+        user_id,
+        target_id: insertedUserPk,
+        action_type: "CREATED",
+        status: "User Created",
+        details: {
+          summary: "New user account created",
+          changes: initialFields,
+        },
+        actor_id,
+      });
 
       return affectedRows;
     } catch (error) {
@@ -386,16 +567,28 @@ const UserModel = {
     target_end,
     target_value,
     is_active,
+    actor_id = null,
   ) => {
     try {
       let affectedRows = 0;
       const [isIdExists] = await pool.query(
-        `SELECT id FROM users WHERE id = ?`,
+        `SELECT id, user_id, view_user_id, branch_id, user_name, phone, profile_image, password, child_users, roles, is_active FROM users WHERE id = ?`,
         [id],
       );
       if (isIdExists.length <= 0) {
         throw new Error("Invalid Id");
       }
+      const prevUser = isIdExists[0];
+
+      const [prevTargetRows] =
+        target_start && target_end
+          ? await pool.query(
+              `SELECT target_value FROM user_target_master WHERE target_month = CONCAT(DATE_FORMAT(?, '%b %Y'), ' - ', DATE_FORMAT(?, '%b %Y')) AND user_id = ?`,
+              [target_start, target_end, user_id],
+            )
+          : [[]];
+      const prevTargetValue =
+        prevTargetRows.length > 0 ? prevTargetRows[0].target_value : null;
 
       const updateQuery = `UPDATE users SET view_user_id = ?, branch_id = ?, user_name = ?, phone = ?, profile_image = ?, password = ?, child_users = ?, roles = ?, is_active = ? WHERE id = ?`;
       const values = [
@@ -470,15 +663,158 @@ const UserModel = {
         affectedRows += deleteDownline.affectedRows;
       }
 
+      const changes = [];
+      if (String(prevUser.view_user_id || "") !== String(view_user_id || "")) {
+        changes.push({
+          field: "view_user_id",
+          label: "User ID",
+          old_value: prevUser.view_user_id || "-",
+          new_value: view_user_id || "-",
+        });
+      }
+      if (String(prevUser.user_name || "") !== String(user_name || "")) {
+        changes.push({
+          field: "user_name",
+          label: "Profile Name",
+          old_value: prevUser.user_name || "-",
+          new_value: user_name || "-",
+        });
+      }
+      if (String(prevUser.phone || "") !== String(phone || "")) {
+        changes.push({
+          field: "phone",
+          label: "Mobile Number",
+          old_value: prevUser.phone || "-",
+          new_value: phone || "-",
+        });
+      }
+      if (String(prevUser.branch_id ?? "") !== String(branch_id ?? "")) {
+        const [oldBranchLabel, newBranchLabel] = await Promise.all([
+          getBranchLabel(prevUser.branch_id),
+          getBranchLabel(branch_id),
+        ]);
+        changes.push({
+          field: "branch_id",
+          label: "Branch",
+          old_value: oldBranchLabel || "-",
+          new_value: newBranchLabel || "-",
+        });
+      }
+
+      const prevRolesList = normalizeEntityList(
+        parseJsonSafe(prevUser.roles, []),
+        "role_id",
+        "role_name",
+      );
+      const nextRolesList = normalizeEntityList(roles, "role_id", "role_name");
+      const rolesDiff = diffNamedLists(prevRolesList, nextRolesList, false);
+      if (rolesDiff) {
+        changes.push({
+          field: "roles",
+          label: "Roles",
+          ...rolesDiff,
+        });
+      }
+
+      const prevChildList = normalizeEntityList(
+        parseJsonSafe(prevUser.child_users, []),
+        "user_id",
+        "user_name",
+      );
+      const nextChildList = normalizeEntityList(users, "user_id", "user_name");
+      const childDiff = diffNamedLists(prevChildList, nextChildList, true);
+      if (childDiff) {
+        changes.push({
+          field: "child_users",
+          label: "Assigned Users",
+          ...childDiff,
+        });
+      }
+
+      if (Number(prevUser.is_active) !== Number(is_active)) {
+        changes.push({
+          field: "is_active",
+          label: "Status",
+          old_value: Number(prevUser.is_active) === 1 ? "Active" : "In-Active",
+          new_value: Number(is_active) === 1 ? "Active" : "In-Active",
+        });
+      }
+
+      const nextTargetNum = Number(target_value ?? 0);
+      if (
+        target_start &&
+        target_end &&
+        (prevTargetValue === null
+          ? nextTargetNum !== 0
+          : Number(prevTargetValue) !== nextTargetNum)
+      ) {
+        const monthLabel = formatTargetMonthLabel(target_start, target_end);
+        changes.push({
+          field: "target_value",
+          label: monthLabel ? `Target (${monthLabel})` : "Target",
+          old_value: prevTargetValue === null ? "0" : String(prevTargetValue),
+          new_value: String(nextTargetNum),
+        });
+      }
+
+      if (String(prevUser.password || "") !== String(password || "")) {
+        changes.push({
+          field: "password",
+          label: "Password",
+          old_value: "••••••••",
+          new_value: "Changed",
+        });
+      }
+
+      if (
+        String(prevUser.profile_image || "") !== String(profile_image || "")
+      ) {
+        changes.push({
+          field: "profile_image",
+          label: "Profile Photo",
+          old_value: prevUser.profile_image ? "Existing Photo" : "None",
+          new_value: profile_image ? "Updated Photo" : "Removed",
+        });
+      }
+
+      const statusChanged = Number(prevUser.is_active) !== Number(is_active);
+      const trackStatus = statusChanged
+        ? Number(is_active) === 1
+          ? "User Activated"
+          : "User Deactivated"
+        : "User Updated";
+
+      await insertUserTrack({
+        user_id: prevUser.user_id || user_id,
+        target_id: Number(id),
+        action_type: "UPDATED",
+        status: trackStatus,
+        details: {
+          summary:
+            changes.length > 0
+              ? `Updated ${changes.length} field${changes.length > 1 ? "s" : ""}`
+              : "User saved with no field changes",
+          changes,
+        },
+        actor_id,
+      });
+
       return affectedRows;
     } catch (error) {
       throw new Error(error.message);
     }
   },
 
-  setTarget: async (user_ids, target_start, target_end, target_value) => {
+  setTarget: async (
+    user_ids,
+    target_start,
+    target_end,
+    target_value,
+    actor_id = null,
+  ) => {
     try {
       let affectedRows = 0;
+      const monthLabel = formatTargetMonthLabel(target_start, target_end);
       if (user_ids.length > 0 && Array.isArray(user_ids)) {
         await Promise.all(
           user_ids.map(async (item) => {
@@ -486,6 +822,9 @@ const UserModel = {
               `SELECT * FROM user_target_master WHERE target_month = CONCAT(DATE_FORMAT(?, '%b %Y'), ' - ', DATE_FORMAT(?, '%b %Y')) AND user_id = ?`,
               [target_start, target_end, item.user_id],
             );
+
+            const prevTargetVal =
+              isTargetExists.length > 0 ? isTargetExists[0].target_value : null;
 
             if (isTargetExists.length > 0) {
               const [updateTarget] = await pool.query(
@@ -499,6 +838,38 @@ const UserModel = {
                 [item.user_id, target_start, target_end, target_value],
               );
               affectedRows += insertTarget.affectedRows;
+            }
+
+            if (
+              prevTargetVal === null ||
+              Number(prevTargetVal) !== Number(target_value ?? 0)
+            ) {
+              const [targetRows] = await pool.query(
+                `SELECT id FROM users WHERE user_id = ? LIMIT 1`,
+                [item.user_id],
+              );
+              await insertUserTrack({
+                user_id: item.user_id,
+                target_id: targetRows[0]?.id || null,
+                action_type: "TARGET_UPDATED",
+                status:
+                  prevTargetVal === null ? "Target Assigned" : "Target Updated",
+                details: {
+                  summary: monthLabel
+                    ? `Target updated for ${monthLabel}`
+                    : "Target updated",
+                  changes: [
+                    {
+                      field: "target_value",
+                      label: monthLabel ? `Target (${monthLabel})` : "Target",
+                      old_value:
+                        prevTargetVal === null ? "0" : String(prevTargetVal),
+                      new_value: String(target_value ?? 0),
+                    },
+                  ],
+                },
+                actor_id,
+              });
             }
           }),
         );
@@ -1003,6 +1374,57 @@ const UserModel = {
       affectedRows += updateTarget.affectedRows;
 
       return affectedRows;
+    } catch (error) {
+      throw new Error(error.message);
+    }
+  },
+
+  getUserTrack: async ({ id = null, user_id = null }) => {
+    try {
+      const parsedId =
+        id !== null && id !== undefined && id !== "" ? Number(id) : null;
+      const trimmedUserId =
+        user_id !== null &&
+        user_id !== undefined &&
+        String(user_id).trim() !== ""
+          ? String(user_id).trim()
+          : null;
+
+      if (!parsedId && !trimmedUserId) {
+        return [];
+      }
+
+      const [rows] = await pool.query(
+        `SELECT
+           ut.id,
+           ut.user_id,
+           ut.target_id,
+           ut.action_type,
+           ut.status,
+           ut.details,
+           ut.updated_by,
+           COALESCE(actor.view_user_id, ut.updated_by) AS updated_by_view_user_id,
+           COALESCE(actor.user_name, ut.updated_by_name) AS updated_by_name,
+           ut.updated_at,
+           target.user_name AS target_user_name,
+           target.view_user_id AS target_view_user_id
+         FROM user_track AS ut
+         LEFT JOIN users AS actor ON actor.user_id = ut.updated_by
+         LEFT JOIN users AS target ON (ut.target_id IS NOT NULL AND target.id = ut.target_id)
+           OR (ut.target_id IS NULL AND target.user_id = ut.user_id)
+         WHERE (? IS NOT NULL AND ut.target_id = ?)
+            OR (? IS NOT NULL AND ut.user_id = ?)
+         ORDER BY ut.id DESC`,
+        [parsedId, parsedId, trimmedUserId, trimmedUserId],
+      );
+
+      return rows.map((row) => ({
+        ...row,
+        details:
+          typeof row.details === "string"
+            ? parseJsonSafe(row.details, null)
+            : row.details,
+      }));
     } catch (error) {
       throw new Error(error.message);
     }

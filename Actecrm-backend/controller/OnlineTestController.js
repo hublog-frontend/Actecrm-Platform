@@ -406,6 +406,24 @@ const OnlineTestController = {
     }
   },
 
+  exportAttemptsQA: async (req, res) => {
+    try {
+      const ctx = await requireManagePermission(req, res);
+      if (!ctx) return;
+      const { attempt_ids } = req.body || {};
+      const data = await OnlineTestModel.getAttemptsQAExport(attempt_ids);
+      res.status(200).send({
+        message: "Attempt questions and answers fetched successfully",
+        data,
+      });
+    } catch (error) {
+      res.status(500).send({
+        message: "Error exporting attempt questions and answers",
+        details: error.message,
+      });
+    }
+  },
+
   evaluateAttempt: async (req, res) => {
     try {
       const ctx = await requireManagePermission(req, res);

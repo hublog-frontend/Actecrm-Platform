@@ -2490,7 +2490,10 @@ WHERE 1 = 1
       );
       const needsTechJoin = Boolean(search_filter);
 
-      const buildMinimalJoins = ({ forceLead = false, forceCm = false } = {}) => {
+      const buildMinimalJoins = ({
+        forceLead = false,
+        forceCm = false,
+      } = {}) => {
         let j = "";
         if (isUpdatedDate) {
           j += ` LEFT JOIN customer_status_history AS csh ON csh.id = c.latest_status_history_id`;
@@ -2519,7 +2522,11 @@ WHERE 1 = 1
                           FROM customers AS c
                           ${buildMinimalJoins()}
                           WHERE 1 = 1 ${baseWhere} ${statusWhere} ${searchWhere}`;
-      const countQueryParams = [...baseParams, ...statusParams, ...searchParams];
+      const countQueryParams = [
+        ...baseParams,
+        ...statusParams,
+        ...searchParams,
+      ];
 
       const cmCondition = bucket ? ` AND cm.name = '${bucket}'` : "";
       const getCountQuery = `SELECT

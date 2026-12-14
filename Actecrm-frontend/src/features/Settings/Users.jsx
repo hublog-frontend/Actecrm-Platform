@@ -66,6 +66,8 @@ import EllipsisTooltip from "../Common/EllipsisTooltip";
 import PrismaZoom from "react-prismazoom";
 import CommonSelectField from "../Common/CommonSelectField";
 import CommonMultiSelectField from "../Common/CommonMultiSelectField";
+import { PiClockCounterClockwiseBold } from "react-icons/pi";
+import UserTrackDrawer from "./UserTrackDrawer";
 
 const { Dragger } = Upload;
 
@@ -157,6 +159,8 @@ export default function Users({
   const [assignTargetValueError, setAssignTargetValueError] = useState("");
   const [targetLoader, setTargetLoader] = useState(false);
   const [activeStatus, setActiveStatus] = useState("Active");
+  const [isOpenTrackDrawer, setIsOpenTrackDrawer] = useState(false);
+  const [trackUser, setTrackUser] = useState(null);
 
   const columns = [
     {
@@ -414,19 +418,28 @@ export default function Users({
       dataIndex: "action",
       width: 100,
       fixed: "right",
-      hidden: !["Update User", "Delete User"].some((p) =>
-        permissions.includes(p),
-      ),
       render: (text, record) => {
         return (
           <div className="trainers_actionbuttonContainer">
             {permissions.includes("Update User") && (
-              <AiOutlineEdit
+              <Tooltip title="Edit User">
+                <AiOutlineEdit
+                  size={18}
+                  className="trainers_action_icons"
+                  onClick={() => handleEdit(record)}
+                />
+              </Tooltip>
+            )}
+            <Tooltip title="User Track History">
+              <PiClockCounterClockwiseBold
                 size={18}
                 className="trainers_action_icons"
-                onClick={() => handleEdit(record)}
+                onClick={() => {
+                  setTrackUser(record);
+                  setIsOpenTrackDrawer(true);
+                }}
               />
-            )}
+            </Tooltip>
           </div>
         );
       },
@@ -1832,6 +1845,15 @@ export default function Users({
           </PrismaZoom>
         </div>
       </Modal>
+
+      <UserTrackDrawer
+        isOpen={isOpenTrackDrawer}
+        onClose={() => {
+          setIsOpenTrackDrawer(false);
+          setTrackUser(null);
+        }}
+        user={trackUser}
+      />
     </div>
   );
 }

@@ -131,6 +131,15 @@ export const setUserTarget = async (payload) => {
     throw error;
   }
 };
+
+export const getUserTrack = async (params) => {
+  try {
+    const response = await api.get("/api/getUserTrack", { params });
+    return response;
+  } catch (error) {
+    throw error;
+  }
+};
 // region and branch api's
 export const createRegion = async (payload) => {
   try {
@@ -2904,6 +2913,14 @@ export const getAvailableTestsForUser = async (crmUserId) => {
 export const getTestAttemptsList = async (payload = {}) => {
   try {
     return await api.post(`/api/online-test/attempts/list`, payload);
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const exportTestAttemptsQA = async (payload = {}) => {
+  try {
+    return await api.post(`/api/online-test/attempts/export-qa`, payload);
   } catch (error) {
     throw error;
   }

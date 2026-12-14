@@ -16,6 +16,7 @@ export default function CommonAntdMultiSelect({
   defaultValue,
   allSelectLabel = "All",
 }) {
+  const [searchText, setSearchText] = React.useState("");
   const allValues = options.map(
     (item) => item.user_id ?? item.role_id ?? item.id,
   );
@@ -66,6 +67,12 @@ export default function CommonAntdMultiSelect({
         disabled={disabled}
         allowClear
         showSearch
+        autoClearSearchValue={false}
+        searchValue={searchText}
+        onSearch={(val) => setSearchText(val)}
+        onDropdownVisibleChange={(open) => {
+          if (!open) setSearchText("");
+        }}
         value={value} // Only real selected values
         defaultValue={defaultValue}
         loading={loading}

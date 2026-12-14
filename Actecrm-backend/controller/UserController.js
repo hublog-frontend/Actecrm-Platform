@@ -1,6 +1,22 @@
 const { request, response } = require("express");
+const jwt = require("jsonwebtoken");
 const userModel = require("../models/UserModel");
 const socketService = require("../services/SocketService");
+
+const getActorIdFromRequest = (req) => {
+  if (req.user?.id) return req.user.id;
+  const authHeader = req.headers?.authorization;
+  const token = authHeader && authHeader.split(" ")[1];
+  if (token && process.env.JWT_SECRET) {
+    try {
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      if (decoded?.id) return decoded.id;
+    } catch {
+      // Ignore invalid optional token on unauthenticated endpoints
+    }
+  }
+  return req.body?.updated_by || null;
+};
 
 const addUser = async (request, response) => {
   const {
@@ -22,8 +38,9 @@ const addUser = async (request, response) => {
     });
   }
 
-  const formattedUsers = Array.isArray(users) ? users : [users];
-  const formattedRoles = Array.isArray(roles) ? roles : [roles];
+  const formattedUsers = Array.isArray(users) ? users.filter(Boolean) : users ? [users] : [];
+  const formattedRoles = Array.isArray(roles) ? roles.filter(Boolean) : roles ? [roles] : [];
+  const actorId = getActorIdFromRequest(request);
   try {
     const result = await userModel.addUser(
       user_id,
@@ -37,6 +54,7 @@ const addUser = async (request, response) => {
       target_value,
       target_start,
       target_end,
+      actorId,
     );
     response.status(201).json({
       message: "User addedd successfully",
@@ -119,8 +137,9 @@ const updateUser = async (request, response) => {
     target_value,
     is_active,
   } = request.body;
-  const formattedUsers = Array.isArray(users) ? users : [users];
-  const formattedRoles = Array.isArray(roles) ? roles : [roles];
+  const formattedUsers = Array.isArray(users) ? users.filter(Boolean) : users ? [users] : [];
+  const formattedRoles = Array.isArray(roles) ? roles.filter(Boolean) : roles ? [roles] : [];
+  const actorId = getActorIdFromRequest(request);
   try {
     const users = await userModel.updateUser(
       id,
@@ -137,6 +156,7 @@ const updateUser = async (request, response) => {
       target_end,
       target_value,
       is_active,
+      actorId,
     );
 
     // Automatically logout all connected sessions when user is inactive
@@ -158,12 +178,14 @@ const updateUser = async (request, response) => {
 
 const setTarget = async (request, response) => {
   const { user_ids, target_start, target_end, target_value } = request.body;
+  const actorId = getActorIdFromRequest(request);
   try {
     const result = await userModel.setTarget(
       user_ids,
       target_start,
       target_end,
       target_value,
+      actorId,
     );
     response.status(200).json({
       message: "Target updated successfully",
@@ -387,12 +409,29 @@ const updateBranches = async (request, response) => {
   }
 };
 
+const getUserTrack = async (request, response) => {
+  const { id, user_id } = request.query;
+  try {
+    const result = await userModel.getUserTrack({ id, user_id });
+    response.status(200).json({
+      message: "User track fetched successfully",
+      data: result,
+    });
+  } catch (error) {
+    response.status(500).json({
+      message: "Error while fetching user track",
+      details: error.message,
+    });
+  }
+};
+
 module.exports = {
   addUser,
   getUsers,
   getUsersByRoleId,
   updateUser,
   setTarget,
+  getUserTrack,
   getAllDownlines,
   getAllUpline,
   checkUserExists,

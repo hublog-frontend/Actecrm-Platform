@@ -1724,6 +1724,187 @@ const OnlineTestModel = {
     }));
   },
 
+  getAttemptsQAExport: async (attemptIds = []) => {
+    const cleanIds = Array.isArray(attemptIds)
+      ? [...new Set(attemptIds.map(Number).filter((n) => Number.isInteger(n) && n > 0))]
+      : [];
+    if (cleanIds.length === 0) return [];
+
+    const idPlaceholders = cleanIds.map(() => "?").join(", ");
+    const [attempts] = await pool.query(
+      `SELECT
+        a.id, a.attempt_code, a.paper_id, a.participant_type,
+        a.crm_user_id, a.participant_name, a.participant_phone,
+        p.title AS paper_title, p.test_code,
+        u.view_user_id AS crm_view_user_id, u.user_name AS crm_user_name,
+        CASE
+          WHEN a.participant_type = 'crm_user' THEN COALESCE(ub.name, cb.name, a.branch_name)
+          ELSE COALESCE(cb.name, a.branch_name)
+        END AS resolved_branch_name
+       FROM test_attempts a
+       INNER JOIN test_papers p ON p.id = a.paper_id
+       LEFT JOIN users u ON u.user_id = a.crm_user_id AND a.participant_type = 'crm_user'
+       LEFT JOIN branches ub ON ub.id = u.branch_id
+       LEFT JOIN branches cb ON cb.id = a.branch_id
+       WHERE a.id IN (${idPlaceholders})
+       ORDER BY FIELD(a.id, ${idPlaceholders})`,
+      [...cleanIds, ...cleanIds],
+    );
+
+    if (attempts.length === 0) return [];
+
+    const paperIds = [...new Set(attempts.map((a) => a.paper_id))];
+    const [[sections], [questions], [answers]] = await Promise.all([
+      pool.query(
+        `SELECT id, paper_id, title, section_order
+         FROM test_sections
+         WHERE paper_id IN (?)
+         ORDER BY paper_id ASC, section_order ASC, id ASC`,
+        [paperIds],
+      ),
+      pool.query(
+        `SELECT id, paper_id, section_id, question_type, question_text,
+                marks, answer_guideline, question_order
+         FROM test_questions
+         WHERE paper_id IN (?)
+         ORDER BY paper_id ASC, section_id ASC, question_order ASC, id ASC`,
+        [paperIds],
+      ),
+      pool.query(
+        `SELECT attempt_id, question_id, selected_option_id, written_answer,
+                is_correct, max_marks, marks_awarded, evaluator_comment, is_evaluated
+         FROM test_attempt_answers
+         WHERE attempt_id IN (?)`,
+        [cleanIds],
+      ),
+    ]);
+
+    const questionIds = questions.map((q) => q.id);
+    const optionsByQuestion = new Map();
+    if (questionIds.length > 0) {
+      const [options] = await pool.query(
+        `SELECT id, question_id, option_text, is_correct, option_order
+         FROM test_question_options
+         WHERE question_id IN (?)
+         ORDER BY option_order ASC, id ASC`,
+        [questionIds],
+      );
+      for (const opt of options) {
+        let list = optionsByQuestion.get(opt.question_id);
+        if (!list) {
+          list = [];
+          optionsByQuestion.set(opt.question_id, list);
+        }
+        list.push(opt);
+      }
+    }
+
+    const sectionsByPaper = new Map();
+    for (const sec of sections) {
+      let list = sectionsByPaper.get(sec.paper_id);
+      if (!list) {
+        list = [];
+        sectionsByPaper.set(sec.paper_id, list);
+      }
+      list.push(sec);
+    }
+
+    const questionsBySection = new Map();
+    for (const q of questions) {
+      let list = questionsBySection.get(q.section_id);
+      if (!list) {
+        list = [];
+        questionsBySection.set(q.section_id, list);
+      }
+      list.push(q);
+    }
+
+    const answersByAttemptQuestion = new Map();
+    for (const ans of answers) {
+      answersByAttemptQuestion.set(`${ans.attempt_id}:${ans.question_id}`, ans);
+    }
+
+    const exportRows = [];
+    for (const a of attempts) {
+      const paperSections = sectionsByPaper.get(a.paper_id) || [];
+      let qCounter = 0;
+
+      for (const sec of paperSections) {
+        const secQuestions = questionsBySection.get(sec.id) || [];
+        for (const q of secQuestions) {
+          qCounter += 1;
+          const ans = answersByAttemptQuestion.get(`${a.id}:${q.id}`);
+          const opts = optionsByQuestion.get(q.id) || [];
+
+          let userAnswer = "";
+          let expectedAnswer = "";
+          let answerStatus = "Not Answered";
+
+          if (q.question_type === "mcq") {
+            const selectedOpt = opts.find(
+              (o) => Number(o.id) === Number(ans?.selected_option_id),
+            );
+            userAnswer = selectedOpt ? selectedOpt.option_text : "Not Answered";
+            expectedAnswer = opts
+              .filter((o) => Number(o.is_correct) === 1)
+              .map((o) => o.option_text)
+              .join(", ");
+
+            if (ans?.selected_option_id) {
+              answerStatus =
+                Number(ans.is_correct) === 1 ? "Correct" : "Incorrect";
+            }
+          } else {
+            const writtenText = ans?.written_answer
+              ? String(ans.written_answer).trim()
+              : "";
+            userAnswer = writtenText || "Not Answered";
+            expectedAnswer = q.answer_guideline || "-";
+            if (writtenText) {
+              answerStatus =
+                Number(ans?.is_evaluated) === 1
+                  ? "Evaluated"
+                  : "Pending Review";
+            }
+          }
+
+          exportRows.push({
+            attempt_id: a.id,
+            attempt_code: a.attempt_code,
+            paper_title: a.paper_title,
+            test_code: a.test_code,
+            participant_type:
+              a.participant_type === "crm_user"
+                ? "CRM User"
+                : "Interview Candidate",
+            user_id:
+              a.participant_type === "crm_user"
+                ? a.crm_view_user_id || "-"
+                : "-",
+            participant_name:
+              a.participant_type === "crm_user"
+                ? a.crm_user_name || a.participant_name
+                : a.participant_name,
+            branch_name: a.resolved_branch_name || "-",
+            mobile_number: a.participant_phone || "-",
+            section_title: sec.title,
+            question_no: `Q${qCounter}`,
+            question_type: q.question_type === "mcq" ? "MCQ" : "Written",
+            question_text: q.question_text,
+            user_answer: userAnswer,
+            correct_or_key: expectedAnswer || "-",
+            answer_status: answerStatus,
+            marks_awarded: Number(ans?.marks_awarded || 0),
+            max_marks: Number(ans?.max_marks || q.marks || 0),
+            evaluator_comment: ans?.evaluator_comment || "-",
+          });
+        }
+      }
+    }
+
+    return exportRows;
+  },
+
   // Get Full Attempt Details for Evaluation & Answer Sheet Review
   getAttemptDetails: async (
     attemptId,
@@ -1946,13 +2127,15 @@ const OnlineTestModel = {
     }
   },
 
-  // Manager Grant Extra Attempt / Retake (e.g., technical issue or manager approval)
+  // Manager Grant Extra Attempt / Retake (supports single or multiple participants)
   grantExtraAttempt: async (data) => {
     const {
       paper_id,
       participant_type,
       crm_user_id = null,
+      crm_user_ids = null,
       participant_phone = null,
+      participant_phones = null,
       extra_attempts = 1,
       reason = null,
       granted_by = null,
@@ -1965,65 +2148,143 @@ const OnlineTestModel = {
     }
 
     const cleanExtra = Math.max(1, Number(extra_attempts) || 1);
-    const normalizedPhone = normalizePhone(participant_phone);
+    const cleanReason = reason ? reason.trim() : null;
+    const nowIST = getISTDateTime();
 
-    if (participant_type === "crm_user" && !crm_user_id) {
-      throw new Error("CRM User ID is required");
+    if (participant_type === "crm_user") {
+      const targetUserIds = Array.isArray(crm_user_ids) && crm_user_ids.length > 0
+        ? [...new Set(crm_user_ids.map((id) => String(id).trim()).filter(Boolean))]
+        : crm_user_id
+          ? [String(crm_user_id).trim()]
+          : [];
+
+      if (targetUserIds.length === 0) {
+        throw new Error("Please select at least one CRM User");
+      }
+
+      const insertedIds = [];
+      for (const targetUserId of targetUserIds) {
+        // Close any stuck in_progress attempts so the participant starts fresh
+        const [stuckRows] = await pool.query(
+          `SELECT id FROM test_attempts
+           WHERE paper_id = ? AND participant_type = 'crm_user' AND crm_user_id = ? AND status = 'in_progress'`,
+          [paper_id, targetUserId],
+        );
+
+        for (const row of stuckRows) {
+          await OnlineTestModel.submitAttempt({
+            attempt_id: row.id,
+            auto_submitted: true,
+            time_taken_seconds: 0,
+            answers: [],
+          });
+        }
+
+        const [insertRes] = await pool.query(
+          `INSERT INTO test_attempt_overrides (
+            paper_id, participant_type, crm_user_id, participant_phone,
+            extra_attempts, reason, granted_by, granted_by_name, created_at
+          ) VALUES (?, 'crm_user', ?, NULL, ?, ?, ?, ?, ?)`,
+          [
+            paper_id,
+            targetUserId,
+            cleanExtra,
+            cleanReason,
+            granted_by || null,
+            granted_by_name || null,
+            nowIST,
+          ],
+        );
+        insertedIds.push(insertRes.insertId);
+      }
+
+      const totalExtra =
+        targetUserIds.length === 1
+          ? await OnlineTestModel._getExtraAttemptsCount(
+              paper_id,
+              "crm_user",
+              targetUserIds[0],
+              null,
+            )
+          : cleanExtra;
+
+      return {
+        id: insertedIds[0],
+        ids: insertedIds,
+        granted_count: targetUserIds.length,
+        total_extra_granted: totalExtra,
+      };
     }
+
+    // Candidate flow (supports single or comma-separated / array of phone numbers)
+    const rawPhones =
+      Array.isArray(participant_phones) && participant_phones.length > 0
+        ? participant_phones
+        : String(participant_phone || "")
+            .split(",")
+            .map((p) => p.trim())
+            .filter(Boolean);
+
+    const targetPhones = [
+      ...new Set(rawPhones.map((p) => normalizePhone(p)).filter(Boolean)),
+    ];
+
     if (
-      participant_type === "candidate" &&
-      (!normalizedPhone || normalizedPhone.length < 10)
+      targetPhones.length === 0 ||
+      targetPhones.some((p) => p.length < 10)
     ) {
       throw new Error("Valid Candidate Mobile Number is required");
     }
 
-    // Close any stuck in_progress attempts so the participant starts fresh
-    const [stuckRows] = await pool.query(
-      participant_type === "crm_user"
-        ? `SELECT id FROM test_attempts WHERE paper_id = ? AND participant_type = 'crm_user' AND crm_user_id = ? AND status = 'in_progress'`
-        : `SELECT id FROM test_attempts WHERE paper_id = ? AND participant_type = 'candidate' AND ${phoneNormalizeSql("participant_phone")} = ? AND status = 'in_progress'`,
-      [
-        paper_id,
-        participant_type === "crm_user" ? String(crm_user_id) : normalizedPhone,
-      ],
-    );
+    const insertedIds = [];
+    for (const phone of targetPhones) {
+      const [stuckRows] = await pool.query(
+        `SELECT id FROM test_attempts
+         WHERE paper_id = ? AND participant_type = 'candidate' AND ${phoneNormalizeSql("participant_phone")} = ? AND status = 'in_progress'`,
+        [paper_id, phone],
+      );
 
-    for (const row of stuckRows) {
-      await OnlineTestModel.submitAttempt({
-        attempt_id: row.id,
-        auto_submitted: true,
-        time_taken_seconds: 0,
-        answers: [],
-      });
+      for (const row of stuckRows) {
+        await OnlineTestModel.submitAttempt({
+          attempt_id: row.id,
+          auto_submitted: true,
+          time_taken_seconds: 0,
+          answers: [],
+        });
+      }
+
+      const [insertRes] = await pool.query(
+        `INSERT INTO test_attempt_overrides (
+          paper_id, participant_type, crm_user_id, participant_phone,
+          extra_attempts, reason, granted_by, granted_by_name, created_at
+        ) VALUES (?, 'candidate', NULL, ?, ?, ?, ?, ?, ?)`,
+        [
+          paper_id,
+          phone,
+          cleanExtra,
+          cleanReason,
+          granted_by || null,
+          granted_by_name || null,
+          nowIST,
+        ],
+      );
+      insertedIds.push(insertRes.insertId);
     }
 
-    const [insertRes] = await pool.query(
-      `INSERT INTO test_attempt_overrides (
-        paper_id, participant_type, crm_user_id, participant_phone,
-        extra_attempts, reason, granted_by, granted_by_name, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        paper_id,
-        participant_type,
-        participant_type === "crm_user" ? String(crm_user_id) : null,
-        participant_type === "candidate" ? normalizedPhone : null,
-        cleanExtra,
-        reason ? reason.trim() : null,
-        granted_by || null,
-        granted_by_name || null,
-        getISTDateTime(),
-      ],
-    );
-
-    const totalExtra = await OnlineTestModel._getExtraAttemptsCount(
-      paper_id,
-      participant_type,
-      crm_user_id,
-      normalizedPhone,
-    );
+    const totalExtra =
+      targetPhones.length === 1
+        ? await OnlineTestModel._getExtraAttemptsCount(
+            paper_id,
+            "candidate",
+            null,
+            targetPhones[0],
+          )
+        : cleanExtra;
 
     return {
-      id: insertRes.insertId,
+      id: insertedIds[0],
+      ids: insertedIds,
+      granted_count: targetPhones.length,
       total_extra_granted: totalExtra,
     };
   },
