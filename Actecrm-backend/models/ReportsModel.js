@@ -3626,6 +3626,67 @@ const ReportModel = {
       }
       userDirectoryQuery += ` ORDER BY aur1.id, aub1.id, u.user_id`;
 
+      // 8. Active Lead Sources & Sub-Sources Master (lead_type -> lead_sub_category)
+      const sourceMasterQuery = `
+        SELECT
+          lt.id AS source_id,
+          lt.name AS source_name,
+          lsc.id AS sub_source_id,
+          lsc.sub_category AS sub_source_name
+        FROM lead_type AS lt
+        LEFT JOIN lead_sub_category AS lsc
+          ON lsc.category_id = lt.id
+          AND lsc.is_active = 1
+        WHERE lt.is_active = 1
+        ORDER BY lt.id, lsc.id
+      `;
+
+      // 9. Source & Sub-Source Wise Leads (Region -> Branch hierarchy)
+      const sourceWiseQueryParams = hasDateRange ? [start_date, end_date] : [];
+      let sourceWiseQuery = `
+        SELECT
+          aur.id AS region_id,
+          aur.name AS region_name,
+          aub.id AS branch_id,
+          aub.name AS branch_name,
+          lt.id AS source_id,
+          lsc.id AS sub_source_id,
+          COUNT(*) AS leads_count
+        FROM lead_master AS l
+        INNER JOIN lead_type AS lt
+          ON lt.id = l.lead_type_id
+          AND lt.is_active = 1
+        LEFT JOIN lead_sub_category AS lsc
+          ON lsc.id = l.lead_sub_source
+          AND lsc.category_id = lt.id
+          AND lsc.is_active = 1
+        LEFT JOIN users AS au ON au.user_id = l.assigned_to
+        LEFT JOIN branches AS aub ON aub.id = au.branch_id
+        LEFT JOIN region AS aur ON aur.id = aub.region_id
+        WHERE ${dateFilterCreated}
+      `;
+      sourceWiseQuery = appendUserBranchRegion(
+        sourceWiseQuery,
+        sourceWiseQueryParams,
+        {
+          withReassignAck: true,
+        },
+      );
+      sourceWiseQuery += `
+        GROUP BY
+          aur.id,
+          aur.name,
+          aub.id,
+          aub.name,
+          lt.id,
+          lsc.id
+        ORDER BY
+          aur.id,
+          aub.id,
+          lt.id,
+          lsc.id
+      `;
+
       const [
         [createdBucketRes],
         [followupActionRes],
@@ -3635,6 +3696,8 @@ const ReportModel = {
         [consignedResult],
         [userWiseRows],
         [userDirectoryRows],
+        [sourceMasterRows],
+        [sourceWiseRows],
       ] = await Promise.all([
         pool.query(createdBucketQuery, createdBucketParams),
         pool.query(followupActionQuery, followupActionParams),
@@ -3644,6 +3707,8 @@ const ReportModel = {
         pool.query(consignedQuery, consignedParam),
         pool.query(userWiseQuery, userWiseQueryParams),
         pool.query(userDirectoryQuery, userDirectoryParams),
+        pool.query(sourceMasterQuery),
+        pool.query(sourceWiseQuery, sourceWiseQueryParams),
       ]);
 
       const bucketRow = createdBucketRes[0] || {};
@@ -3845,6 +3910,165 @@ const ReportModel = {
 
       const followupsNewResult = buildFollowupsNewHierarchy();
 
+      const buildSourceCountsNewHierarchy = () => {
+        const sourceTemplateMap = new Map();
+        for (const row of sourceMasterRows) {
+          const sourceId = Number(row.source_id);
+          if (!sourceTemplateMap.has(sourceId)) {
+            sourceTemplateMap.set(sourceId, {
+              source_id: sourceId,
+              source_name: row.source_name,
+              sub_sources: [],
+            });
+          }
+          if (row.sub_source_id != null) {
+            sourceTemplateMap.get(sourceId).sub_sources.push({
+              sub_source_id: Number(row.sub_source_id),
+              sub_source_name: row.sub_source_name,
+            });
+          }
+        }
+        const sourceTemplates = [...sourceTemplateMap.values()];
+
+        const createSourceTracker = () => {
+          const sourceMap = new Map();
+          for (const tpl of sourceTemplates) {
+            const subSourceMap = new Map();
+            for (const sub of tpl.sub_sources) {
+              subSourceMap.set(sub.sub_source_id, {
+                sub_source_id: sub.sub_source_id,
+                sub_source_name: sub.sub_source_name,
+                leads_count: 0,
+              });
+            }
+            sourceMap.set(tpl.source_id, {
+              source_id: tpl.source_id,
+              source_name: tpl.source_name,
+              leads_count: 0,
+              subSourceMap,
+            });
+          }
+          return sourceMap;
+        };
+
+        const incrementSourceTracker = (
+          sourceMap,
+          sourceId,
+          subSourceId,
+          count,
+        ) => {
+          const sourceItem = sourceMap.get(sourceId);
+          if (!sourceItem) return;
+          sourceItem.leads_count += count;
+          if (subSourceId != null) {
+            const subItem = sourceItem.subSourceMap.get(subSourceId);
+            if (subItem) {
+              subItem.leads_count += count;
+            }
+          }
+        };
+
+        const serializeSourceTracker = (sourceMap) =>
+          [...sourceMap.values()].map(({ subSourceMap, ...sourceRest }) => ({
+            ...sourceRest,
+            sub_sources: [...subSourceMap.values()],
+          }));
+
+        const regionMap = new Map();
+        const overallSourceTracker = createSourceTracker();
+        let overallTotal = 0;
+
+        const ensureHierarchyNodes = (row) => {
+          const regionKey = row.region_id ?? "null";
+          const branchKey = row.branch_id ?? "null";
+
+          if (!regionMap.has(regionKey)) {
+            regionMap.set(regionKey, {
+              region_id: row.region_id,
+              region_name: row.region_name,
+              total: 0,
+              sourceTracker: createSourceTracker(),
+              branches: [],
+              branchMap: new Map(),
+            });
+          }
+
+          const regionData = regionMap.get(regionKey);
+
+          if (!regionData.branchMap.has(branchKey)) {
+            const branchData = {
+              branch_id: row.branch_id,
+              branch_name: row.branch_name,
+              leads_count: 0,
+              sourceTracker: createSourceTracker(),
+            };
+
+            regionData.branchMap.set(branchKey, branchData);
+            regionData.branches.push(branchData);
+          }
+
+          const branchData = regionData.branchMap.get(branchKey);
+          return { regionData, branchData };
+        };
+
+        for (const row of userDirectoryRows) {
+          ensureHierarchyNodes(row);
+        }
+
+        for (const row of sourceWiseRows) {
+          const { regionData, branchData } = ensureHierarchyNodes(row);
+          const count = Number(row.leads_count || 0);
+          const sourceId = Number(row.source_id);
+          const subSourceId =
+            row.sub_source_id != null ? Number(row.sub_source_id) : null;
+
+          overallTotal += count;
+          regionData.total += count;
+          branchData.leads_count += count;
+
+          incrementSourceTracker(
+            overallSourceTracker,
+            sourceId,
+            subSourceId,
+            count,
+          );
+          incrementSourceTracker(
+            regionData.sourceTracker,
+            sourceId,
+            subSourceId,
+            count,
+          );
+          incrementSourceTracker(
+            branchData.sourceTracker,
+            sourceId,
+            subSourceId,
+            count,
+          );
+        }
+
+        return {
+          total: overallTotal,
+          OverAllSourcesAndsubSources:
+            serializeSourceTracker(overallSourceTracker),
+          regionAndbranchWise_leads_counts: [...regionMap.values()].map(
+            (regionItem) => ({
+              region_id: regionItem.region_id,
+              region_name: regionItem.region_name,
+              total: regionItem.total,
+              sources: serializeSourceTracker(regionItem.sourceTracker),
+              branches: regionItem.branches.map((branchItem) => ({
+                branch_id: branchItem.branch_id,
+                branch_name: branchItem.branch_name,
+                leads_count: branchItem.leads_count,
+                sources: serializeSourceTracker(branchItem.sourceTracker),
+              })),
+            }),
+          ),
+        };
+      };
+
+      const sourceCountsNewResult = buildSourceCountsNewHierarchy();
+
       const totalFollowupsSum = followupsNewRows.reduce(
         (s, r) => s + Number(r.total_followups || 0),
         0,
@@ -3877,6 +4101,7 @@ const ReportModel = {
         all_new: allNewResult,
         joinings_new: joiningsNewResult,
         followup_leads_new: followupsNewResult,
+        source_counts_new: sourceCountsNewResult,
 
         source_counts: {
           call: parseInt(bucketRow.call || 0),
@@ -4489,6 +4714,68 @@ const ReportModel = {
       }
       userDirectoryQuery += ` ORDER BY aur1.id, aub1.id, u.user_id`;
 
+      // 4I. Active Lead Sources & Sub-Sources Master (runs ONCE)
+      const sourceMasterQuery = `
+        SELECT
+          lt.id AS source_id,
+          lt.name AS source_name,
+          lsc.id AS sub_source_id,
+          lsc.sub_category AS sub_source_name
+        FROM lead_type AS lt
+        LEFT JOIN lead_sub_category AS lsc
+          ON lsc.category_id = lt.id
+          AND lsc.is_active = 1
+        WHERE lt.is_active = 1
+        ORDER BY lt.id, lsc.id
+      `;
+
+      // 4J. Source & Sub-Source Wise Leads Query (Region -> Branch hierarchy)
+      const sourceWiseParams = [overallStart, overallEnd];
+      let sourceWiseQuery = `
+        SELECT
+          DATE(l.created_date) AS report_date,
+          aur.id AS region_id,
+          aur.name AS region_name,
+          aub.id AS branch_id,
+          aub.name AS branch_name,
+          lt.id AS source_id,
+          lsc.id AS sub_source_id,
+          COUNT(*) AS leads_count
+        FROM lead_master AS l
+        INNER JOIN lead_type AS lt
+          ON lt.id = l.lead_type_id
+          AND lt.is_active = 1
+        LEFT JOIN lead_sub_category AS lsc
+          ON lsc.id = l.lead_sub_source
+          AND lsc.category_id = lt.id
+          AND lsc.is_active = 1
+        LEFT JOIN users AS au ON au.user_id = l.assigned_to
+        LEFT JOIN branches AS aub ON aub.id = au.branch_id
+        LEFT JOIN region AS aur ON aur.id = aub.region_id
+        WHERE l.created_date >= ? AND l.created_date < DATE_ADD(?, INTERVAL 1 DAY)
+      `;
+      sourceWiseQuery = appendReassignedUserBranchRegion(
+        sourceWiseQuery,
+        sourceWiseParams,
+        { withReassignAck: true },
+      );
+      sourceWiseQuery += `
+        GROUP BY
+          report_date,
+          aur.id,
+          aur.name,
+          aub.id,
+          aub.name,
+          lt.id,
+          lsc.id
+        ORDER BY
+          report_date,
+          aur.id,
+          aub.id,
+          lt.id,
+          lsc.id
+      `;
+
       const [
         [createdBucketRows],
         [followupActionRows],
@@ -4498,6 +4785,8 @@ const ReportModel = {
         [consignedRows],
         [userWiseRows],
         [userDirectoryRows],
+        [sourceMasterRows],
+        [sourceWiseRows],
       ] = await Promise.all([
         pool.query(createdBucketQuery, createdBucketParams),
         pool.query(followupActionQuery, followupActionParams),
@@ -4507,6 +4796,8 @@ const ReportModel = {
         pool.query(consignedQuery, consignedParams),
         pool.query(userWiseQuery, userWiseParams),
         pool.query(userDirectoryQuery, userDirectoryParams),
+        pool.query(sourceMasterQuery),
+        pool.query(sourceWiseQuery, sourceWiseParams),
       ]);
 
       // -----------------------------------------
@@ -4571,6 +4862,7 @@ const ReportModel = {
           bucket: emptyBucketAcc(),
           userWiseRows: [],
           followupsRows: [],
+          sourceWiseRows: [],
         });
       });
 
@@ -4660,7 +4952,76 @@ const ReportModel = {
         if (st) st.followupsRows.push(row);
       });
 
-      const buildPeriodHierarchy = (pUserRows, pFollowupRows) => {
+      sourceWiseRows.forEach((row) => {
+        const pKey = findPeriodForDate(toDateKey(row.report_date));
+        const st = periodStateMap.get(pKey);
+        if (st) st.sourceWiseRows.push(row);
+      });
+
+      const sourceTemplateMap = new Map();
+      for (const row of sourceMasterRows) {
+        const sourceId = Number(row.source_id);
+        if (!sourceTemplateMap.has(sourceId)) {
+          sourceTemplateMap.set(sourceId, {
+            source_id: sourceId,
+            source_name: row.source_name,
+            sub_sources: [],
+          });
+        }
+        if (row.sub_source_id != null) {
+          sourceTemplateMap.get(sourceId).sub_sources.push({
+            sub_source_id: Number(row.sub_source_id),
+            sub_source_name: row.sub_source_name,
+          });
+        }
+      }
+      const sourceTemplates = [...sourceTemplateMap.values()];
+
+      const createSourceTracker = () => {
+        const sourceMap = new Map();
+        for (const tpl of sourceTemplates) {
+          const subSourceMap = new Map();
+          for (const sub of tpl.sub_sources) {
+            subSourceMap.set(sub.sub_source_id, {
+              sub_source_id: sub.sub_source_id,
+              sub_source_name: sub.sub_source_name,
+              leads_count: 0,
+            });
+          }
+          sourceMap.set(tpl.source_id, {
+            source_id: tpl.source_id,
+            source_name: tpl.source_name,
+            leads_count: 0,
+            subSourceMap,
+          });
+        }
+        return sourceMap;
+      };
+
+      const incrementSourceTracker = (
+        sourceMap,
+        sourceId,
+        subSourceId,
+        count,
+      ) => {
+        const sourceItem = sourceMap.get(sourceId);
+        if (!sourceItem) return;
+        sourceItem.leads_count += count;
+        if (subSourceId != null) {
+          const subItem = sourceItem.subSourceMap.get(subSourceId);
+          if (subItem) {
+            subItem.leads_count += count;
+          }
+        }
+      };
+
+      const serializeSourceTracker = (sourceMap) =>
+        [...sourceMap.values()].map(({ subSourceMap, ...sourceRest }) => ({
+          ...sourceRest,
+          sub_sources: [...subSourceMap.values()],
+        }));
+
+      const buildPeriodHierarchy = (pUserRows, pFollowupRows, pSourceRows) => {
         const hierarchyRows = [
           ...userDirectoryRows.map((row) => ({
             ...row,
@@ -4821,6 +5182,78 @@ const ReportModel = {
           sumUnhandledFollowups += Number(row.follow_up_unhandled || 0);
         });
 
+        const sRegionMap = new Map();
+        const overallSourceTracker = createSourceTracker();
+        let overallSourceTotal = 0;
+
+        const ensureSourceHierarchyNodes = (row) => {
+          const regionKey = row.region_id ?? "null";
+          const branchKey = row.branch_id ?? "null";
+
+          if (!sRegionMap.has(regionKey)) {
+            sRegionMap.set(regionKey, {
+              region_id: row.region_id,
+              region_name: row.region_name,
+              total: 0,
+              sourceTracker: createSourceTracker(),
+              branches: [],
+              branchMap: new Map(),
+            });
+          }
+
+          const regionData = sRegionMap.get(regionKey);
+
+          if (!regionData.branchMap.has(branchKey)) {
+            const branchData = {
+              branch_id: row.branch_id,
+              branch_name: row.branch_name,
+              leads_count: 0,
+              sourceTracker: createSourceTracker(),
+            };
+
+            regionData.branchMap.set(branchKey, branchData);
+            regionData.branches.push(branchData);
+          }
+
+          const branchData = regionData.branchMap.get(branchKey);
+          return { regionData, branchData };
+        };
+
+        for (const row of userDirectoryRows) {
+          ensureSourceHierarchyNodes(row);
+        }
+
+        for (const row of pSourceRows) {
+          const { regionData, branchData } = ensureSourceHierarchyNodes(row);
+          const count = Number(row.leads_count || 0);
+          const sourceId = Number(row.source_id);
+          const subSourceId =
+            row.sub_source_id != null ? Number(row.sub_source_id) : null;
+
+          overallSourceTotal += count;
+          regionData.total += count;
+          branchData.leads_count += count;
+
+          incrementSourceTracker(
+            overallSourceTracker,
+            sourceId,
+            subSourceId,
+            count,
+          );
+          incrementSourceTracker(
+            regionData.sourceTracker,
+            sourceId,
+            subSourceId,
+            count,
+          );
+          incrementSourceTracker(
+            branchData.sourceTracker,
+            sourceId,
+            subSourceId,
+            count,
+          );
+        }
+
         return {
           all_new: buildUserWiseHierarchy("all_total"),
           joinings_new: buildUserWiseHierarchy("joinings_total"),
@@ -4839,6 +5272,25 @@ const ReportModel = {
             ),
             user_leads_counts: fUserLeadsCounts,
           },
+          source_counts_new: {
+            total: overallSourceTotal,
+            OverAllSourcesAndsubSources:
+              serializeSourceTracker(overallSourceTracker),
+            regionAndbranchWise_leads_counts: [...sRegionMap.values()].map(
+              (regionItem) => ({
+                region_id: regionItem.region_id,
+                region_name: regionItem.region_name,
+                total: regionItem.total,
+                sources: serializeSourceTracker(regionItem.sourceTracker),
+                branches: regionItem.branches.map((branchItem) => ({
+                  branch_id: branchItem.branch_id,
+                  branch_name: branchItem.branch_name,
+                  leads_count: branchItem.leads_count,
+                  sources: serializeSourceTracker(branchItem.sourceTracker),
+                })),
+              }),
+            ),
+          },
           followup_totals: {
             total_followups: sumTotalFollowups,
             follow_up_handled: sumHandledFollowups,
@@ -4850,8 +5302,17 @@ const ReportModel = {
       const buildPeriodReport = (period) => {
         const st = periodStateMap.get(period.key);
         const b = st.bucket;
-        const { all_new, joinings_new, followup_leads_new, followup_totals } =
-          buildPeriodHierarchy(st.userWiseRows, st.followupsRows);
+        const {
+          all_new,
+          joinings_new,
+          followup_leads_new,
+          source_counts_new,
+          followup_totals,
+        } = buildPeriodHierarchy(
+          st.userWiseRows,
+          st.followupsRows,
+          st.sourceWiseRows,
+        );
 
         const totalDays =
           Math.floor(
@@ -4880,6 +5341,7 @@ const ReportModel = {
           all_new,
           joinings_new,
           followup_leads_new,
+          source_counts_new,
           source_counts: {
             call: b.call,
             direct: b.direct,
