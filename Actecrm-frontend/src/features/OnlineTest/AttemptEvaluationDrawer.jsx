@@ -106,9 +106,39 @@ export default function AttemptEvaluationDrawer({
     (s.questions || []).some((q) => q.question_type === "written"),
   );
 
+  const allQuestions = sections.flatMap((s) => s.questions || []);
+  const totalQuestions =
+    allQuestions.length || Number(attempt?.total_questions || 0);
+  const answeredCount =
+    allQuestions.length > 0
+      ? allQuestions.filter((q) =>
+          q.question_type === "mcq"
+            ? Boolean(q.selected_option_id)
+            : Boolean(String(q.written_answer || "").trim()),
+        ).length
+      : Number(attempt?.answered_count || 0);
+  const unansweredCount = Math.max(0, totalQuestions - answeredCount);
+
+  const getResolvedDurationSeconds = () => {
+    const recorded = Number(attempt?.time_taken_seconds || 0);
+    if (recorded > 0) return recorded;
+    if (attempt?.started_at && attempt?.submitted_at) {
+      const diff = Math.floor(
+        (new Date(attempt.submitted_at).getTime() -
+          new Date(attempt.started_at).getTime()) /
+          1000,
+      );
+      if (Number.isFinite(diff) && diff > 0) return diff;
+    }
+    return 0;
+  };
+
   const formatTime = (secs = 0) => {
-    const mins = Math.floor(secs / 60);
-    const rem = secs % 60;
+    const safeSecs = Math.max(0, Number(secs || 0));
+    const hrs = Math.floor(safeSecs / 3600);
+    const mins = Math.floor((safeSecs % 3600) / 60);
+    const rem = safeSecs % 60;
+    if (hrs > 0) return `${hrs}h ${mins}m ${rem}s`;
     return `${mins}m ${rem}s`;
   };
 
@@ -257,7 +287,23 @@ export default function AttemptEvaluationDrawer({
                 Written Score: <b>{attempt.written_score}</b>
               </span>
               <span className="ot-meta-pill">
-                <FiClock /> Time: {formatTime(attempt.time_taken_seconds)}
+                <FiCheckCircle color="#16a34a" /> Answered:{" "}
+                <b>
+                  {answeredCount} / {totalQuestions}
+                </b>
+              </span>
+              <span className="ot-meta-pill">
+                <FiXCircle
+                  color={unansweredCount > 0 ? "#d97706" : "#6b7280"}
+                />{" "}
+                Unanswered: <b>{unansweredCount}</b>
+              </span>
+              <span className="ot-meta-pill">
+                <FiClock color="#4f46e5" /> Duration:{" "}
+                <b>{formatTime(getResolvedDurationSeconds())}</b>
+                {attempt.duration_minutes
+                  ? ` / ${attempt.duration_minutes}m`
+                  : ""}
               </span>
               <span className="ot-meta-pill">
                 <FiAlertTriangle

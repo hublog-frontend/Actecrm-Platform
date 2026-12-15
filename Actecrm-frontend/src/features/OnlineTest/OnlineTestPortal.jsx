@@ -103,6 +103,13 @@ const EVAL_FILTER_OPTIONS = [
   { id: "auto_evaluated", name: "Auto-Evaluated" },
 ];
 
+const RESULT_FILTER_OPTIONS = [
+  { id: "all", name: "All Results" },
+  { id: "pass", name: "Pass" },
+  { id: "fail", name: "Fail" },
+  { id: "pending", name: "Pending" },
+];
+
 export default function OnlineTestPortal() {
   const permissions = useSelector((state) => state.userpermissions) || [];
   const canManageAssessments = permissions.includes("Manage Assessments");
@@ -597,6 +604,21 @@ export default function OnlineTestPortal() {
     }
   };
 
+  const formatDuration = (secs = 0, startAt = null, submitAt = null) => {
+    let total = Math.max(0, Number(secs || 0));
+    if (total === 0 && startAt && submitAt) {
+      const diff = Math.floor(
+        (new Date(submitAt).getTime() - new Date(startAt).getTime()) / 1000,
+      );
+      if (Number.isFinite(diff) && diff > 0) total = diff;
+    }
+    const hrs = Math.floor(total / 3600);
+    const mins = Math.floor((total % 3600) / 60);
+    const rem = total % 60;
+    if (hrs > 0) return `${hrs}h ${mins}m ${rem}s`;
+    return `${mins}m ${rem}s`;
+  };
+
   const copyLink = (url, label = "Link") => {
     navigator.clipboard.writeText(url);
     CommonMessage("success", `${label} copied to clipboard!`);
@@ -744,7 +766,19 @@ export default function OnlineTestPortal() {
           "Mobile Number": a.participant_phone || "-",
           "Applied Position": a.applied_position || "-",
           Experience: a.experience_years || "-",
-          Answered: `${a.answered_count}/${a.total_questions}`,
+          Answered: `${a.answered_count || 0}/${a.total_questions || 0}`,
+          Unanswered: Math.max(
+            0,
+            Number(a.total_questions || 0) - Number(a.answered_count || 0),
+          ),
+          "Duration Taken":
+            a.status === "in_progress"
+              ? "-"
+              : formatDuration(
+                  a.time_taken_seconds,
+                  a.started_at,
+                  a.submitted_at,
+                ),
           "MCQ Score": Number(a.mcq_score),
           "Written Score": Number(a.written_score),
           "Obtained Marks": Number(a.obtained_marks),
@@ -785,6 +819,8 @@ export default function OnlineTestPortal() {
         { wch: 16 },
         { wch: 20 },
         { wch: 12 },
+        { wch: 12 },
+        { wch: 14 },
         { wch: 12 },
         { wch: 12 },
         { wch: 14 },
@@ -1167,17 +1203,29 @@ export default function OnlineTestPortal() {
     {
       title: "Score Breakdown",
       key: "score",
-      width: 175,
-      render: (_, r) => (
-        <div style={{ fontSize: 12.5 }}>
-          <div style={{ fontWeight: 700, color: "#4f46e5" }}>
-            {r.obtained_marks} / {r.total_marks} ({r.percentage}%)
+      width: 205,
+      render: (_, r) => {
+        const totalQs = Number(r.total_questions || 0);
+        const answeredQs = Number(r.answered_count || 0);
+        const unansweredQs = Math.max(0, totalQs - answeredQs);
+        return (
+          <div style={{ fontSize: 12.5 }}>
+            <div style={{ fontWeight: 700, color: "#4f46e5" }}>
+              {r.obtained_marks} / {r.total_marks} ({r.percentage}%)
+            </div>
+            <div style={{ fontSize: 11.5, color: "#64748b", marginTop: 2 }}>
+              MCQ: {r.mcq_score} | Written: {r.written_score}
+            </div>
+            <div style={{ fontSize: 11, color: "#475569", marginTop: 2 }}>
+              Ans: <b style={{ color: "#15803d" }}>{answeredQs}</b> | Unans:{" "}
+              <b style={{ color: unansweredQs > 0 ? "#d97706" : "#64748b" }}>
+                {unansweredQs}
+              </b>{" "}
+              <span style={{ color: "#94a3b8" }}>({totalQs} Qs)</span>
+            </div>
           </div>
-          <div style={{ fontSize: 11.5, color: "#64748b", marginTop: 2 }}>
-            MCQ: {r.mcq_score} | Written: {r.written_score}
-          </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       title: "Evaluation",
@@ -1235,6 +1283,18 @@ export default function OnlineTestPortal() {
                 ? moment(r.submitted_at).format("DD MMM YYYY, hh:mm A")
                 : "-"}
             </div>
+            {r.status !== "in_progress" && (
+              <div style={{ fontSize: 11.5, color: "#64748b", marginTop: 2 }}>
+                Duration:{" "}
+                <b style={{ color: "#334155" }}>
+                  {formatDuration(
+                    r.time_taken_seconds,
+                    r.started_at,
+                    r.submitted_at,
+                  )}
+                </b>
+              </div>
+            )}
             {Number(r.tab_switch_count) > 0 && (
               <div style={{ marginTop: 4 }}>
                 <Tooltip
@@ -1824,6 +1884,25 @@ export default function OnlineTestPortal() {
                     loadAttempts(next, 1, attemptPageSize);
                   }}
                 />
+                <CommonSelectField
+                  label="Result"
+                  width="150px"
+                  showLabelStatus="Name"
+                  value={attemptFilters.result_status}
+                  options={RESULT_FILTER_OPTIONS}
+                  onChange={(e) => {
+                    if (attemptSearchTimerRef.current) {
+                      clearTimeout(attemptSearchTimerRef.current);
+                    }
+                    const next = {
+                      ...attemptFilters,
+                      result_status: e.target.value,
+                    };
+                    setAttemptFilters(next);
+                    setAttemptPage(1);
+                    loadAttempts(next, 1, attemptPageSize);
+                  }}
+                />
               </div>
             </div>
 
@@ -1841,7 +1920,7 @@ export default function OnlineTestPortal() {
                   columns={attemptColumns}
                   dataSource={attempts}
                   loading={false}
-                  scroll={{ x: canManageAssessments ? 1385 : 1245 }}
+                  scroll={{ x: canManageAssessments ? 1415 : 1275 }}
                   disableLocalPagination={true}
                   page_number={attemptPage}
                   limit={attemptPageSize}
