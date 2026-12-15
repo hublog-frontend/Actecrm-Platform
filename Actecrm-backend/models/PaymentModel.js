@@ -56,6 +56,16 @@ const PaymentModel = {
   ) => {
     const connection = await pool.getConnection();
     try {
+      const finalModeOfClass =
+        mode_of_class === "" || mode_of_class == null
+          ? 0
+          : Number(mode_of_class);
+
+      const finalPlaceOfService =
+        place_of_service === "" || place_of_service == null
+          ? 0
+          : Number(place_of_service);
+
       await connection.beginTransaction();
 
       const paymentMasterQuery = `INSERT INTO payment_master(
@@ -198,8 +208,8 @@ const PaymentModel = {
         gst_number,
         created_date,
         date_of_joining,
-        mode_of_class,
-        place_of_service,
+        finalModeOfClass,
+        finalPlaceOfService,
         lms_access,
         is_videos_only,
       ];
