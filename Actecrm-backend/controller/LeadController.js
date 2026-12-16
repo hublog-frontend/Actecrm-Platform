@@ -559,7 +559,11 @@ const getFollowupCountByUser = async (request, response) => {
   }
 };
 
-const websiteLead = async (request, response) => {
+const handleWebsiteLeadSubmission = async (
+  request,
+  response,
+  { defaultTraining, forceTraining = null, modelMethod },
+) => {
   let {
     name,
     phone,
@@ -607,17 +611,18 @@ const websiteLead = async (request, response) => {
 
       // Default Values for Google Ads Leads
       comments = "Google Ads Lead";
-      training = "Online Training";
+      training = defaultTraining;
       domain_origin = "Google Ads";
       corporate_training = "";
       is_google_add = 1;
     }
-    training = training || "Online Training";
+    training = forceTraining || training || defaultTraining;
     comments = comments || "";
     domain_origin = domain_origin || "acte.in";
     corporate_training = corporate_training || "";
     is_google_add = is_google_add || 0;
-    const result = await LeadModel.websiteLead(
+
+    const result = await LeadModel[modelMethod](
       name,
       phone,
       email,
@@ -631,102 +636,19 @@ const websiteLead = async (request, response) => {
       is_google_add,
     );
 
-    // Fetch updated lead count and emit to sockets
-    const updatedCount = await LeadModel.getWebsiteLeadCount();
-    SocketService.emitLeadUpdate({ lead_count: updatedCount });
-
-    return response.status(200).send({
+    // Respond immediately without blocking on background socket count query
+    response.status(200).send({
       message: "Lead added successfully",
       data: result,
     });
-  } catch (error) {
-    response.status(500).send({
-      message: "Error while adding lead",
-      details: error.message,
-    });
-  }
-};
 
-const websiteLeadForClassroom = async (request, response) => {
-  let {
-    name,
-    phone,
-    email,
-    course,
-    comments,
-    location,
-    training,
-    domain_origin,
-    corporate_training,
-    enrollment_timeline,
-  } = request.body;
-  try {
-    let is_google_add = 0;
-    if (request.body.user_column_data) {
-      const fields = request.body.user_column_data;
-
-      fields.forEach((field) => {
-        switch (field.column_id) {
-          case "FULL_NAME":
-            name = field.string_value;
-            break;
-
-          case "EMAIL":
-            email = field.string_value;
-            break;
-
-          case "PHONE_NUMBER":
-            phone = field.string_value;
-            break;
-
-          case "CITY":
-            location = field.string_value;
-            break;
-
-          case "which_course_are_you_interested_in?":
-            course = field.string_value;
-            break;
-
-          case "when_do_you_want_to_enroll?":
-            enrollment_timeline = field.string_value;
-            break;
-        }
+    LeadModel.getWebsiteLeadCount()
+      .then((updatedCount) => {
+        SocketService.emitLeadUpdate({ lead_count: updatedCount });
+      })
+      .catch((err) => {
+        console.error("emitLeadUpdate count error:", err.message);
       });
-
-      // Default Values for Google Ads Leads
-      comments = "Google Ads Lead";
-      training = "Classroom Training";
-      domain_origin = "Google Ads";
-      corporate_training = "";
-      is_google_add = 1;
-    }
-    training = training || "Classroom Training";
-    comments = comments || "";
-    domain_origin = domain_origin || "acte.in";
-    corporate_training = corporate_training || "";
-    is_google_add = is_google_add || 0;
-    const result = await LeadModel.websiteLeadForClassroom(
-      name,
-      phone,
-      email,
-      course,
-      comments,
-      location,
-      training,
-      domain_origin,
-      corporate_training,
-      enrollment_timeline,
-      is_google_add,
-    );
-
-    // Fetch updated lead count and emit to sockets
-    const updatedCount = await LeadModel.getWebsiteLeadCount();
-    SocketService.emitLeadUpdate({ lead_count: updatedCount });
-
-    return response.status(200).send({
-      message: "Lead added successfully",
-      data: result,
-    });
   } catch (error) {
     response.status(500).send({
       message: "Error while adding lead",
@@ -734,6 +656,19 @@ const websiteLeadForClassroom = async (request, response) => {
     });
   }
 };
+
+const websiteLead = (request, response) =>
+  handleWebsiteLeadSubmission(request, response, {
+    defaultTraining: "Online Training",
+    modelMethod: "websiteLead",
+  });
+
+const websiteLeadForClassroom = (request, response) =>
+  handleWebsiteLeadSubmission(request, response, {
+    defaultTraining: "Classroom Training",
+    forceTraining: "Classroom Training",
+    modelMethod: "websiteLeadForClassroom",
+  });
 
 const getAllBranches = async (request, response) => {
   try {

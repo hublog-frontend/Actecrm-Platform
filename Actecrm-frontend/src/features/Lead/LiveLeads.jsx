@@ -70,6 +70,8 @@ export default function LiveLead({
   const datesRef = useRef([]);
   const paginationRef = useRef({ page: 1, limit: 10 });
   const addLeaduseRef = useRef();
+  const hasLoadedColumnsRef = useRef(false);
+  const latestRequestIdRef = useRef(0);
   const dispatch = useDispatch();
   //useselector
   const liveLeadSearchValue = useSelector((state) => state.liveleadsearchvalue);
@@ -195,7 +197,7 @@ export default function LiveLead({
       key: "row_num",
       dataIndex: "row_num",
       width: 80,
-      sorter: (a, b) => a.name.localeCompare(b.name),
+      sorter: (a, b) => (a.name || "").localeCompare(b.name || ""),
     },
     {
       title: "Created Before",
@@ -272,7 +274,7 @@ export default function LiveLead({
             }
             style={{ fontSize: "10px" }}
           >
-            {text.length > 16 ? (
+            {String(text || "").length > 16 ? (
               <Tooltip
                 color="#fff"
                 placement="bottom"
@@ -288,11 +290,11 @@ export default function LiveLead({
                 }}
               >
                 <p style={{ cursor: "pointer", fontSize: "13px" }}>
-                  {text.slice(0, 15) + "..."}
+                  {String(text || "").slice(0, 15) + "..."}
                 </p>
               </Tooltip>
             ) : (
-              <p style={{ fontSize: "13px" }}>{text}</p>
+              <p style={{ fontSize: "13px" }}>{text || "-"}</p>
             )}
           </Badge>
         );
@@ -322,7 +324,7 @@ export default function LiveLead({
       key: "location",
       dataIndex: "location",
       width: 140,
-      sorter: (a, b) => a.name.localeCompare(b.name),
+      sorter: (a, b) => (a.location || "").localeCompare(b.location || ""),
       sortDirections: ["ascend", "descend"],
       render: (text) => {
         return <EllipsisTooltip text={text} />;
@@ -345,7 +347,8 @@ export default function LiveLead({
       fixed: "right",
       width: 140,
       render: (text) => {
-        if (text.includes("Online")) {
+        const modeText = String(text || "");
+        if (modeText.includes("Online")) {
           return (
             <div className="livelead_onlinetraining_container">
               <p>Online</p>
@@ -465,7 +468,16 @@ export default function LiveLead({
   }, [permissions]);
 
   useEffect(() => {
-    console.log("acccccc", tabName, liveLeadSelecteDates);
+    return () => {
+      if (searchTimeoutRef.current) {
+        clearTimeout(searchTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    // STOP polling/fetching if tab not equal
+    if (tabName !== "live_leads") return;
 
     //redux values handling
     if (liveLeadSelecteDates.length >= 1) {
@@ -484,18 +496,14 @@ export default function LiveLead({
 
     if (liveLeadSearchValue) {
       searchRef.current = liveLeadSearchValue;
+      setSearchValue(liveLeadSearchValue);
     } else {
-      searchRef.current = null;
+      searchRef.current = "";
+      setSearchValue("");
     }
 
     // Store values in refs to avoid re-render
     paginationRef.current = { page: 1, limit: 10, total: 0, totalPages: 0 };
-
-    // STOP polling if tab not equal
-    if (tabName !== "live_leads") return;
-
-    // Store previous response to prevent unnecessary re-render
-    const prevDataRef = { current: null };
 
     // Initial API call
     const fetchAndUpdate = async () => {
@@ -509,16 +517,21 @@ export default function LiveLead({
     };
 
     // Initial call
+    setLoading(true);
     fetchAndUpdate();
 
-    // Delay for login data
-    setTimeout(() => {
-      const getLoginUserDetails = localStorage.getItem("loginUserDetails");
-      const convertAsJson = JSON.parse(getLoginUserDetails);
-      getTableColumnsData(convertAsJson?.user_id);
-      // getAllDownlineUsersData(convertAsJson?.user_id);
-      setLoginUserId(convertAsJson?.user_id);
-    }, 300);
+    // Fetch saved column preferences once on mount
+    const getLoginUserDetails = localStorage.getItem("loginUserDetails");
+    const convertAsJson = getLoginUserDetails
+      ? JSON.parse(getLoginUserDetails)
+      : null;
+    if (convertAsJson?.user_id) {
+      setLoginUserId(convertAsJson.user_id);
+      if (!hasLoadedColumnsRef.current) {
+        hasLoadedColumnsRef.current = true;
+        getTableColumnsData(convertAsJson.user_id);
+      }
+    }
 
     // Listen for real-time lead updates via WebSockets
     const handleSocketRefresh = () => {
@@ -598,7 +611,9 @@ export default function LiveLead({
 
   const fetchAllLiveLeadsData = (overrides = {}) => {
     getLiveLeadsData(
-      overrides.searchvalue !== undefined ? overrides.searchvalue : searchValue,
+      overrides.searchvalue !== undefined
+        ? overrides.searchvalue
+        : searchRef.current || searchValue,
       overrides.startDate !== undefined
         ? overrides.startDate
         : selectedDates?.[0] || null,
@@ -607,8 +622,10 @@ export default function LiveLead({
         : selectedDates?.[1] || null,
       overrides.pageNumber !== undefined
         ? overrides.pageNumber
-        : pagination?.page || 1,
-      overrides.limit !== undefined ? overrides.limit : pagination?.limit || 10,
+        : paginationRef.current?.page || pagination?.page || 1,
+      overrides.limit !== undefined
+        ? overrides.limit
+        : paginationRef.current?.limit || pagination?.limit || 10,
       overrides.bucketName !== undefined
         ? overrides.bucketName
         : selectedBucketRef.current,
@@ -623,12 +640,17 @@ export default function LiveLead({
     limit,
     bucketName = selectedBucketRef.current,
   ) => {
+    const requestId = ++latestRequestIdRef.current;
     const getLoginUserDetails = localStorage.getItem("loginUserDetails");
-    const convertAsJson = JSON.parse(getLoginUserDetails);
+    const convertAsJson = getLoginUserDetails
+      ? JSON.parse(getLoginUserDetails)
+      : null;
+    const normalizedSearch =
+      typeof searchvalue === "string" ? searchvalue.trim() : searchvalue;
     const payload = {
       region_type: convertAsJson?.user_id,
       ...(bucketName ? { bucket: bucketName } : {}),
-      ...(searchvalue && { search_filter: searchvalue }),
+      ...(normalizedSearch ? { search_filter: normalizedSearch } : {}),
       // start_date: startDate,
       // end_date: endDate,
       page: pageNumber,
@@ -636,8 +658,14 @@ export default function LiveLead({
     };
     try {
       const response = await getLiveLeads(payload);
-      console.log("live lead response", response);
-      const paginations = response?.data?.data?.pagination;
+      if (requestId !== latestRequestIdRef.current) return;
+
+      const paginations = response?.data?.data?.pagination || {
+        page: pageNumber || 1,
+        limit: limit || 10,
+        total: 0,
+        totalPages: 0,
+      };
 
       const liveLeads = response?.data?.data?.bucket?.live_leads || 0;
 
@@ -663,25 +691,26 @@ export default function LiveLead({
         totalPages: paginations.totalPages,
       });
     } catch (error) {
+      if (requestId !== latestRequestIdRef.current) return;
       setLeadData([]);
       setLiveLeadAllCounts(null);
       setTrashLeadAllCounts(null);
       console.log("get live lead error", error);
     } finally {
-      setTimeout(() => {
+      if (requestId === latestRequestIdRef.current) {
         setLoading(false);
-      }, 300);
+      }
     }
   };
 
   const getTableColumnsData = async (user_id) => {
+    if (!user_id) return;
     try {
       const response = await getTableColumns(user_id);
-      console.log("get table columns response", response);
 
       const data = response?.data?.data || [];
       if (data.length === 0) {
-        return updateTableColumns();
+        return updateTableColumnsData();
       }
 
       const filterPage = data.find((f) => f.page_name === "Live Leads");
@@ -767,7 +796,7 @@ export default function LiveLead({
                       }
                       style={{ fontSize: "9px" }}
                     >
-                      {text.length > 16 ? (
+                      {String(text || "").length > 16 ? (
                         <Tooltip
                           color="#fff"
                           placement="bottom"
@@ -783,11 +812,11 @@ export default function LiveLead({
                           }}
                         >
                           <p style={{ cursor: "pointer", fontSize: "12px" }}>
-                            {text.slice(0, 15) + "..."}
+                            {String(text || "").slice(0, 15) + "..."}
                           </p>
                         </Tooltip>
                       ) : (
-                        <p style={{ fontSize: "12px" }}>{text}</p>
+                        <p style={{ fontSize: "12px" }}>{text || "-"}</p>
                       )}
                     </Badge>
                   );
@@ -839,13 +868,14 @@ export default function LiveLead({
                   (a.training || "").localeCompare(b.training || ""),
                 sortDirections: ["ascend", "descend"],
                 render: (text) => {
-                  if (text.includes("Online")) {
+                  const modeText = String(text || "");
+                  if (modeText.includes("Online")) {
                     return (
                       <div className="livelead_onlinetraining_container">
                         <p>Online</p>
                       </div>
                     );
-                  } else if (text.includes("Classroom")) {
+                  } else if (modeText.includes("Classroom")) {
                     return (
                       <div className="livelead_classroomtraining_container">
                         <p>Classroom</p>
@@ -1042,6 +1072,7 @@ export default function LiveLead({
   const handleSearch = (e) => {
     const input = e.target.value;
     setSearchValue(input);
+    searchRef.current = input;
     dispatch(storeLiveLeadSearchValue(input));
     setLoading(true);
 
@@ -1050,6 +1081,7 @@ export default function LiveLead({
     }
 
     if (!input) {
+      paginationRef.current = { ...paginationRef.current, page: 1 };
       setPagination((prev) => ({ ...prev, page: 1 }));
       fetchAllLiveLeadsData({
         searchvalue: "",
@@ -1059,6 +1091,7 @@ export default function LiveLead({
     }
 
     searchTimeoutRef.current = setTimeout(() => {
+      paginationRef.current = { ...paginationRef.current, page: 1 };
       setPagination((prev) => ({ ...prev, page: 1 }));
       fetchAllLiveLeadsData({
         searchvalue: input,
@@ -1068,8 +1101,11 @@ export default function LiveLead({
   };
 
   const handlePaginationChange = ({ page, limit }) => {
-    paginationRef.current = { page: page, limit: limit };
+    setLoading(true);
+    paginationRef.current = { ...paginationRef.current, page, limit };
+    setPagination((prev) => ({ ...prev, page, limit }));
     fetchAllLiveLeadsData({
+      searchvalue: searchRef.current,
       pageNumber: page,
       limit: limit,
     });
@@ -1304,15 +1340,23 @@ export default function LiveLead({
                       <div
                         className="users_filter_closeIconContainer"
                         onClick={() => {
+                          if (searchTimeoutRef.current) {
+                            clearTimeout(searchTimeoutRef.current);
+                          }
                           setSearchValue("");
                           dispatch(storeLiveLeadSearchValue(null));
                           setLoading(true);
-                          searchRef.current = null;
-                          setPagination({
+                          searchRef.current = "";
+                          paginationRef.current = {
+                            ...paginationRef.current,
                             page: 1,
-                          });
+                          };
+                          setPagination((prev) => ({
+                            ...prev,
+                            page: 1,
+                          }));
                           fetchAllLiveLeadsData({
-                            searchvalue: null,
+                            searchvalue: "",
                             pageNumber: 1,
                           });
                         }}
@@ -1364,7 +1408,9 @@ export default function LiveLead({
                     className="leadmanager_addleadbutton"
                     onClick={() => {
                       setIsOpenAssignModal(true);
-                      getUsersData();
+                      if (allUsersList.length === 0) {
+                        getUsersData();
+                      }
                     }}
                   >
                     Assign Lead
@@ -1401,7 +1447,6 @@ export default function LiveLead({
               }}
               onClick={() => {
                 setIsOpenFilterDrawer(true);
-                getTableColumnsData(loginUserId);
               }}
             />
           </div>
@@ -1420,9 +1465,14 @@ export default function LiveLead({
         <div
           className={`leadmanager_bucket ${selectedBucket === "Lead" ? "active" : ""}`}
           onClick={() => {
-            const newBucket = selectedBucket === "Lead" ? "" : "Lead";
+            const newBucket = "Lead";
             setSelectedBucket(newBucket);
             selectedBucketRef.current = newBucket;
+            setSelectedRows([]);
+            setSelectedRowKeys([]);
+            setLoading(true);
+            paginationRef.current = { ...paginationRef.current, page: 1 };
+            setPagination((prev) => ({ ...prev, page: 1 }));
             fetchAllLiveLeadsData({
               searchvalue: searchRef.current,
               startDate: datesRef.current[0],
@@ -1446,9 +1496,14 @@ export default function LiveLead({
         <div
           className={`leadmanager_bucket ${selectedBucket === "Trash" ? "active" : ""}`}
           onClick={() => {
-            const newBucket = selectedBucket === "Trash" ? "" : "Trash";
+            const newBucket = "Trash";
             setSelectedBucket(newBucket);
             selectedBucketRef.current = newBucket;
+            setSelectedRows([]);
+            setSelectedRowKeys([]);
+            setLoading(true);
+            paginationRef.current = { ...paginationRef.current, page: 1 };
+            setPagination((prev) => ({ ...prev, page: 1 }));
             fetchAllLiveLeadsData({
               searchvalue: searchRef.current,
               startDate: datesRef.current[0],
@@ -1736,13 +1791,17 @@ export default function LiveLead({
         title="Add Lead"
         open={isOpenAddDrawer}
         onClose={async () => {
+          const closingLeadId = pickLeadItem?.id;
           setIsOpenAddDrawer(false);
           setPickLeadItem(null);
+          if (!closingLeadId) return;
           const getLoginUserDetails = localStorage.getItem("loginUserDetails");
-          const convertAsJson = JSON.parse(getLoginUserDetails);
+          const convertAsJson = getLoginUserDetails
+            ? JSON.parse(getLoginUserDetails)
+            : null;
           const payload = {
             user_id: convertAsJson?.user_id,
-            lead_id: pickLeadItem.id,
+            lead_id: closingLeadId,
             is_assigned: false,
           };
 
@@ -1758,7 +1817,7 @@ export default function LiveLead({
       >
         <AddLead
           ref={addLeaduseRef}
-          key={pickLeadItem}
+          key={pickLeadItem?.id || "empty"}
           leadTypeOptions={leadTypeOptions}
           updateLeadItem={null}
           setSaveOnlyLoading={setButtonLoading}

@@ -1908,7 +1908,7 @@ const LeadModel = {
     }
   },
 
-  websiteLead: async (
+  insertWebsiteLeadRecord: async (
     name,
     phone,
     email,
@@ -1920,34 +1920,70 @@ const LeadModel = {
     corporate_training,
     enrollment_timeline,
     is_google_add,
+    defaultTrainingMode = "Classroom Training",
+    forceTrainingMode = null,
   ) => {
     try {
-      const [isExists] = await pool.query(
-        `SELECT EXISTS(SELECT 1 FROM website_leads WHERE (email = ? OR phone COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', ?, '%'))) AS lead_exists`,
-        [email, phone],
-      );
+      const cleanEmail = email ? String(email).trim() : "";
+      const rawPhone = phone ? String(phone).trim() : "";
+      const phoneDigits = rawPhone.replace(/\D/g, "");
+      const phoneCandidatesSet = new Set();
+      if (rawPhone) phoneCandidatesSet.add(rawPhone);
+      if (phoneDigits) {
+        phoneCandidatesSet.add(phoneDigits);
+        const last10 =
+          phoneDigits.length >= 10 ? phoneDigits.slice(-10) : phoneDigits;
+        if (last10) {
+          phoneCandidatesSet.add(last10);
+          phoneCandidatesSet.add(`91${last10}`);
+          phoneCandidatesSet.add(`+91${last10}`);
+          phoneCandidatesSet.add(`+91 ${last10}`);
+          phoneCandidatesSet.add(`0${last10}`);
+        }
+      }
+      const phoneCandidates = [...phoneCandidatesSet];
 
-      const webLead = isExists[0].lead_exists > 0 ? "Existing" : "New";
+      const checkExistsInTable = async (tableName) => {
+        const unionParts = [];
+        const params = [];
+        if (cleanEmail) {
+          unionParts.push(
+            `(SELECT 1 FROM ${tableName} WHERE email = ? LIMIT 1)`,
+          );
+          params.push(cleanEmail);
+        }
+        if (phoneCandidates.length > 0) {
+          const placeholders = phoneCandidates.map(() => "?").join(", ");
+          unionParts.push(
+            `(SELECT 1 FROM ${tableName} WHERE phone IN (${placeholders}) LIMIT 1)`,
+          );
+          params.push(...phoneCandidates);
+        }
+        if (unionParts.length === 0) return false;
+        const sql =
+          unionParts.length === 1
+            ? `${unionParts[0].slice(1, -1)}`
+            : `${unionParts.join(" UNION ALL ")} LIMIT 1`;
+        const [rows] = await pool.query(sql, params);
+        return rows.length > 0;
+      };
 
-      const [isLeadExists] = await pool.query(
-        `SELECT EXISTS(SELECT 1 FROM lead_master WHERE (email = ? OR phone COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', ?, '%'))) AS lead_exists`,
-        [email, phone],
-      );
+      const [isWebExists, isMasterExists] = await Promise.all([
+        checkExistsInTable("website_leads"),
+        checkExistsInTable("lead_master"),
+      ]);
 
-      const leadMaster = isLeadExists[0].lead_exists > 0 ? "Existing" : "New";
+      const leadType = isWebExists || isMasterExists ? "Existing" : "New";
 
-      const leadType =
-        webLead === "Existing" || leadMaster === "Existing"
-          ? "Existing"
-          : "New";
-
-      let trainingMode;
-
-      if (training.includes("Online")) {
+      const trainingStr = String(training || "");
+      let trainingMode = defaultTrainingMode;
+      if (forceTrainingMode) {
+        trainingMode = forceTrainingMode;
+      } else if (trainingStr.includes("Online")) {
         trainingMode = "Online Training";
-      } else if (training.includes("Corporate")) {
+      } else if (trainingStr.includes("Corporate")) {
         trainingMode = "Corporate Training";
-      } else {
+      } else if (trainingStr.includes("Classroom")) {
         trainingMode = "Classroom Training";
       }
 
@@ -1991,6 +2027,35 @@ const LeadModel = {
     }
   },
 
+  websiteLead: async (
+    name,
+    phone,
+    email,
+    course,
+    comments,
+    location,
+    training,
+    domain_origin,
+    corporate_training,
+    enrollment_timeline,
+    is_google_add,
+  ) => {
+    return LeadModel.insertWebsiteLeadRecord(
+      name,
+      phone,
+      email,
+      course,
+      comments,
+      location,
+      training,
+      domain_origin,
+      corporate_training,
+      enrollment_timeline,
+      is_google_add,
+      "Classroom Training",
+    );
+  },
+
   websiteLeadForClassroom: async (
     name,
     phone,
@@ -2004,74 +2069,21 @@ const LeadModel = {
     enrollment_timeline,
     is_google_add,
   ) => {
-    try {
-      const [isExists] = await pool.query(
-        `SELECT EXISTS(SELECT 1 FROM website_leads WHERE (email = ? OR phone COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', ?, '%'))) AS lead_exists`,
-        [email, phone],
-      );
-
-      const webLead = isExists[0].lead_exists > 0 ? "Existing" : "New";
-
-      const [isLeadExists] = await pool.query(
-        `SELECT EXISTS(SELECT 1 FROM lead_master WHERE (email = ? OR phone COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', ?, '%'))) AS lead_exists`,
-        [email, phone],
-      );
-
-      const leadMaster = isLeadExists[0].lead_exists > 0 ? "Existing" : "New";
-
-      const leadType =
-        webLead === "Existing" || leadMaster === "Existing"
-          ? "Existing"
-          : "New";
-
-      let trainingMode;
-
-      if (training.includes("Online")) {
-        trainingMode = "Online Training";
-      } else if (training.includes("Corporate")) {
-        trainingMode = "Corporate Training";
-      } else {
-        trainingMode = "Classroom Training";
-      }
-
-      const insertQuery = `INSERT INTO website_leads(
-                              name,
-                              phone,
-                              email,
-                              course,
-                              comments,
-                              location,
-                              training,
-                              corporate_training,
-                              enrollment_timeline,
-                              status,
-                              domain_origin,
-                              lead_type,
-                              is_google_add
-                          )
-                          VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
-
-      const values = [
-        name,
-        phone,
-        email,
-        course,
-        comments,
-        location,
-        trainingMode,
-        corporate_training,
-        enrollment_timeline,
-        "Pending",
-        domain_origin,
-        leadType,
-        is_google_add,
-      ];
-
-      const [result] = await pool.query(insertQuery, values);
-      return result.affectedRows;
-    } catch (error) {
-      throw new Error(error.message);
-    }
+    return LeadModel.insertWebsiteLeadRecord(
+      name,
+      phone,
+      email,
+      course,
+      comments,
+      location,
+      training,
+      domain_origin,
+      corporate_training,
+      enrollment_timeline,
+      is_google_add,
+      "Classroom Training",
+      "Classroom Training",
+    );
   },
 
   getAllBranches: async () => {
@@ -2830,7 +2842,7 @@ const LeadModel = {
       const queryParams = [];
       const countParams = [];
 
-      // Convert UTC datetime to IST for date filtering/display
+      // Convert UTC datetime to IST for display
       const dateColumn = "CONVERT_TZ(wl.created_date, '+00:00', '+05:30')";
 
       // =========================================================
@@ -2873,13 +2885,13 @@ const LeadModel = {
         (bucket === "Trash" ? " AND wl.is_junk = 1" : " AND wl.is_junk = 0");
 
       // =========================================================
-      // GET LEADS QUERY
+      // GET LEADS QUERY & BUCKET/TOTAL COUNT QUERY
       // =========================================================
 
       let getQuery = `
       SELECT
         ROW_NUMBER() OVER (
-          ORDER BY ${dateColumn} DESC
+          ORDER BY wl.created_date DESC
         ) AS row_num,
 
         wl.id,
@@ -2925,20 +2937,7 @@ const LeadModel = {
       WHERE ${filterCondition}
     `;
 
-      // =========================================================
-      // TOTAL COUNT QUERY
-      // =========================================================
-
-      let countQuery = `
-      SELECT COUNT(*) AS total
-      FROM website_leads AS wl
-      WHERE ${filterCondition}
-    `;
-
-      // =========================================================
-      // LIVE / TRASH BUCKET COUNT
-      // =========================================================
-
+      // Combined count query returns both live_leads and trash_leads in 1 scan
       let bucketCountQuery = `
       SELECT
         SUM(
@@ -2960,39 +2959,6 @@ const LeadModel = {
       WHERE ${baseCondition}
     `;
 
-      // =========================================================
-      // COMMON FILTER FUNCTION
-      // =========================================================
-
-      // const addCondition = (field, value) => {
-      //   getQuery += ` AND ${field} LIKE ?`;
-      //   countQuery += ` AND ${field} LIKE ?`;
-      //   bucketCountQuery += ` AND ${field} LIKE ?`;
-
-      //   queryParams.push(`%${value}%`);
-      //   countParams.push(`%${value}%`);
-      // };
-
-      // =========================================================
-      // SEARCH FILTERS
-      // =========================================================
-
-      // if (name) {
-      //   addCondition("wl.name", name);
-      // }
-
-      // if (email) {
-      //   addCondition("wl.email", email);
-      // }
-
-      // if (phone) {
-      //   addCondition("wl.phone", phone);
-      // }
-
-      // if (course) {
-      //   addCondition("wl.course", course);
-      // }
-
       if (search_filter) {
         const filterQuery = `
     AND (
@@ -3004,13 +2970,11 @@ const LeadModel = {
   `;
 
         getQuery += filterQuery;
-        countQuery += filterQuery;
         bucketCountQuery += filterQuery;
 
         const searchValue = `%${search_filter}%`;
 
         queryParams.push(searchValue, searchValue, searchValue, searchValue);
-
         countParams.push(searchValue, searchValue, searchValue, searchValue);
       }
 
@@ -3020,11 +2984,11 @@ const LeadModel = {
 
       if (start_date && end_date) {
         const dateCondition = `
-        CAST(${dateColumn} AS DATE) BETWEEN ? AND ?
+        wl.created_date >= CONVERT_TZ(CONCAT(?, ' 00:00:00'), '+05:30', '+00:00')
+        AND wl.created_date < DATE_ADD(CONVERT_TZ(CONCAT(?, ' 00:00:00'), '+05:30', '+00:00'), INTERVAL 1 DAY)
       `;
 
         getQuery += ` AND ${dateCondition}`;
-        countQuery += ` AND ${dateCondition}`;
         bucketCountQuery += ` AND ${dateCondition}`;
 
         queryParams.push(start_date, end_date);
@@ -3055,7 +3019,6 @@ const LeadModel = {
       `;
 
         getQuery += ` AND ${onlineCondition}`;
-        countQuery += ` AND ${onlineCondition}`;
         bucketCountQuery += ` AND ${onlineCondition}`;
       }
 
@@ -3068,7 +3031,6 @@ const LeadModel = {
       `;
 
         getQuery += ` AND ${classroomCondition}`;
-        countQuery += ` AND ${classroomCondition}`;
         bucketCountQuery += ` AND ${classroomCondition}`;
       }
 
@@ -3082,7 +3044,7 @@ const LeadModel = {
       const offset = (pageNumber - 1) * limitNumber;
 
       getQuery += `
-      ORDER BY ${dateColumn} DESC
+      ORDER BY wl.created_date DESC
       LIMIT ?
       OFFSET ?
     `;
@@ -3090,31 +3052,60 @@ const LeadModel = {
       queryParams.push(limitNumber, offset);
 
       // =========================================================
-      // EXECUTE MAIN COUNT
+      // TODAY'S DATE - IST RANGE CONVERTED TO UTC
       // =========================================================
 
-      const [countResult] = await pool.query(countQuery, countParams);
+      const today = new Date().toLocaleDateString("en-CA", {
+        timeZone: "Asia/Kolkata",
+      });
 
-      const total = countResult[0]?.total || 0;
+      // Combine today's total & acquired lead counts into one index-friendly query
+      const todayStatsQuery = `
+        SELECT
+          COUNT(id) AS total,
+          IFNULL(SUM(CASE WHEN training = 'Online Training' THEN 1 ELSE 0 END), 0) AS online_count,
+          IFNULL(SUM(CASE WHEN training = 'Classroom Training' THEN 1 ELSE 0 END), 0) AS classroom_count,
+          IFNULL(SUM(CASE WHEN training = 'Corporate Training' THEN 1 ELSE 0 END), 0) AS corporate_count,
+          IFNULL(SUM(CASE WHEN assigned_to IS NOT NULL AND assigned_to != '' THEN 1 ELSE 0 END), 0) AS acquired_total,
+          IFNULL(SUM(CASE WHEN assigned_to IS NOT NULL AND assigned_to != '' AND training = 'Online Training' THEN 1 ELSE 0 END), 0) AS acquired_online_count,
+          IFNULL(SUM(CASE WHEN assigned_to IS NOT NULL AND assigned_to != '' AND training = 'Classroom Training' THEN 1 ELSE 0 END), 0) AS acquired_classroom_count,
+          IFNULL(SUM(CASE WHEN assigned_to IS NOT NULL AND assigned_to != '' AND training = 'Corporate Training' THEN 1 ELSE 0 END), 0) AS acquired_corporate_count
+        FROM website_leads
+        WHERE created_date >= CONVERT_TZ(CONCAT(?, ' 00:00:00'), '+05:30', '+00:00')
+          AND created_date < DATE_ADD(CONVERT_TZ(CONCAT(?, ' 00:00:00'), '+05:30', '+00:00'), INTERVAL 1 DAY)
+      `;
+
+      const trashCountQuery = `
+        SELECT
+          COUNT(wl.id) AS total,
+          SUM(CASE WHEN wl.junk_by LIKE ? THEN 1 ELSE 0 END) AS hub,
+          SUM(CASE WHEN wl.junk_by LIKE ? THEN 1 ELSE 0 END) AS chennai,
+          SUM(CASE WHEN wl.junk_by LIKE ? THEN 1 ELSE 0 END) AS bangalore
+        FROM website_leads AS wl
+        WHERE wl.is_deleted = 0
+          AND wl.is_junk = 1
+          AND (wl.assigned_to IS NULL OR wl.assigned_to = '')
+      `;
 
       // =========================================================
-      // EXECUTE BUCKET COUNT
+      // EXECUTE QUERIES CONCURRENTLY
       // =========================================================
 
-      const [bucketCountResult] = await pool.query(
-        bucketCountQuery,
-        countParams,
-      );
+      const [[bucketCountResult], [rows], [todayStatsRows], [trashCount]] =
+        await Promise.all([
+          pool.query(bucketCountQuery, countParams),
+          pool.query(getQuery, queryParams),
+          pool.query(todayStatsQuery, [today, today]),
+          pool.query(trashCountQuery, [
+            `%${CONSTANT_STATUS.ONLINE}%`,
+            `%${CONSTANT_STATUS.CHENNAI}%`,
+            `%${CONSTANT_STATUS.BANGALORE}%`,
+          ]),
+        ]);
 
       const live_leads = parseInt(bucketCountResult[0]?.live_leads) || 0;
-
       const trash_leads = parseInt(bucketCountResult[0]?.trash_leads) || 0;
-
-      // =========================================================
-      // GET LEADS
-      // =========================================================
-
-      const [rows] = await pool.query(getQuery, queryParams);
+      const total = bucket === "Trash" ? trash_leads : live_leads;
 
       // =========================================================
       // FORMAT DATA
@@ -3126,206 +3117,20 @@ const LeadModel = {
       }));
 
       // =========================================================
-      // TODAY'S DATE - IST
-      // =========================================================
-
-      const today = new Date().toLocaleDateString("en-CA", {
-        timeZone: "Asia/Kolkata",
-      });
-
-      // =========================================================
-      // TODAY'S TOTAL LEADS
-      // =========================================================
-      // IMPORTANT:
-      // Do NOT use baseCondition here.
-      //
-      // This represents all leads received today.
-      // =========================================================
-
-      const [getLeadCount] = await pool.query(
-        `
-        SELECT
-          COUNT(id) AS total,
-
-          IFNULL(
-            SUM(
-              CASE
-                WHEN training = 'Online Training'
-                THEN 1
-                ELSE 0
-              END
-            ),
-            0
-          ) AS online_count,
-
-          IFNULL(
-            SUM(
-              CASE
-                WHEN training = 'Classroom Training'
-                THEN 1
-                ELSE 0
-              END
-            ),
-            0
-          ) AS classroom_count,
-
-          IFNULL(
-            SUM(
-              CASE
-                WHEN training = 'Corporate Training'
-                THEN 1
-                ELSE 0
-              END
-            ),
-            0
-          ) AS corporate_count
-
-        FROM website_leads
-
-        WHERE DATE(
-          CONVERT_TZ(
-            created_date,
-            '+00:00',
-            '+05:30'
-          )
-        ) = ?
-      `,
-        [today],
-      );
-
-      // =========================================================
-      // TODAY'S ACQUIRED LEADS
-      // =========================================================
-      // Do NOT use baseCondition here.
-      //
-      // This represents leads that have been assigned/acquired.
-      // =========================================================
-
-      const [getAcquiredLeadCount] = await pool.query(
-        `
-        SELECT
-          COUNT(id) AS total,
-
-          IFNULL(
-            SUM(
-              CASE
-                WHEN training = 'Online Training'
-                THEN 1
-                ELSE 0
-              END
-            ),
-            0
-          ) AS online_count,
-
-          IFNULL(
-            SUM(
-              CASE
-                WHEN training = 'Classroom Training'
-                THEN 1
-                ELSE 0
-              END
-            ),
-            0
-          ) AS classroom_count,
-
-          IFNULL(
-            SUM(
-              CASE
-                WHEN training = 'Corporate Training'
-                THEN 1
-                ELSE 0
-              END
-            ),
-            0
-          ) AS corporate_count
-
-        FROM website_leads
-
-        WHERE assigned_to IS NOT NULL
-          AND assigned_to != ''
-          AND DATE(
-            CONVERT_TZ(
-              created_date,
-              '+00:00',
-              '+05:30'
-            )
-          ) = ?
-      `,
-        [today],
-      );
-
-      // =========================================================
-      // TRASH COUNT
-      // =========================================================
-
-      const [trashCount] = await pool.query(
-        `
-        SELECT
-
-          COUNT(wl.id) AS total,
-
-          SUM(
-            CASE
-              WHEN wl.junk_by LIKE ?
-              THEN 1
-              ELSE 0
-            END
-          ) AS hub,
-
-          SUM(
-            CASE
-              WHEN wl.junk_by LIKE ?
-              THEN 1
-              ELSE 0
-            END
-          ) AS chennai,
-
-          SUM(
-            CASE
-              WHEN wl.junk_by LIKE ?
-              THEN 1
-              ELSE 0
-            END
-          ) AS bangalore
-
-        FROM website_leads AS wl
-
-        WHERE wl.is_deleted = 0
-          AND wl.is_junk = 1
-          AND (
-            wl.assigned_to IS NULL
-            OR wl.assigned_to = ''
-          )
-      `,
-        [
-          `%${CONSTANT_STATUS.ONLINE}%`,
-          `%${CONSTANT_STATUS.CHENNAI}%`,
-          `%${CONSTANT_STATUS.BANGALORE}%`,
-        ],
-      );
-
-      // =========================================================
       // COUNTS
       // =========================================================
 
-      const totalLeads = parseInt(getLeadCount[0]?.total) || 0;
-
-      const acquiredTotal = parseInt(getAcquiredLeadCount[0]?.total) || 0;
-
-      const totalOnline = parseInt(getLeadCount[0]?.online_count) || 0;
-
-      const acquiredOnline =
-        parseInt(getAcquiredLeadCount[0]?.online_count) || 0;
-
-      const totalClassroom = parseInt(getLeadCount[0]?.classroom_count) || 0;
-
+      const todayRow = todayStatsRows[0] || {};
+      const totalLeads = parseInt(todayRow.total) || 0;
+      const acquiredTotal = parseInt(todayRow.acquired_total) || 0;
+      const totalOnline = parseInt(todayRow.online_count) || 0;
+      const acquiredOnline = parseInt(todayRow.acquired_online_count) || 0;
+      const totalClassroom = parseInt(todayRow.classroom_count) || 0;
       const acquiredClassroom =
-        parseInt(getAcquiredLeadCount[0]?.classroom_count) || 0;
-
-      const totalCorporate = parseInt(getLeadCount[0]?.corporate_count) || 0;
-
+        parseInt(todayRow.acquired_classroom_count) || 0;
+      const totalCorporate = parseInt(todayRow.corporate_count) || 0;
       const acquiredCorporate =
-        parseInt(getAcquiredLeadCount[0]?.corporate_count) || 0;
+        parseInt(todayRow.acquired_corporate_count) || 0;
 
       // =========================================================
       // FORMAT LEAD COUNTS
@@ -4807,7 +4612,13 @@ const LeadModel = {
             idsSql += ` LIMIT ? OFFSET ?`;
             idParams.push(limitNumber, offset);
           }
-          return { countSql, countParams, idsSql, idParams, isFollowupOrder: true };
+          return {
+            countSql,
+            countParams,
+            idsSql,
+            idParams,
+            isFollowupOrder: true,
+          };
         }
 
         // Standard buckets / Default: build minimal FROM for count & page-ID queries
@@ -4868,7 +4679,13 @@ const LeadModel = {
           idsSql += ` LIMIT ? OFFSET ?`;
           idParams.push(limitNumber, offset);
         }
-        return { countSql, countParams, idsSql, idParams, isFollowupOrder: false };
+        return {
+          countSql,
+          countParams,
+          idsSql,
+          idParams,
+          isFollowupOrder: false,
+        };
       };
 
       const fetchFullLeadDetails = async (leadIds) => {
