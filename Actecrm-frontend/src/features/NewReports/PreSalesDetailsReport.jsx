@@ -39,6 +39,7 @@ import {
   FiLayers,
   FiCompass,
   FiPhoneCall,
+  FiMapPin,
 } from "react-icons/fi";
 import {
   HiOutlineAcademicCap,
@@ -132,6 +133,67 @@ const SUB_SOURCE_FIELDS = [
   { key: "call", altKey: "call_sub", label: "Call Sub", parent: "SMO" },
   { key: "whatsapp_smo", label: "WhatsApp SMO", parent: "SMO" },
 ];
+
+const SOURCE_ID_TO_KEY = {
+  1: "call",
+  2: "direct",
+  3: "live_chat",
+  4: "website",
+  5: "smo",
+  6: "reference",
+};
+
+const SUB_SOURCE_ID_TO_KEY = {
+  1: "ivr",
+  2: "branch",
+  3: "enquiry_form",
+  4: "whatsapp_website",
+  5: "instant_form",
+  6: "call",
+  7: "whatsapp_smo",
+  8: "google_ads",
+};
+
+const normalizeSlug = (val) =>
+  String(val || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+
+const resolveSourceKeyFromItem = (src) => {
+  const idNum = Number(src?.source_id);
+  if (Number.isFinite(idNum) && SOURCE_ID_TO_KEY[idNum]) {
+    return SOURCE_ID_TO_KEY[idNum];
+  }
+  const slug = normalizeSlug(src?.source_name);
+  const matched = SOURCE_FIELDS.find(
+    (f) => f.key === slug || normalizeSlug(f.label) === slug,
+  );
+  return matched ? matched.key : slug || "other";
+};
+
+const resolveSubSourceKeyFromItem = (sub, parentSourceKey) => {
+  const idNum = Number(sub?.sub_source_id);
+  if (Number.isFinite(idNum) && SUB_SOURCE_ID_TO_KEY[idNum]) {
+    return SUB_SOURCE_ID_TO_KEY[idNum];
+  }
+  const slug = normalizeSlug(sub?.sub_source_name);
+  if (slug === "whatsapp") {
+    if (parentSourceKey === "website") return "whatsapp_website";
+    if (parentSourceKey === "smo") return "whatsapp_smo";
+  }
+  if (slug === "call" || slug === "call_sub") {
+    return "call";
+  }
+  const matched = SUB_SOURCE_FIELDS.find(
+    (f) =>
+      f.key === slug ||
+      f.altKey === slug ||
+      normalizeSlug(f.label) === slug,
+  );
+  return matched ? matched.key : slug || "other";
+};
 
 const METRIC_OPTIONS = [
   { key: "leads", label: "Total Leads", shortLabel: "Leads", color: "#4f46e5" },
@@ -401,6 +463,262 @@ const getEntityDailyColumns = (isMonthWise = false) => [
   },
 ];
 
+function SourceBranchMatrixPanel({
+  record,
+  dailySummary = [],
+  isMonthWise = false,
+  isSubSourceView = false,
+}) {
+  const accentColor = isSubSourceView ? "#059669" : record?.color || "#4f46e5";
+  const branches = record?.branchesList || [];
+  const channelTotal = toSafeCount(record?.count);
+
+  const columns = useMemo(() => {
+    const fixedLeft = [
+      {
+        title: "#",
+        key: "idx",
+        width: 44,
+        align: "center",
+        fixed: "left",
+        render: (_, __, idx) => (
+          <span style={{ fontWeight: 600, color: "#64748b", fontSize: "11px" }}>
+            {idx + 1}
+          </span>
+        ),
+      },
+      {
+        title: "Branch",
+        dataIndex: "branch_name",
+        key: "branch_name",
+        width: 150,
+        fixed: "left",
+        render: (val) => (
+          <span style={{ fontWeight: 700, color: "#0f172a", fontSize: "12px" }}>
+            {val}
+          </span>
+        ),
+      },
+      {
+        title: "Region",
+        dataIndex: "region_name",
+        key: "region_name",
+        width: 96,
+        fixed: "left",
+        render: (val) => (
+          <span style={{ fontSize: "11.5px", color: "#475569", fontWeight: 500 }}>
+            {val}
+          </span>
+        ),
+      },
+      {
+        title: "Share",
+        dataIndex: "share",
+        key: "share",
+        width: 72,
+        align: "center",
+        fixed: "left",
+        render: (val) => (
+          <span
+            style={{
+              fontSize: "10.5px",
+              fontWeight: 700,
+              color: val > 0 ? accentColor : "#94a3b8",
+              background: val > 0 ? `${accentColor}14` : "#f8fafc",
+              padding: "2px 6px",
+              borderRadius: 999,
+            }}
+          >
+            {val}%
+          </span>
+        ),
+      },
+    ];
+
+    const dateCols = (dailySummary || []).map((d) => ({
+      title: (
+        <div style={{ textAlign: "right", lineHeight: 1.15 }}>
+          <div style={{ fontWeight: 700, fontSize: "11px" }}>
+            {d.shortDate || d.displayDate}
+          </div>
+          {d.weekday && (
+            <div style={{ fontSize: "9px", fontWeight: 500, color: "#64748b" }}>
+              {d.weekday}
+            </div>
+          )}
+        </div>
+      ),
+      key: `src-br-dt-${d.key}`,
+      width: 102,
+      align: "right",
+      render: (_, br) => {
+        const val = toSafeCount(br?.dailyMap?.[d.key]);
+        if (val === 0) return EMPTY_MATRIX_CELL;
+        return (
+          <span style={{ fontWeight: 700, color: accentColor, fontSize: "12px" }}>
+            {formatCount(val)}
+          </span>
+        );
+      },
+    }));
+
+    return [
+      ...fixedLeft,
+      ...dateCols,
+      {
+        title: "TOTAL",
+        dataIndex: "count",
+        key: "total",
+        width: 104,
+        align: "right",
+        fixed: "right",
+        sorter: (a, b) => (a.count || 0) - (b.count || 0),
+        render: (val) => (
+          <span style={{ fontWeight: 800, color: val > 0 ? accentColor : "#94a3b8" }}>
+            {formatCount(val)}
+          </span>
+        ),
+      },
+    ];
+  }, [dailySummary, accentColor]);
+
+  return (
+    <div
+      style={{
+        padding: "12px 14px 14px 28px",
+        background: "#f8fafc",
+        borderTop: "1px solid #e2e8f0",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 8,
+          marginBottom: 8,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span
+            style={{ fontSize: "12px", fontWeight: 700, color: "#0f172a" }}
+          >
+            {record?.name} — Branch Breakdown
+          </span>
+          {isSubSourceView && record?.parent && (
+            <Tag
+              style={{
+                margin: 0,
+                fontSize: "10px",
+                fontWeight: 600,
+                borderRadius: 5,
+                color: "#475569",
+                background: "#ffffff",
+                borderColor: "#cbd5e1",
+              }}
+            >
+              {record.parent}
+            </Tag>
+          )}
+          <span
+            style={{
+              fontSize: "11px",
+              fontWeight: 600,
+              color: accentColor,
+              background: `${accentColor}14`,
+              padding: "2px 8px",
+              borderRadius: 999,
+            }}
+          >
+            {branches.length} Contributing{" "}
+            {branches.length === 1 ? "Branch" : "Branches"}
+          </span>
+        </div>
+
+        <span style={{ fontSize: "11.5px", fontWeight: 700, color: "#334155" }}>
+          Channel Total:{" "}
+          <span style={{ color: accentColor }}>{formatCount(channelTotal)}</span>
+        </span>
+      </div>
+
+      {branches.length === 0 ? (
+        <div
+          style={{
+            padding: "14px",
+            textAlign: "center",
+            color: "#94a3b8",
+            fontSize: "12px",
+            background: "#ffffff",
+            borderRadius: 8,
+            border: "1px solid #e2e8f0",
+          }}
+        >
+          No branch attribution data available for this selection.
+        </div>
+      ) : (
+        <CommonTable
+          className="accounts_details_table accounts_nested_table"
+          rowKey="key"
+          size="small"
+          checkBox="false"
+          sticky={false}
+          disableLocalPagination={true}
+          columns={columns}
+          dataSource={branches}
+          scroll={{
+            x: columns.reduce((s, c) => s + (c.width || 104), 0),
+          }}
+          summary={() => (
+            <Table.Summary>
+              <Table.Summary.Row>
+                <Table.Summary.Cell index={0} align="center">
+                  Σ
+                </Table.Summary.Cell>
+                <Table.Summary.Cell index={1} colSpan={3}>
+                  ALL BRANCHES ({branches.length})
+                </Table.Summary.Cell>
+                {(dailySummary || []).map((d, dIdx) => {
+                  const brSum = branches.reduce(
+                    (s, br) => s + toSafeCount(br?.dailyMap?.[d.key]),
+                    0,
+                  );
+                  return (
+                    <Table.Summary.Cell
+                      key={`sub-br-tot-${d.key}`}
+                      index={4 + dIdx}
+                      align="right"
+                    >
+                      <span
+                        style={{
+                          fontWeight: 700,
+                          color: brSum > 0 ? accentColor : "#94a3b8",
+                        }}
+                      >
+                        {brSum > 0 ? formatCount(brSum) : "–"}
+                      </span>
+                    </Table.Summary.Cell>
+                  );
+                })}
+                <Table.Summary.Cell
+                  index={4 + (dailySummary || []).length}
+                  align="right"
+                >
+                  <span style={{ fontWeight: 800, color: accentColor }}>
+                    {formatCount(
+                      branches.reduce((s, br) => s + toSafeCount(br.count), 0),
+                    )}
+                  </span>
+                </Table.Summary.Cell>
+              </Table.Summary.Row>
+            </Table.Summary>
+          )}
+        />
+      )}
+    </div>
+  );
+}
+
 function SourceExpandedPanel({
   record,
   dailySummary = [],
@@ -408,8 +726,10 @@ function SourceExpandedPanel({
   isMonthWise = false,
   isSubSourceView = false,
 }) {
+  const [innerTab, setInnerTab] = useState("branches");
   const accentColor = isSubSourceView ? "#059669" : record?.color || "#4f46e5";
   const channelTotal = toSafeCount(record?.count);
+  const branchesList = record?.branchesList || [];
 
   const rows = useMemo(
     () =>
@@ -433,9 +753,138 @@ function SourceExpandedPanel({
     [dailySummary, record, periodTotals, channelTotal],
   );
 
+  const branchSummaryRows = useMemo(() => {
+    const datesList = dailySummary || [];
+    const totalPeriods = datesList.length;
+    return branchesList.map((br) => {
+      let activePeriods = 0;
+      let peakCount = 0;
+      let peakLabel = "—";
+      datesList.forEach((d) => {
+        const val = toSafeCount(br.dailyMap?.[d.key]);
+        if (val > 0) {
+          activePeriods += 1;
+          if (val > peakCount) {
+            peakCount = val;
+            peakLabel = d.shortDate || d.displayDate || "—";
+          }
+        }
+      });
+      return {
+        ...br,
+        activePeriods,
+        totalPeriods,
+        peakCount,
+        peakLabel,
+      };
+    });
+  }, [branchesList, dailySummary]);
+
   const activePeriods = useMemo(
     () => rows.filter((r) => r.count > 0).length,
     [rows],
+  );
+
+  const branchSummaryCols = useMemo(
+    () => [
+      {
+        title: "#",
+        key: "idx",
+        width: 48,
+        align: "center",
+        render: (_, __, idx) => (
+          <span style={{ fontWeight: 600, color: "#64748b" }}>{idx + 1}</span>
+        ),
+      },
+      {
+        title: "Branch",
+        dataIndex: "branch_name",
+        key: "branch_name",
+        width: 170,
+        render: (val) => (
+          <span style={{ fontWeight: 700, color: "#0f172a" }}>{val}</span>
+        ),
+      },
+      {
+        title: "Region",
+        dataIndex: "region_name",
+        key: "region_name",
+        width: 110,
+        render: (val) => renderRegionTag(val),
+      },
+      {
+        title: `${record?.name || "Channel"} Leads`,
+        dataIndex: "count",
+        key: "count",
+        width: 120,
+        align: "right",
+        sorter: (a, b) => (a.count || 0) - (b.count || 0),
+        render: (val) => (
+          <span
+            style={{
+              fontWeight: 700,
+              color: val > 0 ? accentColor : "#94a3b8",
+            }}
+          >
+            {formatCount(val)}
+          </span>
+        ),
+      },
+      {
+        title: "Channel Share",
+        dataIndex: "share",
+        key: "share",
+        width: 120,
+        align: "center",
+        sorter: (a, b) => (a.share || 0) - (b.share || 0),
+        render: (val) => (
+          <Tag
+            style={{
+              margin: 0,
+              fontSize: "11px",
+              fontWeight: 600,
+              borderRadius: 6,
+              color: val > 0 ? accentColor : "#94a3b8",
+              background: val > 0 ? `${accentColor}12` : "#f8fafc",
+              borderColor: val > 0 ? `${accentColor}30` : "#e2e8f0",
+            }}
+          >
+            {val}%
+          </Tag>
+        ),
+      },
+      {
+        title: isMonthWise ? "Active Months" : "Active Days",
+        dataIndex: "activePeriods",
+        key: "activePeriods",
+        width: 115,
+        align: "center",
+        render: (val, br) => (
+          <span style={{ fontWeight: 600, color: "#475569" }}>
+            {val} / {br.totalPeriods}
+          </span>
+        ),
+      },
+      {
+        title: isMonthWise ? "Peak Month" : "Peak Day",
+        dataIndex: "peakCount",
+        key: "peakCount",
+        width: 150,
+        align: "right",
+        render: (val, br) =>
+          val > 0 ? (
+            <span style={{ fontWeight: 600, color: "#0f172a" }}>
+              {formatCount(val)}{" "}
+              <span style={{ fontSize: "10.5px", color: "#64748b" }}>
+                ({br.peakLabel})
+              </span>
+            </span>
+          ) : (
+            EMPTY_MATRIX_CELL
+          ),
+      },
+    ],
+    [accentColor, isMonthWise, record?.name],
   );
 
   const expandedCols = useMemo(
@@ -553,7 +1002,39 @@ function SourceExpandedPanel({
           gap: 8,
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <div
+            style={{
+              display: "inline-flex",
+              gap: 4,
+              background: "#eef2f6",
+              padding: 3,
+              borderRadius: 7,
+            }}
+          >
+            <button
+              type="button"
+              className={`accounts_details_subtab_btn ${innerTab === "branches" ? "active" : ""}`}
+              style={{ padding: "4px 12px", fontSize: "11.5px" }}
+              onClick={() => setInnerTab("branches")}
+            >
+              <FiMapPin size={12} />
+              <span>Branch Breakdown ({branchesList.length})</span>
+            </button>
+            <button
+              type="button"
+              className={`accounts_details_subtab_btn ${innerTab === "daily" ? "active" : ""}`}
+              style={{ padding: "4px 12px", fontSize: "11.5px" }}
+              onClick={() => setInnerTab("daily")}
+            >
+              <FiCalendar size={12} />
+              <span>
+                {isMonthWise ? "Month-Wise Data" : "Date-Wise Data"} (
+                {activePeriods}/{rows.length})
+              </span>
+            </button>
+          </div>
+
           <span
             style={{ fontSize: "12.5px", fontWeight: 700, color: "#0f172a" }}
           >
@@ -574,19 +1055,6 @@ function SourceExpandedPanel({
               {record.parent}
             </Tag>
           )}
-          <span
-            style={{
-              fontSize: "11px",
-              fontWeight: 600,
-              color: accentColor,
-              background: `${accentColor}14`,
-              padding: "2px 8px",
-              borderRadius: 999,
-            }}
-          >
-            {isMonthWise ? "Month-Wise Activity" : "Date-Wise Activity"} (
-            {activePeriods}/{rows.length} Active)
-          </span>
         </div>
         <span style={{ fontSize: "12px", fontWeight: 700, color: "#334155" }}>
           Total:{" "}
@@ -596,18 +1064,33 @@ function SourceExpandedPanel({
         </span>
       </div>
 
-      <CommonTable
-        className="accounts_details_table accounts_nested_table"
-        rowKey="key"
-        checkBox="false"
-        sticky={false}
-        size="small"
-        tableLayout="auto"
-        disableLocalPagination={true}
-        columns={expandedCols}
-        dataSource={rows}
-        scroll={{ x: "max-content" }}
-      />
+      {innerTab === "branches" ? (
+        <CommonTable
+          className="accounts_details_table accounts_nested_table"
+          rowKey="key"
+          checkBox="false"
+          sticky={false}
+          size="small"
+          tableLayout="auto"
+          disableLocalPagination={true}
+          columns={branchSummaryCols}
+          dataSource={branchSummaryRows}
+          scroll={{ x: "max-content" }}
+        />
+      ) : (
+        <CommonTable
+          className="accounts_details_table accounts_nested_table"
+          rowKey="key"
+          checkBox="false"
+          sticky={false}
+          size="small"
+          tableLayout="auto"
+          disableLocalPagination={true}
+          columns={expandedCols}
+          dataSource={rows}
+          scroll={{ x: "max-content" }}
+        />
+      )}
     </div>
   );
 }
@@ -865,8 +1348,15 @@ const MatrixHoverTooltip = forwardRef(function MatrixHoverTooltip(_, ref) {
       show(payload, anchorEl) {
         if (!anchorEl || !payload) return;
         const rect = anchorEl.getBoundingClientRect();
-        const cardWidth = 256;
-        const estimatedHeight = payload.entityType === "branch" ? 195 : 162;
+        const cardWidth = payload.cardWidth || 256;
+        const maxItems = payload.maxBreakdownItems || 3;
+        const shownItems = Array.isArray(payload.topUsers)
+          ? Math.min(payload.topUsers.length, maxItems)
+          : 0;
+        const estimatedHeight =
+          payload.entityType === "branch" || shownItems > 0
+            ? 155 + shownItems * 20
+            : 162;
         const placeBelow = rect.top < estimatedHeight + 18;
         const centerX = rect.left + rect.width / 2;
         const left = Math.max(
@@ -921,7 +1411,10 @@ const MatrixHoverTooltip = forwardRef(function MatrixHoverTooltip(_, ref) {
     rangeTotal,
     extraInfo,
     topUsers,
+    breakdownTitle,
+    maxBreakdownItems,
   } = tip;
+  const maxItemsToShow = maxBreakdownItems || 3;
 
   return createPortal(
     <div
@@ -1002,7 +1495,7 @@ const MatrixHoverTooltip = forwardRef(function MatrixHoverTooltip(_, ref) {
               </span>
             </div>
 
-            {entityType === "branch" && subLabel && (
+            {(entityType === "branch" || entityType === "source") && subLabel && (
               <span
                 style={{
                   fontSize: "10px",
@@ -1098,9 +1591,9 @@ const MatrixHoverTooltip = forwardRef(function MatrixHoverTooltip(_, ref) {
                   marginBottom: 4,
                 }}
               >
-                Top Contributors
+                {breakdownTitle || "Top Contributors"}
               </div>
-              {topUsers.slice(0, 3).map((tu) => (
+              {topUsers.slice(0, maxItemsToShow).map((tu) => (
                 <div
                   key={tu.id}
                   style={{
@@ -1109,21 +1602,44 @@ const MatrixHoverTooltip = forwardRef(function MatrixHoverTooltip(_, ref) {
                     justifyContent: "space-between",
                     fontSize: "11px",
                     padding: "1.5px 0",
+                    gap: 8,
                   }}
                 >
-                  <span style={{ color: "#334155", fontWeight: 500 }}>
+                  <span
+                    style={{
+                      color: "#334155",
+                      fontWeight: 500,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
                     {tu.user_name}
                   </span>
                   <span
                     style={{
                       fontWeight: 700,
                       color: metricColor || "#4f46e5",
+                      flexShrink: 0,
                     }}
                   >
                     {formatCount(tu.count)}
                   </span>
                 </div>
               ))}
+              {topUsers.length > maxItemsToShow && (
+                <div
+                  style={{
+                    fontSize: "10px",
+                    color: "#64748b",
+                    marginTop: 3,
+                    textAlign: "right",
+                    fontWeight: 600,
+                  }}
+                >
+                  +{topUsers.length - maxItemsToShow} more
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -1601,6 +2117,52 @@ export default function PreSalesDetailsReport({
       call: 0,
       whatsapp_smo: 0,
     };
+    const sourceBranchesAcc = {};
+    const subSourceBranchesAcc = {};
+    const branchSourceAcc = {};
+
+    const ensureSourceBranchNode = (
+      accObj,
+      itemKey,
+      bKey,
+      bId,
+      bName,
+      regId,
+      regName,
+    ) => {
+      if (!accObj[itemKey]) accObj[itemKey] = {};
+      if (!accObj[itemKey][bKey]) {
+        accObj[itemKey][bKey] = {
+          key: bKey,
+          branch_id: bId ?? bKey,
+          branch_name: bName || "Unassigned Branch",
+          region_id: regId ?? "other",
+          region_name: regName || "Other",
+          count: 0,
+          dailyMap: {},
+        };
+      }
+      return accObj[itemKey][bKey];
+    };
+
+    const ensureBranchSourceOverview = (bKey, bId, bName, regId, regName) => {
+      if (!branchSourceAcc[bKey]) {
+        branchSourceAcc[bKey] = {
+          key: bKey,
+          branch_id: bId ?? bKey,
+          branch_name: bName || "Unassigned Branch",
+          region_id: regId ?? "other",
+          region_name: regName || "Other",
+          sourceTotal: 0,
+          subSourceTotal: 0,
+          sourceCounts: {},
+          subSourceCounts: {},
+          sourceDailyMap: {},
+          subSourceDailyMap: {},
+        };
+      }
+      return branchSourceAcc[bKey];
+    };
 
     const hasUserFilter =
       Array.isArray(selectedUserId) && selectedUserId.length > 0;
@@ -1892,6 +2454,98 @@ export default function PreSalesDetailsReport({
       mergeHierarchy(day?.joinings_new?.user_leads_counts, "joinings");
       mergeHierarchy(day?.followup_leads_new?.user_leads_counts, "followups");
 
+      const sourceRegionsArr =
+        day?.source_counts_new?.regionAndbranchWise_leads_counts || [];
+      sourceRegionsArr.forEach((reg) => {
+        if (!reg || !matchesRegion(reg, selectedRegionId)) return;
+        const regName = reg.region_name || reg.region || "Other";
+        const regId = reg.region_id ?? regName;
+        const isEmptyNullReg =
+          reg.region_id == null &&
+          !reg.region_name &&
+          !reg.region &&
+          (!reg.branches || reg.branches.length === 0);
+        if (isEmptyNullReg) return;
+
+        (reg.branches || []).forEach((br) => {
+          if (!br || !matchesBranch(br, selectedBranchId)) return;
+          const bId = br.branch_id ?? br.branch_name ?? "unassigned";
+          const bName = br.branch_name || br.name || "Unassigned Branch";
+          if (
+            br.branch_id == null &&
+            !br.branch_name &&
+            !br.name &&
+            (!br.sources || br.sources.length === 0)
+          ) {
+            return;
+          }
+          const bKey = String(bId);
+          const brOverview = ensureBranchSourceOverview(
+            bKey,
+            bId,
+            bName,
+            regId,
+            regName,
+          );
+
+          (br.sources || []).forEach((src) => {
+            const srcKey = resolveSourceKeyFromItem(src);
+            const srcCnt = toSafeCount(src?.leads_count);
+            if (srcCnt > 0) {
+              const sbNode = ensureSourceBranchNode(
+                sourceBranchesAcc,
+                srcKey,
+                bKey,
+                bId,
+                bName,
+                regId,
+                regName,
+              );
+              sbNode.count += srcCnt;
+              sbNode.dailyMap[periodKey] =
+                (sbNode.dailyMap[periodKey] || 0) + srcCnt;
+
+              brOverview.sourceTotal += srcCnt;
+              brOverview.sourceCounts[srcKey] =
+                (brOverview.sourceCounts[srcKey] || 0) + srcCnt;
+              if (!brOverview.sourceDailyMap[periodKey]) {
+                brOverview.sourceDailyMap[periodKey] = {};
+              }
+              brOverview.sourceDailyMap[periodKey][srcKey] =
+                (brOverview.sourceDailyMap[periodKey][srcKey] || 0) + srcCnt;
+            }
+
+            (src?.sub_sources || []).forEach((sub) => {
+              const subKey = resolveSubSourceKeyFromItem(sub, srcKey);
+              const subCnt = toSafeCount(sub?.leads_count);
+              if (subCnt > 0) {
+                const subNode = ensureSourceBranchNode(
+                  subSourceBranchesAcc,
+                  subKey,
+                  bKey,
+                  bId,
+                  bName,
+                  regId,
+                  regName,
+                );
+                subNode.count += subCnt;
+                subNode.dailyMap[periodKey] =
+                  (subNode.dailyMap[periodKey] || 0) + subCnt;
+
+                brOverview.subSourceTotal += subCnt;
+                brOverview.subSourceCounts[subKey] =
+                  (brOverview.subSourceCounts[subKey] || 0) + subCnt;
+                if (!brOverview.subSourceDailyMap[periodKey]) {
+                  brOverview.subSourceDailyMap[periodKey] = {};
+                }
+                brOverview.subSourceDailyMap[periodKey][subKey] =
+                  (brOverview.subSourceDailyMap[periodKey][subKey] || 0) + subCnt;
+              }
+            });
+          });
+        });
+      });
+
       const dayLeads = toSafeCount(bc.all);
       const dayLive = toSafeCount(bc.website_leads);
       const dayOpen = toSafeCount(bc.open_leads);
@@ -2075,6 +2729,21 @@ export default function PreSalesDetailsReport({
         ? ((grandHandledFollowups / grandTotalFollowups) * 100).toFixed(1)
         : "0.0";
 
+    const formatBranchesList = (accMap, parentTotal) =>
+      Object.values(accMap || {})
+        .filter((b) => b.count > 0)
+        .map((b) => ({
+          ...b,
+          share:
+            parentTotal > 0
+              ? Number(((b.count / parentTotal) * 100).toFixed(1))
+              : 0,
+        }))
+        .sort(
+          (a, b) =>
+            b.count - a.count || a.branch_name.localeCompare(b.branch_name),
+        );
+
     const knownSourceKeys = new Set(SOURCE_FIELDS.map((s) => s.key));
     const extraSources = Object.keys(grandSources)
       .filter((k) => !knownSourceKeys.has(k))
@@ -2088,12 +2757,17 @@ export default function PreSalesDetailsReport({
       dailySummary.forEach((d) => {
         dailyMap[d.key] = toSafeCount(d[cfg.key]);
       });
+      const totalCnt = toSafeCount(grandSources[cfg.key]);
       return {
         key: cfg.key,
         name: cfg.label,
         color: cfg.color || "#4f46e5",
-        count: toSafeCount(grandSources[cfg.key]),
+        count: totalCnt,
         dailyMap,
+        branchesList: formatBranchesList(
+          sourceBranchesAcc[cfg.key],
+          totalCnt,
+        ),
       };
     });
     const totalLeadSourcesCount = rawLeadSources.reduce(
@@ -2127,12 +2801,17 @@ export default function PreSalesDetailsReport({
         dailySummary.forEach((d) => {
           dailyMap[d.key] = toSafeCount(d.sub_sources?.[cfg.key]);
         });
+        const totalCnt = toSafeCount(grandSubSources[cfg.key]);
         return {
           key: cfg.key,
           name: cfg.label,
           parent: cfg.parent || "General",
-          count: toSafeCount(grandSubSources[cfg.key]),
+          count: totalCnt,
           dailyMap,
+          branchesList: formatBranchesList(
+            subSourceBranchesAcc[cfg.key],
+            totalCnt,
+          ),
         };
       },
     );
@@ -2152,6 +2831,14 @@ export default function PreSalesDetailsReport({
     const activeLeadSubSourcesCount = leadSubSources.filter(
       (s) => s.count > 0,
     ).length;
+
+    const branchSourceRows = Object.values(branchSourceAcc)
+      .filter((b) => b.sourceTotal > 0 || b.subSourceTotal > 0)
+      .sort(
+        (a, b) =>
+          b.sourceTotal - a.sourceTotal ||
+          a.branch_name.localeCompare(b.branch_name),
+      );
 
     const buildPeriodTotalsMap = (items) => {
       const map = {};
@@ -2178,6 +2865,7 @@ export default function PreSalesDetailsReport({
       activeLeadSubSourcesCount,
       leadSourcePeriodTotals,
       leadSubSourcePeriodTotals,
+      branchSourceRows,
       totals: {
         daysCount,
         total_leads: grandLeads,
@@ -3374,6 +4062,88 @@ export default function PreSalesDetailsReport({
         isMonthWise
           ? "Lead Sub-Sources Month-Wise"
           : "Lead Sub-Sources Date-Wise",
+      );
+
+      const leadSourceBranchRows = [];
+      let lsBranchSno = 1;
+      (parsedData.leadSources || []).forEach((s) => {
+        (s.branchesList || []).forEach((br) => {
+          const rowObj = {
+            "S.No": lsBranchSno++,
+            "Lead Source": s.name,
+            Branch: br.branch_name,
+            Region: br.region_name,
+            "Share (%)": `${br.share}%`,
+            Total: br.count,
+          };
+          (parsedData.dailySummary || []).forEach((d) => {
+            const strictDate = moment(d.date, "YYYY-MM-DD", true);
+            const colLabel =
+              d.excelCol ||
+              (strictDate.isValid()
+                ? strictDate.format("DD-MMM-YY")
+                : d.displayDate);
+            rowObj[colLabel] = br.dailyMap?.[d.key] || 0;
+          });
+          leadSourceBranchRows.push(rowObj);
+        });
+      });
+      if (leadSourceBranchRows.length === 0) {
+        leadSourceBranchRows.push({
+          "S.No": 1,
+          "Lead Source": "No Data",
+          Branch: "-",
+          Region: "-",
+          "Share (%)": "0%",
+          Total: 0,
+        });
+      }
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(leadSourceBranchRows),
+        "Lead Sources Branch-Wise",
+      );
+
+      const leadSubSourceBranchRows = [];
+      let lssBranchSno = 1;
+      (parsedData.leadSubSources || []).forEach((sub) => {
+        (sub.branchesList || []).forEach((br) => {
+          const rowObj = {
+            "S.No": lssBranchSno++,
+            "Sub-Source": sub.name,
+            Channel: sub.parent,
+            Branch: br.branch_name,
+            Region: br.region_name,
+            "Share (%)": `${br.share}%`,
+            Total: br.count,
+          };
+          (parsedData.dailySummary || []).forEach((d) => {
+            const strictDate = moment(d.date, "YYYY-MM-DD", true);
+            const colLabel =
+              d.excelCol ||
+              (strictDate.isValid()
+                ? strictDate.format("DD-MMM-YY")
+                : d.displayDate);
+            rowObj[colLabel] = br.dailyMap?.[d.key] || 0;
+          });
+          leadSubSourceBranchRows.push(rowObj);
+        });
+      });
+      if (leadSubSourceBranchRows.length === 0) {
+        leadSubSourceBranchRows.push({
+          "S.No": 1,
+          "Sub-Source": "No Data",
+          Channel: "-",
+          Branch: "-",
+          Region: "-",
+          "Share (%)": "0%",
+          Total: 0,
+        });
+      }
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(leadSubSourceBranchRows),
+        "Lead Sub-Sources Branch-Wise",
       );
 
       const sFile = selectedDates?.[0]
@@ -4682,9 +5452,11 @@ export default function PreSalesDetailsReport({
               Sub-Source Breakdown —{" "}
               {sourceViewMode === "grouped"
                 ? "Summary"
-                : isMonthWise
-                  ? "Month-Wise"
-                  : "Date-Wise"}
+                : sourceViewMode === "branchwise"
+                  ? "Branch-Wise"
+                  : isMonthWise
+                    ? "Month-Wise"
+                    : "Date-Wise"}
             </h2>
             <span className="presales_section_title_badge">
               Source & Sub-Source Attribution Analytics
@@ -4819,17 +5591,53 @@ export default function PreSalesDetailsReport({
                 render: (_, record) => {
                   const val = record.dailyMap?.[d.key] || 0;
                   if (val === 0) return EMPTY_MATRIX_CELL;
+                  const cellAccent = isSubView
+                    ? "#059669"
+                    : record.color || "#4f46e5";
+                  const topBranches = (record.branchesList || [])
+                    .map((br) => ({
+                      id: br.key,
+                      user_name: br.branch_name,
+                      count: toSafeCount(br?.dailyMap?.[d.key]),
+                    }))
+                    .filter((br) => br.count > 0)
+                    .sort((a, b) => b.count - a.count);
+
                   return (
-                    <span
-                      style={{
-                        fontWeight: 700,
-                        color: isSubView
-                          ? "#059669"
-                          : record.color || "#4f46e5",
-                      }}
+                    <div
+                      className="accounts_matrix_cell"
+                      onMouseEnter={(e) =>
+                        matrixTooltipRef.current?.show(
+                          {
+                            count: val,
+                            metricLabel: isSubView
+                              ? "Sub-Source Leads"
+                              : "Source Leads",
+                            metricColor: cellAccent,
+                            displayDate: d.displayDate,
+                            weekday: d.weekday,
+                            entityType: "source",
+                            entityName: record.name,
+                            subLabel: isSubView ? record.parent : undefined,
+                            rangeTotal: record.count,
+                            breakdownTitle: `Branch Breakdown (${topBranches.length})`,
+                            maxBreakdownItems: 7,
+                            topUsers: topBranches,
+                          },
+                          e.currentTarget,
+                        )
+                      }
+                      onMouseLeave={() => matrixTooltipRef.current?.hide()}
                     >
-                      {formatCount(val)}
-                    </span>
+                      <span
+                        style={{
+                          fontWeight: 700,
+                          color: cellAccent,
+                        }}
+                      >
+                        {formatCount(val)}
+                      </span>
+                    </div>
                   );
                 },
               }));
@@ -5082,6 +5890,145 @@ export default function PreSalesDetailsReport({
               return cols;
             };
 
+            const buildSourceBranchMatrixColumns = (isSubView, itemsList) => {
+              const fixedLeft = [
+                {
+                  title: "#",
+                  key: "idx",
+                  width: 48,
+                  align: "center",
+                  fixed: "left",
+                  render: (_, __, idx) => (
+                    <span style={{ fontWeight: 600, color: "#64748b" }}>
+                      {idx + 1}
+                    </span>
+                  ),
+                },
+                {
+                  title: "Branch",
+                  dataIndex: "branch_name",
+                  key: "branch_name",
+                  width: 165,
+                  fixed: "left",
+                  render: (val) => (
+                    <span style={{ fontWeight: 700, color: "#0f172a" }}>
+                      {val}
+                    </span>
+                  ),
+                },
+                {
+                  title: "Region",
+                  dataIndex: "region_name",
+                  key: "region_name",
+                  width: 108,
+                  fixed: "left",
+                  render: (val) => renderRegionTag(val),
+                },
+              ];
+
+              const itemCols = (itemsList || []).map((item) => {
+                const colColor = isSubView ? "#059669" : item.color || "#4f46e5";
+                return {
+                  title: (
+                    <div style={{ textAlign: "right", lineHeight: 1.2 }}>
+                      <div
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 5,
+                          fontWeight: 700,
+                          fontSize: "11.5px",
+                          color: "#0f172a",
+                        }}
+                      >
+                        {!isSubView && (
+                          <span
+                            style={{
+                              width: 7,
+                              height: 7,
+                              borderRadius: "50%",
+                              backgroundColor: colColor,
+                              display: "inline-block",
+                            }}
+                          />
+                        )}
+                        <span>{item.name}</span>
+                      </div>
+                      {isSubView && item.parent && (
+                        <div
+                          style={{
+                            fontSize: "9.5px",
+                            fontWeight: 500,
+                            color: "#64748b",
+                          }}
+                        >
+                          {item.parent}
+                        </div>
+                      )}
+                    </div>
+                  ),
+                  key: `br-src-col-${item.key}`,
+                  width: isSubView ? 124 : 114,
+                  align: "right",
+                  sorter: (a, b) =>
+                    ((isSubView
+                      ? a.subSourceCounts?.[item.key]
+                      : a.sourceCounts?.[item.key]) || 0) -
+                    ((isSubView
+                      ? b.subSourceCounts?.[item.key]
+                      : b.sourceCounts?.[item.key]) || 0),
+                  render: (_, br) => {
+                    const val = toSafeCount(
+                      isSubView
+                        ? br.subSourceCounts?.[item.key]
+                        : br.sourceCounts?.[item.key],
+                    );
+                    if (val === 0) return EMPTY_MATRIX_CELL;
+                    return (
+                      <span style={{ fontWeight: 700, color: colColor }}>
+                        {formatCount(val)}
+                      </span>
+                    );
+                  },
+                };
+              });
+
+              return [
+                ...fixedLeft,
+                ...itemCols,
+                {
+                  title: "TOTAL",
+                  key: "total",
+                  width: 118,
+                  align: "right",
+                  fixed: "right",
+                  sorter: (a, b) =>
+                    ((isSubView ? a.subSourceTotal : a.sourceTotal) || 0) -
+                    ((isSubView ? b.subSourceTotal : b.sourceTotal) || 0),
+                  render: (_, br) => {
+                    const tot = toSafeCount(
+                      isSubView ? br.subSourceTotal : br.sourceTotal,
+                    );
+                    return (
+                      <span
+                        style={{
+                          fontWeight: 800,
+                          color:
+                            tot > 0
+                              ? isSubView
+                                ? "#059669"
+                                : "#4f46e5"
+                              : "#94a3b8",
+                        }}
+                      >
+                        {formatCount(tot)}
+                      </span>
+                    );
+                  },
+                },
+              ];
+            };
+
             const isSubSourceActive = sourceBreakdownTab === "sub_sources";
             const activeRecords = isSubSourceActive
               ? parsedData.leadSubSources
@@ -5099,6 +6046,11 @@ export default function PreSalesDetailsReport({
             const horizontalCols =
               buildSourceHorizontalColumns(isSubSourceActive);
             const summaryCols = buildSourceSummaryColumns(isSubSourceActive);
+            const branchMatrixCols = buildSourceBranchMatrixColumns(
+              isSubSourceActive,
+              activeRecords,
+            );
+            const activeBranchSourceRows = parsedData.branchSourceRows || [];
             const leftFixedColSpan = isSubSourceActive ? 4 : 3;
             const datesCount = (parsedData.dailySummary || []).length;
             let overallPeakCnt = 0;
@@ -5166,6 +6118,14 @@ export default function PreSalesDetailsReport({
                       >
                         {isMonthWise ? "Month-Wise" : "Date-Wise"}
                       </button>
+                      <button
+                        type="button"
+                        className={`accounts_details_subtab_btn ${sourceViewMode === "branchwise" ? "active" : ""}`}
+                        style={{ padding: "4px 12px", fontSize: "12px" }}
+                        onClick={() => setSourceViewMode("branchwise")}
+                      >
+                        Branch-Wise
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -5182,15 +6142,40 @@ export default function PreSalesDetailsReport({
                     scroll={{
                       x: horizontalCols.reduce(
                         (total, col) => total + (col.width || 112),
-                        0,
+                        42,
+                      ),
+                    }}
+                    expandable={{
+                      columnWidth: 42,
+                      fixed: "left",
+                      rowExpandable: (record) =>
+                        (record.branchesList?.length || 0) > 0,
+                      expandIcon: ({ expanded, onExpand, record }) =>
+                        renderExpandIcon({
+                          expanded,
+                          onExpand,
+                          record,
+                          hasChildren: (record.branchesList?.length || 0) > 0,
+                        }),
+                      expandedRowRender: (record) => (
+                        <SourceBranchMatrixPanel
+                          record={record}
+                          dailySummary={parsedData.dailySummary}
+                          isMonthWise={isMonthWise}
+                          isSubSourceView={isSubSourceActive}
+                        />
                       ),
                     }}
                     summary={() => (
                       <Table.Summary>
                         <Table.Summary.Row>
+                          <Table.Summary.Cell index={0} />
+                          <Table.Summary.Cell index={1} align="center">
+                            Σ
+                          </Table.Summary.Cell>
                           <Table.Summary.Cell
-                            index={0}
-                            colSpan={leftFixedColSpan}
+                            index={2}
+                            colSpan={leftFixedColSpan - 1}
                           >
                             GRAND TOTAL ({activeRecords.length}{" "}
                             {isSubSourceActive ? "Sub-Sources" : "Sources"})
@@ -5200,7 +6185,7 @@ export default function PreSalesDetailsReport({
                             return (
                               <Table.Summary.Cell
                                 key={`src-tot-${d.key}`}
-                                index={leftFixedColSpan + dIdx}
+                                index={1 + leftFixedColSpan + dIdx}
                                 align="right"
                               >
                                 <span
@@ -5220,6 +6205,7 @@ export default function PreSalesDetailsReport({
                           })}
                           <Table.Summary.Cell
                             index={
+                              1 +
                               leftFixedColSpan +
                               (parsedData.dailySummary || []).length
                             }
@@ -5240,6 +6226,257 @@ export default function PreSalesDetailsReport({
                       </Table.Summary>
                     )}
                   />
+                ) : sourceViewMode === "branchwise" ? (
+                  <div
+                    key={`src-branchwise-${sourceBreakdownTab}`}
+                    className="accounts_table_fade_in"
+                  >
+                    <CommonTable
+                      className="accounts_details_table"
+                      rowKey="key"
+                      checkBox="false"
+                      disableLocalPagination={true}
+                      floatingScrollOnPageScroll={true}
+                      columns={branchMatrixCols}
+                      dataSource={activeBranchSourceRows}
+                      scroll={{
+                        x: branchMatrixCols.reduce(
+                          (total, col) => total + (col.width || 114),
+                          42,
+                        ),
+                      }}
+                      expandable={{
+                        columnWidth: 42,
+                        fixed: "left",
+                        rowExpandable: () =>
+                          (parsedData.dailySummary || []).length > 0,
+                        expandIcon: ({ expanded, onExpand, record }) =>
+                          renderExpandIcon({
+                            expanded,
+                            onExpand,
+                            record,
+                            hasChildren:
+                              (parsedData.dailySummary || []).length > 0,
+                          }),
+                        expandedRowRender: (br) => (
+                          <div
+                            style={{
+                              padding: "12px 14px 14px 28px",
+                              background: "#f8fafc",
+                              borderTop: "1px solid #e2e8f0",
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "center",
+                                marginBottom: 8,
+                              }}
+                            >
+                              <span
+                                style={{
+                                  fontSize: "12px",
+                                  fontWeight: 700,
+                                  color: "#0f172a",
+                                }}
+                              >
+                                {br.branch_name} ({br.region_name}) —{" "}
+                                {isMonthWise ? "Month-Wise" : "Date-Wise"}{" "}
+                                {isSubSourceActive
+                                  ? "Sub-Sources"
+                                  : "Lead Sources"}
+                              </span>
+                              <span
+                                style={{
+                                  fontSize: "11.5px",
+                                  fontWeight: 700,
+                                  color: isSubSourceActive
+                                    ? "#059669"
+                                    : "#4f46e5",
+                                }}
+                              >
+                                Branch Total:{" "}
+                                {formatCount(
+                                  isSubSourceActive
+                                    ? br.subSourceTotal
+                                    : br.sourceTotal,
+                                )}
+                              </span>
+                            </div>
+                            <CommonTable
+                              className="accounts_details_table accounts_nested_table"
+                              rowKey="key"
+                              size="small"
+                              checkBox="false"
+                              sticky={false}
+                              disableLocalPagination={true}
+                              dataSource={parsedData.dailySummary || []}
+                              scroll={{ x: "max-content" }}
+                              columns={[
+                                {
+                                  title: isMonthWise ? "Month" : "Date",
+                                  dataIndex: "displayDate",
+                                  key: "displayDate",
+                                  width: 150,
+                                  fixed: "left",
+                                  render: (val, d) => (
+                                    <span
+                                      style={{
+                                        fontWeight: 600,
+                                        color: "#1e293b",
+                                      }}
+                                    >
+                                      {val}{" "}
+                                      {!isMonthWise && d.weekday ? (
+                                        <span
+                                          style={{
+                                            fontSize: "10px",
+                                            color: "#64748b",
+                                          }}
+                                        >
+                                          ({d.weekday})
+                                        </span>
+                                      ) : null}
+                                    </span>
+                                  ),
+                                },
+                                ...(activeRecords || []).map((item) => ({
+                                  title: item.name,
+                                  key: `br-day-src-${item.key}`,
+                                  width: 108,
+                                  align: "right",
+                                  render: (_, d) => {
+                                    const dayObj = isSubSourceActive
+                                      ? br.subSourceDailyMap?.[d.key]
+                                      : br.sourceDailyMap?.[d.key];
+                                    const v = toSafeCount(dayObj?.[item.key]);
+                                    return v > 0 ? (
+                                      <span
+                                        style={{
+                                          fontWeight: 700,
+                                          color: isSubSourceActive
+                                            ? "#059669"
+                                            : item.color || "#4f46e5",
+                                        }}
+                                      >
+                                        {formatCount(v)}
+                                      </span>
+                                    ) : (
+                                      EMPTY_MATRIX_CELL
+                                    );
+                                  },
+                                })),
+                                {
+                                  title: "Day Total",
+                                  key: "dayTotal",
+                                  width: 100,
+                                  align: "right",
+                                  fixed: "right",
+                                  render: (_, d) => {
+                                    const dayObj = isSubSourceActive
+                                      ? br.subSourceDailyMap?.[d.key]
+                                      : br.sourceDailyMap?.[d.key];
+                                    const sum = (activeRecords || []).reduce(
+                                      (acc, item) =>
+                                        acc + toSafeCount(dayObj?.[item.key]),
+                                      0,
+                                    );
+                                    return (
+                                      <span
+                                        style={{
+                                          fontWeight: 800,
+                                          color:
+                                            sum > 0
+                                              ? isSubSourceActive
+                                                ? "#059669"
+                                                : "#4f46e5"
+                                              : "#94a3b8",
+                                        }}
+                                      >
+                                        {formatCount(sum)}
+                                      </span>
+                                    );
+                                  },
+                                },
+                              ]}
+                            />
+                          </div>
+                        ),
+                      }}
+                      summary={() => (
+                        <Table.Summary>
+                          <Table.Summary.Row>
+                            <Table.Summary.Cell index={0} />
+                            <Table.Summary.Cell index={1} align="center">
+                              Σ
+                            </Table.Summary.Cell>
+                            <Table.Summary.Cell index={2} colSpan={2}>
+                              ALL BRANCHES ({activeBranchSourceRows.length})
+                            </Table.Summary.Cell>
+                            {(activeRecords || []).map((item, iIdx) => {
+                              const sumCol = activeBranchSourceRows.reduce(
+                                (s, br) =>
+                                  s +
+                                  toSafeCount(
+                                    isSubSourceActive
+                                      ? br.subSourceCounts?.[item.key]
+                                      : br.sourceCounts?.[item.key],
+                                  ),
+                                0,
+                              );
+                              return (
+                                <Table.Summary.Cell
+                                  key={`br-src-tot-${item.key}`}
+                                  index={4 + iIdx}
+                                  align="right"
+                                >
+                                  <span
+                                    style={{
+                                      color:
+                                        sumCol > 0
+                                          ? isSubSourceActive
+                                            ? "#059669"
+                                            : item.color || "#4f46e5"
+                                          : "#94a3b8",
+                                    }}
+                                  >
+                                    {sumCol > 0 ? formatCount(sumCol) : "–"}
+                                  </span>
+                                </Table.Summary.Cell>
+                              );
+                            })}
+                            <Table.Summary.Cell
+                              index={4 + (activeRecords || []).length}
+                              align="right"
+                            >
+                              <span
+                                style={{
+                                  fontWeight: 800,
+                                  color: isSubSourceActive
+                                    ? "#059669"
+                                    : "#4f46e5",
+                                }}
+                              >
+                                {formatCount(
+                                  activeBranchSourceRows.reduce(
+                                    (s, br) =>
+                                      s +
+                                      toSafeCount(
+                                        isSubSourceActive
+                                          ? br.subSourceTotal
+                                          : br.sourceTotal,
+                                      ),
+                                    0,
+                                  ),
+                                )}
+                              </span>
+                            </Table.Summary.Cell>
+                          </Table.Summary.Row>
+                        </Table.Summary>
+                      )}
+                    />
+                  </div>
                 ) : (
                   <div
                     key={`src-summary-${sourceBreakdownTab}`}
@@ -5261,9 +6498,12 @@ export default function PreSalesDetailsReport({
                       }}
                       expandable={{
                         columnWidth: 42,
-                        rowExpandable: () => datesCount > 0,
+                        rowExpandable: (record) =>
+                          datesCount > 0 ||
+                          (record.branchesList?.length || 0) > 0,
                         expandIcon: ({ expanded, onExpand, record }) =>
-                          datesCount > 0 ? (
+                          datesCount > 0 ||
+                          (record.branchesList?.length || 0) > 0 ? (
                             <button
                               type="button"
                               onClick={(e) => onExpand(record, e)}
@@ -7611,6 +8851,692 @@ export default function PreSalesDetailsReport({
                   render: (sub) => `${sub.share}%`,
                 },
               ],
+            });
+
+            // SECTION 6B: Branch × Source & Sub-Source Attribution Overview + Date-Wise Breakdown
+            const branchSrcRows = parsedData.branchSourceRows || [];
+            if (branchSrcRows.length > 0) {
+              const activeSrcCols = parsedData.leadSources || [];
+              const srcGrandAll = branchSrcRows.reduce(
+                (s, b) => s + toSafeCount(b.sourceTotal),
+                0,
+              );
+              const activeSubCols = parsedData.leadSubSources || [];
+              const subGrandAll = branchSrcRows.reduce(
+                (s, b) => s + toSafeCount(b.subSourceTotal),
+                0,
+              );
+
+              pdfPages.push(
+                <div
+                  key="pdf-branch-source-overview"
+                  className="accounts_pdf_page"
+                  style={PDF_PAGE_STYLE}
+                >
+                  <div>
+                    {renderPdfSectionHeader(
+                      "BRANCH × LEAD SOURCE & SUB-SOURCE OVERVIEW",
+                      "Channel Attribution Totals Distributed Across Branches",
+                      "#4f46e5",
+                    )}
+
+                    <div style={{ marginBottom: 14 }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          padding: "4px 8px",
+                          marginBottom: 4,
+                          borderRadius: 4,
+                          background: "#4f46e512",
+                          borderLeft: "3px solid #4f46e5",
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: 9,
+                            fontWeight: 800,
+                            color: "#4f46e5",
+                          }}
+                        >
+                          BRANCH × LEAD SOURCE MATRIX
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 8.5,
+                            fontWeight: 700,
+                            color: "#334155",
+                          }}
+                        >
+                          {branchSrcRows.length} Branches •{" "}
+                          {formatCount(srcGrandAll)} Leads
+                        </span>
+                      </div>
+
+                      <table
+                        style={{
+                          width: "100%",
+                          borderCollapse: "collapse",
+                          fontSize: 8,
+                          tableLayout: "fixed",
+                        }}
+                      >
+                        <thead>
+                          <tr style={{ background: "#4f46e5", color: "#ffffff" }}>
+                            <th style={{ padding: "4px 4px", width: "110px", textAlign: "left" }}>
+                              Branch
+                            </th>
+                            <th style={{ padding: "4px 4px", width: "68px", textAlign: "left" }}>
+                              Region
+                            </th>
+                            {activeSrcCols.map((src) => (
+                              <th
+                                key={`pdf-bs-th-${src.key}`}
+                                style={{ padding: "4px 3px", textAlign: "right" }}
+                              >
+                                {src.name}
+                              </th>
+                            ))}
+                            <th style={{ padding: "4px 4px", width: "54px", textAlign: "right" }}>
+                              Total
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {branchSrcRows.map((br, idx) => (
+                            <tr
+                              key={`pdf-bs-row-${br.key}`}
+                              style={{
+                                background: idx % 2 === 0 ? "#ffffff" : "#f8fafc",
+                                borderBottom: "1px solid #e2e8f0",
+                              }}
+                            >
+                              <td style={{ padding: "3.5px 4px", fontWeight: 700, color: "#0f172a" }}>
+                                {br.branch_name}
+                              </td>
+                              <td style={{ padding: "3.5px 4px", color: "#475569" }}>
+                                {br.region_name}
+                              </td>
+                              {activeSrcCols.map((src) => {
+                                const v = toSafeCount(br.sourceCounts?.[src.key]);
+                                return (
+                                  <td
+                                    key={`pdf-bs-${br.key}-${src.key}`}
+                                    style={{
+                                      padding: "3.5px 3px",
+                                      textAlign: "right",
+                                      color: v > 0 ? "#4f46e5" : "#94a3b8",
+                                      fontWeight: v > 0 ? 700 : 400,
+                                    }}
+                                  >
+                                    {v > 0 ? formatCount(v) : "–"}
+                                  </td>
+                                );
+                              })}
+                              <td
+                                style={{
+                                  padding: "3.5px 4px",
+                                  textAlign: "right",
+                                  fontWeight: 800,
+                                  color: "#0f172a",
+                                }}
+                              >
+                                {formatCount(br.sourceTotal)}
+                              </td>
+                            </tr>
+                          ))}
+                          <tr
+                            style={{
+                              background: "#eef2ff",
+                              borderTop: "1.5px solid #4f46e5",
+                              fontWeight: 800,
+                            }}
+                          >
+                            <td colSpan={2} style={{ padding: "4px", color: "#1e1b4b" }}>
+                              GRAND TOTAL
+                            </td>
+                            {activeSrcCols.map((src) => {
+                              const colSum = branchSrcRows.reduce(
+                                (s, br) => s + toSafeCount(br.sourceCounts?.[src.key]),
+                                0,
+                              );
+                              return (
+                                <td
+                                  key={`pdf-bs-tot-${src.key}`}
+                                  style={{ padding: "4px 3px", textAlign: "right", color: "#4f46e5" }}
+                                >
+                                  {colSum > 0 ? formatCount(colSum) : "–"}
+                                </td>
+                              );
+                            })}
+                            <td style={{ padding: "4px", textAlign: "right", color: "#4f46e5" }}>
+                              {formatCount(srcGrandAll)}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div>
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          padding: "4px 8px",
+                          marginBottom: 4,
+                          borderRadius: 4,
+                          background: "#05966912",
+                          borderLeft: "3px solid #059669",
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: 9,
+                            fontWeight: 800,
+                            color: "#059669",
+                          }}
+                        >
+                          BRANCH × LEAD SUB-SOURCE MATRIX
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 8.5,
+                            fontWeight: 700,
+                            color: "#334155",
+                          }}
+                        >
+                          {branchSrcRows.length} Branches •{" "}
+                          {formatCount(subGrandAll)} Leads
+                        </span>
+                      </div>
+
+                      <table
+                        style={{
+                          width: "100%",
+                          borderCollapse: "collapse",
+                          fontSize: 7.5,
+                          tableLayout: "fixed",
+                        }}
+                      >
+                        <thead>
+                          <tr style={{ background: "#059669", color: "#ffffff" }}>
+                            <th style={{ padding: "4px 3px", width: "92px", textAlign: "left" }}>
+                              Branch
+                            </th>
+                            {activeSubCols.map((sub) => (
+                              <th
+                                key={`pdf-bss-th-${sub.key}`}
+                                style={{ padding: "3.5px 2px", textAlign: "right", lineHeight: 1.15 }}
+                              >
+                                <div>{sub.name}</div>
+                                <div style={{ fontSize: 6.5, fontWeight: 500, opacity: 0.85 }}>
+                                  {sub.parent}
+                                </div>
+                              </th>
+                            ))}
+                            <th style={{ padding: "4px 3px", width: "44px", textAlign: "right" }}>
+                              Total
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {branchSrcRows.map((br, idx) => (
+                            <tr
+                              key={`pdf-bss-row-${br.key}`}
+                              style={{
+                                background: idx % 2 === 0 ? "#ffffff" : "#f8fafc",
+                                borderBottom: "1px solid #e2e8f0",
+                              }}
+                            >
+                              <td style={{ padding: "3.5px 3px", fontWeight: 700, color: "#0f172a" }}>
+                                {br.branch_name}
+                              </td>
+                              {activeSubCols.map((sub) => {
+                                const v = toSafeCount(br.subSourceCounts?.[sub.key]);
+                                return (
+                                  <td
+                                    key={`pdf-bss-${br.key}-${sub.key}`}
+                                    style={{
+                                      padding: "3.5px 2px",
+                                      textAlign: "right",
+                                      color: v > 0 ? "#059669" : "#94a3b8",
+                                      fontWeight: v > 0 ? 700 : 400,
+                                    }}
+                                  >
+                                    {v > 0 ? formatCount(v) : "–"}
+                                  </td>
+                                );
+                              })}
+                              <td
+                                style={{
+                                  padding: "3.5px 3px",
+                                  textAlign: "right",
+                                  fontWeight: 800,
+                                  color: "#0f172a",
+                                }}
+                              >
+                                {formatCount(br.subSourceTotal)}
+                              </td>
+                            </tr>
+                          ))}
+                          <tr
+                            style={{
+                              background: "#ecfdf5",
+                              borderTop: "1.5px solid #059669",
+                              fontWeight: 800,
+                            }}
+                          >
+                            <td style={{ padding: "4px 3px", color: "#064e3b" }}>
+                              TOTAL
+                            </td>
+                            {activeSubCols.map((sub) => {
+                              const colSum = branchSrcRows.reduce(
+                                (s, br) => s + toSafeCount(br.subSourceCounts?.[sub.key]),
+                                0,
+                              );
+                              return (
+                                <td
+                                  key={`pdf-bss-tot-${sub.key}`}
+                                  style={{ padding: "4px 2px", textAlign: "right", color: "#059669" }}
+                                >
+                                  {colSum > 0 ? formatCount(colSum) : "–"}
+                                </td>
+                              );
+                            })}
+                            <td style={{ padding: "4px 3px", textAlign: "right", color: "#059669" }}>
+                              {formatCount(subGrandAll)}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>,
+              );
+            }
+
+            const appendSourceBranchBreakdownPdfPages = ({
+              sectionKey,
+              sectionTitle,
+              accent,
+              itemsList,
+              isSubItem,
+            }) => {
+              const datesList = parsedData.dailySummary || [];
+              const sDateBlocks = isMonthWise
+                ? chunkArray(datesList, 7)
+                : groupDatesSundayToSaturday(datesList, 7);
+              const MAX_PAGE_BLOCKS_HEIGHT = 880;
+              const perRowH = 18;
+              const totalRowH = 21;
+              const metricBlocks = [];
+
+              (itemsList || [])
+                .filter((item) => (item.branchesList || []).length > 0)
+                .forEach((item) => {
+                  const brRecords = item.branchesList || [];
+                  const itemAccent = isSubItem ? accent : item.color || accent;
+                  sDateBlocks.forEach((dBlock, dBlockIdx) => {
+                    const firstLabel =
+                      dBlock[0]?.shortDate || dBlock[0]?.displayDate || "";
+                    const lastLabel =
+                      dBlock[dBlock.length - 1]?.shortDate ||
+                      dBlock[dBlock.length - 1]?.displayDate ||
+                      firstLabel;
+                    const dRangeLabel =
+                      dBlock.length > 0
+                        ? `${firstLabel}${dBlock.length > 1 ? ` to ${lastLabel}` : ""}`
+                        : "";
+                    const estHeight =
+                      54 + Math.max(1, brRecords.length) * perRowH + totalRowH;
+                    const blockTotalCnt = dBlock.reduce(
+                      (s, d) =>
+                        s +
+                        brRecords.reduce(
+                          (bs, br) => bs + toSafeCount(br.dailyMap?.[d.key]),
+                          0,
+                        ),
+                      0,
+                    );
+
+                    metricBlocks.push({
+                      key: `${sectionKey}-${item.key}-${dBlockIdx}`,
+                      startLabel: firstLabel,
+                      endLabel: lastLabel,
+                      estHeight,
+                      element: (
+                        <div
+                          key={`blk-${sectionKey}-${item.key}-${dBlockIdx}`}
+                          style={{ marginBottom: 11 }}
+                        >
+                          <div
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              padding: "3.5px 8px",
+                              marginBottom: 4,
+                              borderRadius: 4,
+                              background: `${itemAccent}12`,
+                              borderLeft: `3px solid ${itemAccent}`,
+                            }}
+                          >
+                            <span
+                              style={{
+                                fontSize: 9,
+                                fontWeight: 800,
+                                color: itemAccent,
+                                letterSpacing: "0.02em",
+                              }}
+                            >
+                              {item.name}
+                              {isSubItem && item.parent ? ` (${item.parent})` : ""} •{" "}
+                              {brRecords.length}{" "}
+                              {brRecords.length === 1 ? "Branch" : "Branches"}
+                              {sDateBlocks.length > 1
+                                ? ` • ${isMonthWise ? "Group" : "Week"} ${dBlockIdx + 1}/${sDateBlocks.length}`
+                                : ""}
+                            </span>
+                            <span
+                              style={{
+                                fontSize: 8.5,
+                                fontWeight: 600,
+                                color: "#475569",
+                              }}
+                            >
+                              {dRangeLabel}
+                            </span>
+                          </div>
+
+                          <table
+                            style={{
+                              width: "100%",
+                              borderCollapse: "collapse",
+                              fontSize: 8,
+                              tableLayout: "fixed",
+                            }}
+                          >
+                            <thead>
+                              <tr
+                                style={{
+                                  background: itemAccent,
+                                  color: "#ffffff",
+                                }}
+                              >
+                                <th
+                                  style={{
+                                    padding: "4px 4px",
+                                    textAlign: "left",
+                                    width: "110px",
+                                  }}
+                                >
+                                  Branch
+                                </th>
+                                <th
+                                  style={{
+                                    padding: "4px 4px",
+                                    textAlign: "left",
+                                    width: "66px",
+                                  }}
+                                >
+                                  Region
+                                </th>
+                                <th
+                                  style={{
+                                    padding: "4px 3px",
+                                    textAlign: "center",
+                                    width: "40px",
+                                  }}
+                                >
+                                  Share
+                                </th>
+                                {dBlock.map((d) => (
+                                  <th
+                                    key={`th-${sectionKey}-${item.key}-${d.key}`}
+                                    style={{
+                                      padding: "3.5px 3px",
+                                      textAlign: "right",
+                                      width: "54px",
+                                      lineHeight: 1.15,
+                                    }}
+                                  >
+                                    <div>{d.shortDate || d.displayDate}</div>
+                                    {d.weekday && (
+                                      <div
+                                        style={{
+                                          fontSize: 6.8,
+                                          fontWeight: 500,
+                                          opacity: 0.85,
+                                        }}
+                                      >
+                                        {d.weekday}
+                                      </div>
+                                    )}
+                                  </th>
+                                ))}
+                                <th
+                                  style={{
+                                    padding: "4px 4px",
+                                    textAlign: "right",
+                                    width: "56px",
+                                  }}
+                                >
+                                  Total
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {brRecords.map((br, idx) => {
+                                const rowBlockTotal = dBlock.reduce(
+                                  (s, d) =>
+                                    s + toSafeCount(br.dailyMap?.[d.key]),
+                                  0,
+                                );
+                                return (
+                                  <tr
+                                    key={`tr-${sectionKey}-${item.key}-${br.key || idx}`}
+                                    style={{
+                                      background:
+                                        idx % 2 === 0 ? "#ffffff" : "#f8fafc",
+                                      borderBottom: "1px solid #e2e8f0",
+                                    }}
+                                  >
+                                    <td
+                                      style={{
+                                        padding: "3.5px 4px",
+                                        fontWeight: 700,
+                                        color: "#0f172a",
+                                        overflow: "hidden",
+                                        textOverflow: "ellipsis",
+                                        whiteSpace: "nowrap",
+                                      }}
+                                    >
+                                      {br.branch_name}
+                                    </td>
+                                    <td
+                                      style={{
+                                        padding: "3.5px 4px",
+                                        color: "#475569",
+                                        overflow: "hidden",
+                                        textOverflow: "ellipsis",
+                                        whiteSpace: "nowrap",
+                                      }}
+                                    >
+                                      {br.region_name}
+                                    </td>
+                                    <td
+                                      style={{
+                                        padding: "3.5px 3px",
+                                        textAlign: "center",
+                                        color: "#475569",
+                                      }}
+                                    >
+                                      {br.share}%
+                                    </td>
+                                    {dBlock.map((d) => {
+                                      const val = toSafeCount(
+                                        br.dailyMap?.[d.key],
+                                      );
+                                      return (
+                                        <td
+                                          key={`td-${sectionKey}-${item.key}-${br.key}-${d.key}`}
+                                          style={{
+                                            padding: "3.5px 3px",
+                                            textAlign: "right",
+                                            whiteSpace: "nowrap",
+                                            color:
+                                              val > 0 ? itemAccent : "#94a3b8",
+                                            fontWeight: val > 0 ? 700 : 400,
+                                          }}
+                                        >
+                                          {val > 0 ? formatCount(val) : "–"}
+                                        </td>
+                                      );
+                                    })}
+                                    <td
+                                      style={{
+                                        padding: "3.5px 4px",
+                                        textAlign: "right",
+                                        whiteSpace: "nowrap",
+                                        fontWeight: 800,
+                                        color:
+                                          rowBlockTotal > 0
+                                            ? itemAccent
+                                            : "#94a3b8",
+                                      }}
+                                    >
+                                      {rowBlockTotal > 0
+                                        ? formatCount(rowBlockTotal)
+                                        : "–"}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+
+                              <tr
+                                style={{
+                                  background: "#f5f3ff",
+                                  borderTop: `1.5px solid ${itemAccent}`,
+                                  fontWeight: 800,
+                                }}
+                              >
+                                <td
+                                  colSpan={3}
+                                  style={{
+                                    padding: "4px 4px",
+                                    color: "#1e1b4b",
+                                  }}
+                                >
+                                  ALL BRANCHES ({item.name})
+                                </td>
+                                {dBlock.map((d) => {
+                                  const sumVal = brRecords.reduce(
+                                    (s, br) =>
+                                      s + toSafeCount(br.dailyMap?.[d.key]),
+                                    0,
+                                  );
+                                  return (
+                                    <td
+                                      key={`tot-${sectionKey}-${item.key}-${d.key}`}
+                                      style={{
+                                        padding: "4px 3px",
+                                        textAlign: "right",
+                                        whiteSpace: "nowrap",
+                                        color:
+                                          sumVal > 0 ? itemAccent : "#94a3b8",
+                                      }}
+                                    >
+                                      {sumVal > 0 ? formatCount(sumVal) : "–"}
+                                    </td>
+                                  );
+                                })}
+                                <td
+                                  style={{
+                                    padding: "4px 4px",
+                                    textAlign: "right",
+                                    whiteSpace: "nowrap",
+                                    color:
+                                      blockTotalCnt > 0
+                                        ? itemAccent
+                                        : "#94a3b8",
+                                  }}
+                                >
+                                  {blockTotalCnt > 0
+                                    ? formatCount(blockTotalCnt)
+                                    : "–"}
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      ),
+                    });
+                  });
+                });
+
+              if (metricBlocks.length === 0) return;
+
+              const packedPages = [];
+              let currentBlocks = [];
+              let currentHeight = 0;
+
+              metricBlocks.forEach((blk) => {
+                if (
+                  currentBlocks.length > 0 &&
+                  currentHeight + blk.estHeight > MAX_PAGE_BLOCKS_HEIGHT
+                ) {
+                  packedPages.push(currentBlocks);
+                  currentBlocks = [blk];
+                  currentHeight = blk.estHeight;
+                } else {
+                  currentBlocks.push(blk);
+                  currentHeight += blk.estHeight;
+                }
+              });
+              if (currentBlocks.length > 0) {
+                packedPages.push(currentBlocks);
+              }
+
+              packedPages.forEach((pageBlocks, pageIdx) => {
+                pdfPages.push(
+                  <div
+                    key={`pdf-${sectionKey}-p${pageIdx}`}
+                    className="accounts_pdf_page"
+                    style={PDF_PAGE_STYLE}
+                  >
+                    <div>
+                      {renderPdfSectionHeader(
+                        `${sectionTitle}${
+                          packedPages.length > 1
+                            ? ` • (${pageIdx + 1}/${packedPages.length})`
+                            : ""
+                        }`,
+                        `${isMonthWise ? "Monthly" : "Weekly (Sun–Sat)"} Branch Attribution Breakdown`,
+                        accent,
+                      )}
+                      {pageBlocks.map((b) => b.element)}
+                    </div>
+                  </div>,
+                );
+              });
+            };
+
+            appendSourceBranchBreakdownPdfPages({
+              sectionKey: "lead-sources-branch-dw",
+              sectionTitle: `LEAD SOURCES — BRANCH BREAKDOWN (${isMonthWise ? "MONTH-WISE" : "DATE-WISE"})`,
+              accent: "#4f46e5",
+              itemsList: parsedData.leadSources || [],
+              isSubItem: false,
+            });
+
+            appendSourceBranchBreakdownPdfPages({
+              sectionKey: "lead-sub-sources-branch-dw",
+              sectionTitle: `LEAD SUB-SOURCES — BRANCH BREAKDOWN (${isMonthWise ? "MONTH-WISE" : "DATE-WISE"})`,
+              accent: "#059669",
+              itemsList: parsedData.leadSubSources || [],
+              isSubItem: true,
             });
 
             const totalPages = pdfPages.length;

@@ -606,6 +606,7 @@ export default function QuestionPaperBuilder({ paperId, onBack, onUpdated }) {
       negative_marks: "0",
       answer_guideline: "",
       word_limit: "",
+      question_order: null,
       options: DEFAULT_OPTIONS.map((o) => ({ ...o })),
     });
     setQuestionDrawerOpen(true);
@@ -623,6 +624,7 @@ export default function QuestionPaperBuilder({ paperId, onBack, onUpdated }) {
       negative_marks: String(q.negative_marks || 0),
       answer_guideline: q.answer_guideline || "",
       word_limit: q.word_limit ? String(q.word_limit) : "",
+      question_order: q.question_order ?? null,
       options:
         q.options && q.options.length > 0
           ? q.options.map((o) => ({
@@ -703,6 +705,12 @@ export default function QuestionPaperBuilder({ paperId, onBack, onUpdated }) {
         word_limit: questionForm.word_limit
           ? Number(questionForm.word_limit)
           : null,
+        question_order:
+          questionForm.question_order !== undefined &&
+          questionForm.question_order !== null &&
+          questionForm.question_order !== ""
+            ? Number(questionForm.question_order)
+            : undefined,
       });
       CommonMessage(
         "success",

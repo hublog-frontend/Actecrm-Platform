@@ -1232,546 +1232,449 @@ WHERE c.id = ?`;
     class_going_sub_bucket,
   ) => {
     try {
-      const queryParams = [];
-      const countParams = [];
-      const regionParams = [];
-      const bucketsCountQueryParams = [];
-      const classGoingSubBucketParams = [];
+      const hasUserIds = Array.isArray(user_ids) && user_ids.length > 0;
+      const hasCourseIds = Array.isArray(course_ids) && course_ids.length > 0;
+      const hasDateRange = Boolean(from_date && to_date);
+      const needsOnlineMode = bucket === "Online";
+      const needsClassroomMode = bucket === "Classroom";
+      const needsModeJoin = needsOnlineMode || needsClassroomMode;
+      const needsBranchHierarchy = Boolean(region_id || branch_id);
+      const needsLeadJoin = hasUserIds || needsBranchHierarchy;
 
-      // Get customers query
-      let getQuery = `SELECT
-                      c.id,
-                      c.lead_id,
-                      c.student_id,
-                      c.name,
-                      c.status,
-                      c.placement_support,
-                      c.email,
-                      c.phonecode,
-                      cm.name as mode_of_class,
-                      c.phone,
-                      c.whatsapp,
-                      c.whatsapp_phone_code,
-                      cshy.status_date as last_updated_at, 
-                      re.id AS region_id,
-                      b.id AS branch_id,
-                      re.name AS region_name,
-                      b.name AS branch_name,
-                      c.date_of_joining,
-                      c.is_certificate_generated,
-                      CASE WHEN c.enrolled_course IS NOT NULL THEN c.enrolled_course ELSE l.primary_course_id END AS enrolled_course,
-                      CASE WHEN c.enrolled_course IS NOT NULL THEN t.name ELSE tg.name END AS course_name,
-                      l.primary_fees,
-                      c.status,
-                      c.is_form_sent,
-                      c.is_customer_updated,
-                      c.created_date,
-                      l.assigned_to AS lead_assigned_to_id,
-                      au.user_name AS lead_assigned_to_name,
-                      au.view_user_id as lead_assigned_to_view_user_id,
-                      c.linkedin_review,
-                      c.google_review,
-                      c.payment_date AS last_payment_date,
-                      c.class_percentage,
-                      c.class_scheduled_at,
-                      pt1.is_second_due AS is_second_due,
-                      pt1.is_last_pay_rejected,
-                      COALESCE(ps.total_paid, 0) AS paid_amount,
-                      pm.total_amount AS total_course_amount,
-                      pm.discount_amount,
-                      l.ra_id,
-                      l.hr_id,
-                       'yes' AS user_edit_access,
-                      ra_user.user_name AS ra_name,
-                      ra_user.view_user_id as ra_view_user_id,
-                      hr_user.user_name AS hr_name,
-                      hr_user.view_user_id as hr_view_user_id,
-                      c.is_linkedin_verified,
-                      c.is_google_verified,
-                      COALESCE(cpts.placement_welcome_message, 0) AS placement_welcome_message,
-                      COALESCE(cpts.placement_registration_link, 0) AS placement_registration_link,
-                      COALESCE(cpts.add_on_course, 0) AS add_on_course,
-                      COALESCE(cpts.placement_add_on_course, 0) AS placement_add_on_course,
-                      cpts.welcome_message_sent_at,
-                      cpts.registration_link_sent_at,
-                      cpts.add_on_course_sent_at
-                      
-                    FROM
-                        customers AS c
-                    LEFT JOIN customer_placement_template_status AS cpts
-                        ON cpts.customer_id = c.id
-                    LEFT JOIN customer_status_history AS csh
-                        ON csh.id = c.latest_status_history_id
-                    LEFT JOIN technologies AS t ON
-                        c.enrolled_course = t.id
-                    LEFT JOIN region AS r ON
-                        r.id = c.region_id
-                    LEFT JOIN lead_master AS l ON
-                        l.id = c.lead_id
-                    LEFT JOIN payment_master AS pm ON
-                      pm.lead_id = c.lead_id
-                    LEFT JOIN technologies AS tg ON
-                        l.primary_course_id = tg.id
-                    LEFT JOIN users AS au ON
-                        au.user_id = l.assigned_to
-                    LEFT JOIN branches AS b ON
-                        au.branch_id = b.id
-                    LEFT JOIN region AS re ON
-                        b.region_id = re.id
-                    LEFT JOIN users AS ra_user ON
-                        ra_user.user_id = l.ra_id
-                    LEFT JOIN users AS hr_user ON
-                        hr_user.user_id = l.hr_id
-                    LEFT JOIN class_mode AS cm ON
-                            c.mode_of_class = cm.id
-                    LEFT JOIN(
-                      SELECT
-                          payment_master_id,
-                          MAX(id) AS latest_trans_id,
-                          SUM(amount) AS total_paid
-                        FROM payment_trans
-                        WHERE payment_status IN ('Verified', 'Verify Pending')
-                        GROUP BY payment_master_id
-                    ) AS ps ON ps.payment_master_id = pm.id
-                    LEFT JOIN payment_trans AS pt ON
-                      pt.id = ps.latest_trans_id
-                    LEFT JOIN(
-                      SELECT
-                          payment_master_id,
-                          MAX(id) AS latest_trans_id
-                        FROM payment_trans
-                        GROUP BY payment_master_id
-                    ) AS ps1 ON ps1.payment_master_id = pm.id
-                    LEFT JOIN payment_trans AS pt1 ON
-                      pt1.id = ps1.latest_trans_id
-                    left join(
-                    select  customer_id, max(id) as latest_status_history_id  from customer_track
-                    group by customer_id) as latest_status on latest_status.customer_id = c.id
-                    LEFT JOIN customer_track AS cshy ON cshy.id = latest_status.latest_status_history_id
-                    WHERE 1 = 1 and c.placement_support = 'Need' and c.status in ( 'Class Going', 'Passedout process', 'Completed','Escalated', 'Hold', 'Partially Closed',
-                                'Discontinued' ) `;
+      // Build shared base filter (applies to page IDs, counts, and buckets)
+      const buildBaseFilter = ({ includeCourseAndSearch = true } = {}) => {
+        let joins = "";
+        let where = "";
+        const params = [];
 
-      // Get pagination count query
-      let countQuery = `SELECT
-                            COUNT(c.id) AS total,
-                           SUM(rc.refund_amount) as overall_refunded_amount 
-                        FROM customers AS c
-                        LEFT JOIN customer_status_history AS csh
-                            ON csh.id = c.latest_status_history_id
-                        left join refund_customers as rc 
-                        on rc.customer_id = c.id 
-                        LEFT JOIN technologies AS t
-                            ON c.enrolled_course = t.id
-                        LEFT JOIN region AS r
-                            ON r.id = c.region_id
-                        LEFT JOIN lead_master AS l
-                            ON l.id = c.lead_id
-                        LEFT JOIN payment_master AS pm
-                            ON pm.lead_id = c.lead_id
-                        LEFT JOIN technologies AS tg
-                            ON l.primary_course_id = tg.id
-                        LEFT JOIN class_mode AS cm ON
-                            c.mode_of_class = cm.id
-                        LEFT JOIN users AS au
-                            ON au.user_id = l.assigned_to
-                        LEFT JOIN branches AS b ON
-                        au.branch_id = b.id
-                    LEFT JOIN region AS re ON
-                        b.region_id = re.id
-                        LEFT JOIN (
-                            SELECT
-                                MAX(id) AS trainer_map_id,
-                                customer_id
-                            FROM trainer_mapping
-                            GROUP BY customer_id
-                        ) AS latest_map
-                            ON latest_map.customer_id = c.id
-                        LEFT JOIN trainer_mapping map
-                            ON map.id = latest_map.trainer_map_id
-                        LEFT JOIN trainer AS tr
-                            ON tr.id = map.trainer_id
-                        LEFT JOIN users AS tus
-                            ON tr.created_by = tus.user_id
-                        LEFT JOIN (
-                            SELECT
-                                payment_master_id,
-                                MAX(id) AS latest_trans_id,
-                                SUM(amount) AS total_paid
-                            FROM payment_trans
-                            WHERE payment_status IN ('Verified', 'Verify Pending')
-                            GROUP BY payment_master_id
-                        ) AS ps
-                            ON ps.payment_master_id = pm.id
-                        LEFT JOIN payment_trans AS pt
-                            ON pt.id = ps.latest_trans_id
-                        LEFT JOIN(
-                          SELECT
-                            payment_master_id,
-                            MAX(id) AS latest_trans_id
-                            FROM payment_trans
-                            GROUP BY payment_master_id
-                        ) AS ps1 ON ps1.payment_master_id = pm.id
-                        LEFT JOIN payment_trans AS pt1 ON
-                          pt1.id = ps1.latest_trans_id
-                        WHERE 1 = 1 and c.placement_support = 'Need' and c.status in ( 'Class Going', 'Passedout process', 'Completed','Escalated', 'Hold', 'Partially Closed',
-                                'Discontinued' ) `;
+        if (needsModeJoin) {
+          joins += ` LEFT JOIN class_mode AS cm ON c.mode_of_class = cm.id`;
+          where += ` AND cm.name = ?`;
+          params.push(bucket);
+        }
 
-      let cmCondition = bucket ? ` AND cm.name = '${bucket}'` : "";
+        if (needsLeadJoin) {
+          joins += ` LEFT JOIN lead_master AS l ON c.lead_id = l.id`;
+        }
 
-      let regionQuery = `SELECT
-                           COUNT(c.id) AS total_count,
-  
-                              SUM(CASE WHEN cm.name = 'Online' THEN 1 ELSE 0 END) AS online_mode,
-                              SUM(CASE WHEN cm.name = 'Classroom' THEN 1 ELSE 0 END) AS classroom_mode,
-                              SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%' ${cmCondition} THEN 1 ELSE 0 END) AS chennai_region,
-                              SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%' ${cmCondition} THEN 1 ELSE 0 END) AS bangalore_region,
-                              SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%' ${cmCondition} THEN 1 ELSE 0 END) AS hub_region
-                          FROM
-                              customers AS c
-                          INNER JOIN technologies AS t ON
-                              t.id = c.enrolled_course
-                          INNER JOIN lead_master AS l ON
-                              l.id = c.lead_id
-                          LEFT JOIN users AS su ON
-                              su.user_id = l.assigned_to
-                          LEFT JOIN branches AS b ON
-                              su.branch_id = b.id
-                          LEFT JOIN region AS re ON
-                          b.region_id = re.id
-                          LEFT JOIN class_mode AS cm ON
-                              c.mode_of_class = cm.id
-                          WHERE 1 = 1 and c.placement_support = 'Need' and c.status in ( 'Class Going', 'Passedout process', 'Completed','Escalated', 'Hold', 'Partially Closed',
-                                'Discontinued' ) `;
+        if (needsBranchHierarchy) {
+          joins += ` LEFT JOIN users AS au ON l.assigned_to = au.user_id`;
+          joins += ` LEFT JOIN branches AS b ON au.branch_id = b.id`;
+          if (region_id) {
+            joins += ` LEFT JOIN region AS re ON b.region_id = re.id`;
+          }
+        }
 
-      let classGoingSubBucketQuery = `SELECT
-COUNT(
-    CASE
-        WHEN (c.class_percentage >= 0 AND c.class_percentage <= 25)
-             OR c.class_percentage IS NULL
-        THEN 1
-    END
-) AS under_25,
+        if (hasUserIds) {
+          const placeholders = user_ids.map(() => "?").join(", ");
+          where += ` AND l.assigned_to IN (${placeholders})`;
+          params.push(...user_ids);
+        }
 
-    COUNT(CASE
-        WHEN c.class_percentage > 25
-        AND c.class_percentage <= 50
-        THEN 1
-    END) AS under_50,
+        if (includeCourseAndSearch && hasCourseIds) {
+          const placeholders = course_ids.map(() => "?").join(", ");
+          where += ` AND c.enrolled_course IN (${placeholders})`;
+          params.push(...course_ids);
+        }
 
-    COUNT(CASE
-        WHEN c.class_percentage > 50
-        AND c.class_percentage <= 75
-        THEN 1
-    END) AS under_75,
+        if (hasDateRange) {
+          where += ` AND COALESCE(c.date_of_joining, c.created_date) >= ? AND COALESCE(c.date_of_joining, c.created_date) < DATE_ADD(?, INTERVAL 1 DAY)`;
+          params.push(from_date, to_date);
+        }
 
-    COUNT(CASE
-        WHEN c.class_percentage > 75
-        AND c.class_percentage <= 99
-        THEN 1
-    END) AS under_99
+        if (region_id) {
+          where += ` AND re.id = ?`;
+          params.push(region_id);
+        }
 
-FROM customers AS c
-LEFT JOIN customer_status_history AS csh
-    ON csh.id = c.latest_status_history_id
-LEFT JOIN lead_master AS l
-    ON c.lead_id = l.id
-LEFT JOIN users AS au
-    ON l.assigned_to = au.user_id
-LEFT JOIN branches AS b
-    ON au.branch_id = b.id
-LEFT JOIN region AS re
-    ON b.region_id = re.id
-LEFT JOIN region AS r
-    ON r.id = c.region_id
-LEFT JOIN class_mode AS cm
-    ON c.mode_of_class = cm.id
-LEFT JOIN technologies AS t ON
-                        c.enrolled_course = t.id
-WHERE 1 = 1
-    AND c.status = 'Class Going' and  c.placement_support = 'Need' 
-`;
+        if (branch_id) {
+          where += ` AND b.id = ?`;
+          params.push(branch_id);
+        }
 
-      let bucketsCountQuery = `SELECT
-      COUNT(c.id) AS total_count,
-                        
-                          COUNT(CASE WHEN c.status = 'Class Going' THEN 1 END) AS class_going,
-                          COUNT(CASE WHEN c.status = 'Passedout process' THEN 1 END) AS passedout_process,
-                          COUNT(CASE WHEN c.status = 'Completed' THEN 1 END) AS completed,
-                          COUNT(CASE WHEN c.status = 'Escalated' THEN 1 END) AS escalated,
-                          COUNT(CASE WHEN c.status = 'Hold' THEN 1 END) AS hold,
-                          COUNT(CASE WHEN c.status IN(
-                                'Partially Closed',
-                                'Discontinued'
-                            ) THEN 1 END) AS Others
-                          
-                        FROM customers AS c
-                        LEFT JOIN lead_master AS l ON
-                            c.lead_id = l.id
-                        LEFT JOIN users AS au ON
-                        l.assigned_to = au.user_id
-                        LEFT JOIN branches AS b ON
-                        au.branch_id = b.id
-                    LEFT JOIN region AS re ON
-                        b.region_id = re.id
-                        LEFT JOIN region AS r ON
-                            r.id = c.region_id
-                        LEFT JOIN payment_master AS pm ON
-                            c.lead_id = pm.lead_id
-                        LEFT JOIN class_mode AS cm ON
-                            c.mode_of_class = cm.id
-                        LEFT JOIN customer_status_history AS csh
-                            ON csh.id = c.latest_status_history_id
-                        LEFT JOIN technologies AS t ON
-                        c.enrolled_course = t.id
-                        WHERE
-                            1 = 1  and c.placement_support = 'Need' and c.status in ( 'Class Going', 'Passedout process', 'Completed','Escalated', 'Hold', 'Partially Closed',
-                                'Discontinued' ) `;
+        if (includeCourseAndSearch && search_filter) {
+          where += ` AND (c.name LIKE ? OR c.phone LIKE ? OR c.email LIKE ? OR c.student_id LIKE ?)`;
+          const searchLike = `%${search_filter}%`;
+          params.push(searchLike, searchLike, searchLike, searchLike);
+        }
 
-      if (bucket && bucket === "Online") {
-        getQuery += ` AND cm.name = 'Online'`;
-        countQuery += ` AND cm.name = 'Online'`;
-        bucketsCountQuery += ` AND cm.name = 'Online'`;
-        classGoingSubBucketQuery += ` AND cm.name = 'Online'`;
-      }
+        return { joins, where, params };
+      };
 
-      if (bucket && bucket === "Classroom") {
-        getQuery += ` AND cm.name = 'Classroom'`;
-        countQuery += ` AND cm.name = 'Classroom'`;
-        bucketsCountQuery += ` AND cm.name = 'Classroom'`;
-        classGoingSubBucketQuery += ` AND cm.name = 'Classroom'`;
-      }
-
-      // Handle user_ids parameter for both queries
-      if (user_ids && Array.isArray(user_ids) && user_ids.length > 0) {
-        const placeholders = user_ids.map(() => "?").join(", ");
-        const userFilter = ` AND l.assigned_to IN (${placeholders})`;
-        getQuery += userFilter;
-        countQuery += userFilter;
-        regionQuery += userFilter;
-        bucketsCountQuery += userFilter;
-        classGoingSubBucketQuery += userFilter;
-        queryParams.push(...user_ids);
-        countParams.push(...user_ids);
-        regionParams.push(...user_ids);
-        bucketsCountQueryParams.push(...user_ids);
-        classGoingSubBucketParams.push(...user_ids);
-      }
-      if (course_ids && Array.isArray(course_ids) && course_ids.length > 0) {
-        const placeholders = course_ids.map(() => "?").join(", ");
-        const userFilter = ` AND c.enrolled_course IN (${placeholders})`;
-        getQuery += userFilter;
-        countQuery += userFilter;
-        regionQuery += userFilter;
-        bucketsCountQuery += userFilter;
-
-        queryParams.push(...course_ids);
-        countParams.push(...course_ids);
-        regionParams.push(...course_ids);
-        bucketsCountQueryParams.push(...course_ids);
-      }
-
-      // Add date range filter
-      if (from_date && to_date) {
-        getQuery += ` AND COALESCE(c.date_of_joining, c.created_date) >= ? AND COALESCE(c.date_of_joining, c.created_date) < DATE_ADD(?, INTERVAL 1 DAY)`;
-        countQuery += ` AND COALESCE(c.date_of_joining, c.created_date) >= ? AND COALESCE(c.date_of_joining, c.created_date) < DATE_ADD(?, INTERVAL 1 DAY)`;
-        regionQuery += ` AND COALESCE(c.date_of_joining, c.created_date) >= ? AND COALESCE(c.date_of_joining, c.created_date) < DATE_ADD(?, INTERVAL 1 DAY)`;
-        bucketsCountQuery += ` AND COALESCE(c.date_of_joining, c.created_date) >= ? AND COALESCE(c.date_of_joining, c.created_date) < DATE_ADD(?, INTERVAL 1 DAY)`;
-        classGoingSubBucketQuery += ` AND COALESCE(c.date_of_joining, c.created_date) >= ? AND COALESCE(c.date_of_joining, c.created_date) < DATE_ADD(?, INTERVAL 1 DAY)`;
-        queryParams.push(from_date, to_date);
-        countParams.push(from_date, to_date);
-        regionParams.push(from_date, to_date);
-        bucketsCountQueryParams.push(from_date, to_date);
-        classGoingSubBucketParams.push(from_date, to_date);
-      }
-
-      if (region_id) {
-        getQuery += `
-          AND re.id = ?
-        `;
-        countQuery += `  AND re.id = ?
-        `;
-        regionQuery += `  AND re.id = ?
-        `;
-        bucketsCountQuery += `  AND re.id = ?
-        `;
-        classGoingSubBucketQuery += `  AND re.id = ?
-        `;
-
-        queryParams.push(region_id);
-        countParams.push(region_id);
-        regionParams.push(region_id);
-        bucketsCountQueryParams.push(region_id);
-        classGoingSubBucketParams.push(region_id);
-      }
-
-      if (branch_id) {
-        getQuery += `
-          AND b.id = ?
-        `;
-        countQuery += `  AND b.id = ?
-        `;
-        regionQuery += `  AND b.id = ?
-        `;
-        bucketsCountQuery += `  AND b.id = ?
-        `;
-        classGoingSubBucketQuery += `  AND b.id = ?
-        `;
-
-        queryParams.push(branch_id);
-        countParams.push(branch_id);
-        regionParams.push(branch_id);
-        bucketsCountQueryParams.push(branch_id);
-        classGoingSubBucketParams.push(branch_id);
-      }
-
-      // search filter
-      if (search_filter) {
-        const filterQuery = ` AND (c.name LIKE ? OR c.phone LIKE ? OR c.email LIKE ? OR c.student_id LIKE ?)`;
-        getQuery += filterQuery;
-        countQuery += filterQuery;
-        regionQuery += filterQuery;
-        bucketsCountQuery += filterQuery;
-        queryParams.push(
-          `%${search_filter}%`,
-          `%${search_filter}%`,
-          `%${search_filter}%`,
-          `%${search_filter}%`,
-        );
-        countParams.push(
-          `%${search_filter}%`,
-          `%${search_filter}%`,
-          `%${search_filter}%`,
-          `%${search_filter}%`,
-        );
-        regionParams.push(
-          `%${search_filter}%`,
-          `%${search_filter}%`,
-          `%${search_filter}%`,
-          `%${search_filter}%`,
-        );
-        bucketsCountQueryParams.push(
-          `%${search_filter}%`,
-          `%${search_filter}%`,
-          `%${search_filter}%`,
-          `%${search_filter}%`,
-        );
-      }
+      // Build status & Class Going sub-bucket filter (used in Phase 1 IDs, total, and regionQuery)
+      const statusParams = [];
+      let statusWhere = "";
       if (status && status.length > 0) {
-        // if (status === "Awaiting Finance") {
-        //   // Special handling for Awaiting Finance status
-        //   getQuery += ` AND (c.status = ? OR pt1.is_second_due = 1) AND pt1.is_last_pay_rejected = 0`;
-        //   countQuery += ` AND (c.status = ? OR pt1.is_second_due = 1) AND pt1.is_last_pay_rejected = 0`;
-        //   getCountQuery += ` AND (c.status = ? OR pt1.is_second_due = 1) AND pt1.is_last_pay_rejected = 0`;
-        //   queryParams.push(status);
-        //   countQueryParams.push(status);
-        //   countParams.push(status);
-        // } else
         if (Array.isArray(status)) {
           const placeholders = status.map(() => "?").join(", ");
-          getQuery += ` AND c.status IN (${placeholders})`;
-          countQuery += ` AND c.status IN (${placeholders})`;
-          regionQuery += ` AND c.status IN (${placeholders})`;
-          queryParams.push(...status);
-          regionParams.push(...status);
-          countParams.push(...status);
+          statusWhere += ` AND c.status IN (${placeholders})`;
+          statusParams.push(...status);
         } else if (status !== "Others") {
-          getQuery += ` AND c.status = ?`;
-          countQuery += ` AND c.status = ?`;
-          regionQuery += ` AND c.status = ?`;
-          queryParams.push(status);
-          countParams.push(status);
-          regionParams.push(status);
+          statusWhere += ` AND c.status = ?`;
+          statusParams.push(status);
         }
       }
       if (status === "Others") {
-        getQuery += ` AND c.status IN ('Partially Closed', 'Discontinued')`;
-        countQuery += ` AND c.status IN ('Partially Closed', 'Discontinued')`;
-        regionQuery += ` AND c.status IN ('Partially Closed', 'Discontinued')`;
+        statusWhere += ` AND c.status IN ('Partially Closed', 'Discontinued')`;
       }
       if (status === "Class Going" && class_going_sub_bucket) {
         if (class_going_sub_bucket === "under_25") {
-          const condition = `
-      AND (
-        (c.class_percentage >= 0 AND c.class_percentage <= 25)
-        OR c.class_percentage IS NULL
-      )
-    `;
-
-          getQuery += condition;
-          countQuery += condition;
-          regionQuery += condition;
+          statusWhere += ` AND ((c.class_percentage >= 0 AND c.class_percentage <= 25) OR c.class_percentage IS NULL)`;
         } else if (class_going_sub_bucket === "under_50") {
-          const condition = `
-      AND c.class_percentage > 25
-      AND c.class_percentage <= 50
-    `;
-
-          getQuery += condition;
-          countQuery += condition;
-          regionQuery += condition;
+          statusWhere += ` AND c.class_percentage > 25 AND c.class_percentage <= 50`;
         } else if (class_going_sub_bucket === "under_75") {
-          const condition = `
-      AND c.class_percentage > 50
-      AND c.class_percentage <= 75
-    `;
-
-          getQuery += condition;
-          countQuery += condition;
-          regionQuery += condition;
+          statusWhere += ` AND c.class_percentage > 50 AND c.class_percentage <= 75`;
         } else if (class_going_sub_bucket === "under_99") {
-          const condition = `
-      AND c.class_percentage > 75
-      AND c.class_percentage <= 99
-    `;
-
-          getQuery += condition;
-          countQuery += condition;
-          regionQuery += condition;
+          statusWhere += ` AND c.class_percentage > 75 AND c.class_percentage <= 99`;
         }
       }
+
+      const placementStatusCondition = `c.placement_support = 'Need' AND c.status IN ('Class Going', 'Passedout process', 'Completed', 'Escalated', 'Hold', 'Partially Closed', 'Discontinued')`;
 
       // Apply pagination
       const pageNumber = parseInt(page, 10) || 1;
       const limitNumber = parseInt(limit, 10) || 10;
       const offset = (pageNumber - 1) * limitNumber;
 
-      // Add pagination to main query
-      getQuery += ` ORDER BY COALESCE(c.date_of_joining, c.created_date) DESC, c.id DESC LIMIT ? OFFSET ?`;
-      queryParams.push(limitNumber, offset);
+      // 1. Phase 1: Lightweight Page IDs + Sort Keys query (avoids heavy joins & full-table GROUP BYs across unreturned rows)
+      const pageFilter = buildBaseFilter({ includeCourseAndSearch: true });
+      const pageIdsQuery = `
+        SELECT c.id, c.lead_id
+        FROM customers AS c
+        ${pageFilter.joins}
+        WHERE 1 = 1 AND ${placementStatusCondition}
+        ${pageFilter.where}
+        ${statusWhere}
+        ORDER BY COALESCE(c.date_of_joining, c.created_date) DESC, c.id DESC
+        LIMIT ? OFFSET ?
+      `;
+      const pageIdsParams = [
+        ...pageFilter.params,
+        ...statusParams,
+        limitNumber,
+        offset,
+      ];
 
-      // Fetch all required data concurrently
-      const [
-        [countResult],
-        [result],
-        [regionResult],
-        [classGoingSubBucketResult],
-        [bucketsCountResult],
-      ] = await Promise.all([
-        pool.query(countQuery, countParams),
-        pool.query(getQuery, queryParams),
+      // 2. Single-pass Combined Count + Buckets query (and Class Going sub-buckets when course/search filters are inactive)
+      const canFoldSubBuckets = !hasCourseIds && !search_filter;
+      const activeTotalCond = statusWhere
+        ? `1 = 1 ${statusWhere}`
+        : `1 = 1`;
+      const bucketsCountSelect = `
+        SELECT
+          COUNT(CASE WHEN ${activeTotalCond} THEN 1 END) AS filtered_total,
+          COUNT(c.id) AS total_count,
+          COUNT(CASE WHEN c.status = 'Class Going' THEN 1 END) AS class_going,
+          COUNT(CASE WHEN c.status = 'Passedout process' THEN 1 END) AS passedout_process,
+          COUNT(CASE WHEN c.status = 'Completed' THEN 1 END) AS completed,
+          COUNT(CASE WHEN c.status = 'Escalated' THEN 1 END) AS escalated,
+          COUNT(CASE WHEN c.status = 'Hold' THEN 1 END) AS hold,
+          COUNT(CASE WHEN c.status IN ('Partially Closed', 'Discontinued') THEN 1 END) AS Others
+          ${
+            canFoldSubBuckets
+              ? `,
+          COUNT(CASE WHEN c.status = 'Class Going' AND ((c.class_percentage >= 0 AND c.class_percentage <= 25) OR c.class_percentage IS NULL) THEN 1 END) AS under_25,
+          COUNT(CASE WHEN c.status = 'Class Going' AND c.class_percentage > 25 AND c.class_percentage <= 50 THEN 1 END) AS under_50,
+          COUNT(CASE WHEN c.status = 'Class Going' AND c.class_percentage > 50 AND c.class_percentage <= 75 THEN 1 END) AS under_75,
+          COUNT(CASE WHEN c.status = 'Class Going' AND c.class_percentage > 75 AND c.class_percentage <= 99 THEN 1 END) AS under_99`
+              : ""
+          }
+        FROM customers AS c
+        ${pageFilter.joins}
+        WHERE 1 = 1 AND ${placementStatusCondition}
+        ${pageFilter.where}
+      `;
+      const bucketsCountParams = [...statusParams, ...pageFilter.params];
+
+      // 3. Slimmed Region & Mode query (retains INNER JOIN technologies & lead_master semantics)
+      const regionParams = [];
+      const cmRegionCond = bucket ? ` AND cm.name = ?` : "";
+      if (bucket) {
+        regionParams.push(bucket, bucket, bucket);
+      }
+      let regionQuery = `
+        SELECT
+          COUNT(c.id) AS total_count,
+          SUM(CASE WHEN cm.name = 'Online' THEN 1 ELSE 0 END) AS online_mode,
+          SUM(CASE WHEN cm.name = 'Classroom' THEN 1 ELSE 0 END) AS classroom_mode,
+          SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%'${cmRegionCond} THEN 1 ELSE 0 END) AS chennai_region,
+          SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%'${cmRegionCond} THEN 1 ELSE 0 END) AS bangalore_region,
+          SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%'${cmRegionCond} THEN 1 ELSE 0 END) AS hub_region
+        FROM customers AS c
+        INNER JOIN technologies AS t ON t.id = c.enrolled_course
+        INNER JOIN lead_master AS l ON l.id = c.lead_id
+        ${
+          needsBranchHierarchy
+            ? `LEFT JOIN users AS su ON su.user_id = l.assigned_to
+               LEFT JOIN branches AS b ON su.branch_id = b.id
+               LEFT JOIN region AS re ON b.region_id = re.id`
+            : ""
+        }
+        LEFT JOIN class_mode AS cm ON c.mode_of_class = cm.id
+        WHERE 1 = 1 AND ${placementStatusCondition}
+      `;
+
+      if (hasUserIds) {
+        const placeholders = user_ids.map(() => "?").join(", ");
+        regionQuery += ` AND l.assigned_to IN (${placeholders})`;
+        regionParams.push(...user_ids);
+      }
+      if (hasCourseIds) {
+        const placeholders = course_ids.map(() => "?").join(", ");
+        regionQuery += ` AND c.enrolled_course IN (${placeholders})`;
+        regionParams.push(...course_ids);
+      }
+      if (hasDateRange) {
+        regionQuery += ` AND COALESCE(c.date_of_joining, c.created_date) >= ? AND COALESCE(c.date_of_joining, c.created_date) < DATE_ADD(?, INTERVAL 1 DAY)`;
+        regionParams.push(from_date, to_date);
+      }
+      if (region_id) {
+        regionQuery += ` AND re.id = ?`;
+        regionParams.push(region_id);
+      }
+      if (branch_id) {
+        regionQuery += ` AND b.id = ?`;
+        regionParams.push(branch_id);
+      }
+      if (search_filter) {
+        regionQuery += ` AND (c.name LIKE ? OR c.phone LIKE ? OR c.email LIKE ? OR c.student_id LIKE ?)`;
+        const searchLike = `%${search_filter}%`;
+        regionParams.push(searchLike, searchLike, searchLike, searchLike);
+      }
+      if (statusWhere) {
+        regionQuery += statusWhere;
+        regionParams.push(...statusParams);
+      }
+
+      // Execute Phase 1 + Aggregation queries concurrently
+      const parallelQueries = [
+        pool.query(pageIdsQuery, pageIdsParams),
+        pool.query(bucketsCountSelect, bucketsCountParams),
         pool.query(regionQuery, regionParams),
-        pool.query(classGoingSubBucketQuery, classGoingSubBucketParams),
-        pool.query(bucketsCountQuery, bucketsCountQueryParams),
-      ]);
+      ];
+
+      if (!canFoldSubBuckets) {
+        const subFilter = buildBaseFilter({ includeCourseAndSearch: false });
+        const classGoingSubBucketQuery = `
+          SELECT
+            COUNT(CASE WHEN (c.class_percentage >= 0 AND c.class_percentage <= 25) OR c.class_percentage IS NULL THEN 1 END) AS under_25,
+            COUNT(CASE WHEN c.class_percentage > 25 AND c.class_percentage <= 50 THEN 1 END) AS under_50,
+            COUNT(CASE WHEN c.class_percentage > 50 AND c.class_percentage <= 75 THEN 1 END) AS under_75,
+            COUNT(CASE WHEN c.class_percentage > 75 AND c.class_percentage <= 99 THEN 1 END) AS under_99
+          FROM customers AS c
+          ${subFilter.joins}
+          WHERE 1 = 1
+            AND c.status = 'Class Going'
+            AND c.placement_support = 'Need'
+            ${subFilter.where}
+        `;
+        parallelQueries.push(
+          pool.query(classGoingSubBucketQuery, subFilter.params),
+        );
+      }
+
+      const [
+        [pageIdRows],
+        [bucketsCountRows],
+        [regionResult],
+        separateSubBucketTuple,
+      ] = await Promise.all(parallelQueries);
+
+      const bucketRow = bucketsCountRows[0] || {};
+      const subBucketRow = canFoldSubBuckets
+        ? bucketRow
+        : separateSubBucketTuple?.[0]?.[0] || {};
+
+      // 4. Phase 2: Hydrate ONLY the paginated rows + scoped payment & status track lookups
+      const pageCustomerIds = pageIdRows.map((r) => r.id).filter(Boolean);
+      const pageLeadIds = [
+        ...new Set(pageIdRows.map((r) => r.lead_id).filter(Boolean)),
+      ];
+
+      let result = [];
+      if (pageCustomerIds.length > 0) {
+        const hydrateQuery = `
+          SELECT
+            c.id,
+            c.lead_id,
+            c.student_id,
+            c.name,
+            c.status,
+            c.placement_support,
+            c.email,
+            c.phonecode,
+            cm.name AS mode_of_class,
+            c.phone,
+            c.whatsapp,
+            c.whatsapp_phone_code,
+            re.id AS region_id,
+            b.id AS branch_id,
+            re.name AS region_name,
+            b.name AS branch_name,
+            c.date_of_joining,
+            c.is_certificate_generated,
+            CASE WHEN c.enrolled_course IS NOT NULL THEN c.enrolled_course ELSE l.primary_course_id END AS enrolled_course,
+            CASE WHEN c.enrolled_course IS NOT NULL THEN t.name ELSE tg.name END AS course_name,
+            l.primary_fees,
+            c.status,
+            c.is_form_sent,
+            c.is_customer_updated,
+            c.created_date,
+            l.assigned_to AS lead_assigned_to_id,
+            au.user_name AS lead_assigned_to_name,
+            au.view_user_id AS lead_assigned_to_view_user_id,
+            c.linkedin_review,
+            c.google_review,
+            c.payment_date AS last_payment_date,
+            c.class_percentage,
+            c.class_scheduled_at,
+            pm.id AS _pm_id,
+            pm.total_amount AS total_course_amount,
+            pm.discount_amount,
+            l.ra_id,
+            l.hr_id,
+            'yes' AS user_edit_access,
+            ra_user.user_name AS ra_name,
+            ra_user.view_user_id AS ra_view_user_id,
+            hr_user.user_name AS hr_name,
+            hr_user.view_user_id AS hr_view_user_id,
+            c.is_linkedin_verified,
+            c.is_google_verified,
+            COALESCE(cpts.placement_welcome_message, 0) AS placement_welcome_message,
+            COALESCE(cpts.placement_registration_link, 0) AS placement_registration_link,
+            COALESCE(cpts.add_on_course, 0) AS add_on_course,
+            COALESCE(cpts.placement_add_on_course, 0) AS placement_add_on_course,
+            cpts.welcome_message_sent_at,
+            cpts.registration_link_sent_at,
+            cpts.add_on_course_sent_at
+          FROM customers AS c
+          LEFT JOIN customer_placement_template_status AS cpts
+            ON cpts.customer_id = c.id
+          LEFT JOIN technologies AS t
+            ON c.enrolled_course = t.id
+          LEFT JOIN lead_master AS l
+            ON l.id = c.lead_id
+          LEFT JOIN payment_master AS pm
+            ON pm.lead_id = c.lead_id
+          LEFT JOIN technologies AS tg
+            ON l.primary_course_id = tg.id
+          LEFT JOIN users AS au
+            ON au.user_id = l.assigned_to
+          LEFT JOIN branches AS b
+            ON au.branch_id = b.id
+          LEFT JOIN region AS re
+            ON b.region_id = re.id
+          LEFT JOIN users AS ra_user
+            ON ra_user.user_id = l.ra_id
+          LEFT JOIN users AS hr_user
+            ON hr_user.user_id = l.hr_id
+          LEFT JOIN class_mode AS cm
+            ON c.mode_of_class = cm.id
+          WHERE c.id IN (?)
+          ORDER BY COALESCE(c.date_of_joining, c.created_date) DESC, c.id DESC
+        `;
+
+        const trackPromise = pool.query(
+          `SELECT ct.customer_id, ct.status_date
+           FROM customer_track AS ct
+           INNER JOIN (
+             SELECT customer_id, MAX(id) AS latest_id
+             FROM customer_track
+             WHERE customer_id IN (?)
+             GROUP BY customer_id
+           ) AS latest ON latest.latest_id = ct.id`,
+          [pageCustomerIds],
+        );
+
+        const paymentStatsPromise =
+          pageLeadIds.length > 0
+            ? pool.query(
+                `SELECT
+                   pm.id AS payment_master_id,
+                   COALESCE(SUM(CASE WHEN pt.payment_status IN ('Verified', 'Verify Pending') THEN pt.amount ELSE 0 END), 0) AS total_paid,
+                   MAX(pt.id) AS latest_trans_id
+                 FROM payment_master AS pm
+                 LEFT JOIN payment_trans AS pt
+                   ON pt.payment_master_id = pm.id
+                 WHERE pm.lead_id IN (?)
+                 GROUP BY pm.id`,
+                [pageLeadIds],
+              )
+            : Promise.resolve([[]]);
+
+        const [
+          [hydratedRows],
+          [trackRows],
+          [paymentStatsRows],
+        ] = await Promise.all([
+          pool.query(hydrateQuery, [pageCustomerIds]),
+          trackPromise,
+          paymentStatsPromise,
+        ]);
+
+        const trackMap = new Map(
+          trackRows.map((tr) => [tr.customer_id, tr.status_date]),
+        );
+
+        const pmStatsMap = new Map();
+        const latestTransIds = [];
+        paymentStatsRows.forEach((psRow) => {
+          pmStatsMap.set(psRow.payment_master_id, psRow);
+          if (psRow.latest_trans_id) {
+            latestTransIds.push(psRow.latest_trans_id);
+          }
+        });
+
+        let latestTransMap = new Map();
+        if (latestTransIds.length > 0) {
+          const [latestTransRows] = await pool.query(
+            `SELECT id, is_second_due, is_last_pay_rejected
+             FROM payment_trans
+             WHERE id IN (?)`,
+            [latestTransIds],
+          );
+          latestTransMap = new Map(latestTransRows.map((lt) => [lt.id, lt]));
+        }
+
+        result = hydratedRows.map((row) => {
+          const { _pm_id, ...cleanRow } = row;
+          const pmStats = _pm_id ? pmStatsMap.get(_pm_id) : null;
+          const latestTrans = pmStats?.latest_trans_id
+            ? latestTransMap.get(pmStats.latest_trans_id)
+            : null;
+          return {
+            ...cleanRow,
+            last_updated_at: trackMap.has(cleanRow.id)
+              ? trackMap.get(cleanRow.id)
+              : null,
+            is_second_due: latestTrans ? latestTrans.is_second_due : null,
+            is_last_pay_rejected: latestTrans
+              ? latestTrans.is_last_pay_rejected
+              : null,
+            paid_amount: pmStats ? pmStats.total_paid : 0,
+          };
+        });
+      }
 
       const classGoingSubBucketCount = {
-        under_25: classGoingSubBucketResult[0]?.under_25 ?? 0,
-        under_50: classGoingSubBucketResult[0]?.under_50 ?? 0,
-        under_75: classGoingSubBucketResult[0]?.under_75 ?? 0,
-        under_99: classGoingSubBucketResult[0]?.under_99 ?? 0,
+        under_25: subBucketRow?.under_25 ?? 0,
+        under_50: subBucketRow?.under_50 ?? 0,
+        under_75: subBucketRow?.under_75 ?? 0,
+        under_99: subBucketRow?.under_99 ?? 0,
       };
 
       const cusStatusCount = {
-        ...bucketsCountResult[0],
-        // awaiting_finance:
-        //   financeResult[0].awaiting_finance + paymentStatus[0].awaiting_finance,
-        // rejected_payment: rejectedPaymentCount[0]?.payment_rejected ?? 0,
-        // awaiting_finance: bucketsCountResult[0].awaiting_finance ?? 0,
-        // payment_rejected: bucketsCountResult[0].payment_rejected ?? 0,
+        total_count: bucketRow?.total_count ?? 0,
+        class_going: bucketRow?.class_going ?? 0,
+        passedout_process: bucketRow?.passedout_process ?? 0,
+        completed: bucketRow?.completed ?? 0,
+        escalated: bucketRow?.escalated ?? 0,
+        hold: bucketRow?.hold ?? 0,
+        Others: bucketRow?.Others ?? 0,
       };
 
       // Get total count
-      const total = countResult[0]?.total || 0;
+      const total = bucketRow?.filtered_total || 0;
       const onlineMode = regionResult[0]?.online_mode || 0;
       const classroomMode = regionResult[0]?.classroom_mode || 0;
       const chennai = regionResult[0]?.chennai_region || 0;
@@ -1780,22 +1683,15 @@ WHERE 1 = 1
       const total_count = regionResult[0]?.total_count || 0;
 
       // Return customer result
-
-      let res = result.map((item) => {
+      const res = result.map((item) => {
         const totalAmount = parseFloat(item.total_course_amount || 0);
         const paidAmount = parseFloat(item.paid_amount || 0);
 
-        // Format customer result
         return {
           ...item,
           balance_amount: parseFloat((totalAmount - paidAmount).toFixed(2)),
           total_amount: totalAmount,
           paid_amount: paidAmount,
-          // commercial_percentage: item.primary_fees
-          //   ? parseFloat(
-          //       ((item.commercial / item.primary_fees) * 100).toFixed(2),
-          //     )
-          //   : 0,
         };
       });
       return {

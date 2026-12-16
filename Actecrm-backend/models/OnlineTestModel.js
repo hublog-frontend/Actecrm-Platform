@@ -613,9 +613,19 @@ const OnlineTestModel = {
     }
 
     if (id) {
+      const hasExplicitOrder =
+        section_order !== undefined &&
+        section_order !== null &&
+        section_order !== "" &&
+        Number(section_order) > 0;
       await pool.query(
-        `UPDATE test_sections SET title = ?, description = ?, section_order = ? WHERE id = ?`,
-        [title.trim(), description || null, Number(section_order) || 1, id],
+        `UPDATE test_sections SET title = ?, description = ?, section_order = COALESCE(?, section_order) WHERE id = ?`,
+        [
+          title.trim(),
+          description || null,
+          hasExplicitOrder ? Number(section_order) : null,
+          id,
+        ],
       );
       return { id };
     }
@@ -760,6 +770,11 @@ const OnlineTestModel = {
       let questionId = id;
 
       if (questionId) {
+        const hasExplicitQuestionOrder =
+          question_order !== undefined &&
+          question_order !== null &&
+          question_order !== "" &&
+          Number(question_order) > 0;
         await connection.query(
           `UPDATE test_questions
            SET section_id = ?,
@@ -770,7 +785,7 @@ const OnlineTestModel = {
                negative_marks = ?,
                answer_guideline = ?,
                word_limit = ?,
-               question_order = ?,
+               question_order = COALESCE(?, question_order),
                is_required = ?
            WHERE id = ?`,
           [
@@ -782,7 +797,7 @@ const OnlineTestModel = {
             Number(negative_marks) || 0,
             answer_guideline || null,
             word_limit ? Number(word_limit) : null,
-            Number(question_order) || 1,
+            hasExplicitQuestionOrder ? Number(question_order) : null,
             is_required ? 1 : 0,
             questionId,
           ],

@@ -39,6 +39,13 @@ import {
   FiBarChart2,
 } from "react-icons/fi";
 import PreSalesDetailsReport from "./PreSalesDetailsReport";
+import {
+  INITIAL_SOURCE_REGIONAL_BUCKET,
+  buildPreSalesSourceRegionalCardsData,
+  resolveSourceSectionMeta,
+  PreSalesSourceRegionalSection,
+  buildSourceRegionalPdfPages,
+} from "./preSalesSourceRegionalUtils";
 import { TbReportAnalytics, TbTargetArrow } from "react-icons/tb";
 import { HiOutlineSparkles, HiOutlineAcademicCap } from "react-icons/hi2";
 import {
@@ -1085,6 +1092,7 @@ function PreSalesPdfExportTemplate({
   leadsRegionalCards = [],
   joiningsRegionalCards = [],
   followupRegionalCards = [],
+  leadSourceRegionalCards = [],
   selectedDates,
   selectedRegionId,
   selectedBranchId,
@@ -2989,7 +2997,22 @@ function PreSalesPdfExportTemplate({
     </div>,
   );
 
-  // SECTION 6: Consolidated User Performance Ledger
+  // SECTION 6: Unified Lead Source & Sub-Source Regional Distribution
+  const sourcePdfPages = buildSourceRegionalPdfPages({
+    secPrefix: "6",
+    secTitle: isBranchMode
+      ? `Branch-Wise Lead Source & Sub-Source Summary — ${selectedRegionName}`
+      : "Lead Source & Sub-Source Summary & Regional Distribution",
+    cardsData: leadSourceRegionalCards,
+    accentColor: "#4f46e5",
+    selectedRegionName,
+    selectedBranchId,
+    pageStyle: PAGE_STYLE,
+    renderHeader: renderPageHeader,
+  });
+  pagesList.push(...sourcePdfPages);
+
+  // SECTION 7: Consolidated User Performance Ledger
   const MASTER_USERS_PER_PAGE = 38;
   const masterPageChunks = [];
   for (let i = 0; i < masterUsersList.length; i += MASTER_USERS_PER_PAGE) {
@@ -3601,12 +3624,14 @@ export default function PreSalesReports({
     allNew: INITIAL_REGIONAL_BUCKET,
     joiningsNew: INITIAL_REGIONAL_BUCKET,
     followupLeadsNew: INITIAL_FOLLOWUP_BUCKET,
+    sourceCountsNew: INITIAL_SOURCE_REGIONAL_BUCKET,
     cacheKey: "",
   });
   const globalRegionsCacheRef = useRef({
     allNew: INITIAL_REGIONAL_BUCKET,
     joiningsNew: INITIAL_REGIONAL_BUCKET,
     followupLeadsNew: INITIAL_FOLLOWUP_BUCKET,
+    sourceCountsNew: INITIAL_SOURCE_REGIONAL_BUCKET,
     cacheKey: "",
   });
 
@@ -3665,6 +3690,7 @@ export default function PreSalesReports({
     all_new: INITIAL_REGIONAL_BUCKET,
     joinings_new: INITIAL_REGIONAL_BUCKET,
     followup_leads_new: INITIAL_FOLLOWUP_BUCKET,
+    source_counts_new: INITIAL_SOURCE_REGIONAL_BUCKET,
     apiPercentages: null,
   });
 
@@ -4155,6 +4181,8 @@ export default function PreSalesReports({
         const joiningsNewData = apiData.joinings_new || INITIAL_REGIONAL_BUCKET;
         const followupNewData =
           apiData.followup_leads_new || INITIAL_FOLLOWUP_BUCKET;
+        const sourceCountsNewData =
+          apiData.source_counts_new || INITIAL_SOURCE_REGIONAL_BUCKET;
 
         const followupTotalResolved = parseInt(
           tfups.total_followups ?? followupNewData.total_followups ?? 0,
@@ -4242,6 +4270,7 @@ export default function PreSalesReports({
           all_new: allNewData,
           joinings_new: joiningsNewData,
           followup_leads_new: followupNewData,
+          source_counts_new: sourceCountsNewData,
           apiPercentages: pct,
         });
 
@@ -4250,6 +4279,7 @@ export default function PreSalesReports({
             allNew: allNewData,
             joiningsNew: joiningsNewData,
             followupLeadsNew: followupNewData,
+            sourceCountsNew: sourceCountsNewData,
             cacheKey: baseCacheKey,
           };
           globalRegionsCacheRef.current = nextGlobal;
@@ -4261,6 +4291,8 @@ export default function PreSalesReports({
             joiningsNew: gApiData.joinings_new || INITIAL_REGIONAL_BUCKET,
             followupLeadsNew:
               gApiData.followup_leads_new || INITIAL_FOLLOWUP_BUCKET,
+            sourceCountsNew:
+              gApiData.source_counts_new || INITIAL_SOURCE_REGIONAL_BUCKET,
             cacheKey: baseCacheKey,
           };
           globalRegionsCacheRef.current = nextGlobal;
@@ -4492,6 +4524,25 @@ export default function PreSalesReports({
       saleDownliners,
       downlineUsers,
       roleRegionConfig.viewUserId,
+    ],
+  );
+
+  const leadSourceRegionalCards = useMemo(
+    () =>
+      buildPreSalesSourceRegionalCardsData({
+        globalSourceCounts: globalRegionsData.sourceCountsNew,
+        filteredSourceCounts: reportData.source_counts_new,
+        selectedRegionId,
+        selectedBranchId,
+        hasAllRegionsPermission,
+        overallColor: "#4f46e5",
+      }),
+    [
+      globalRegionsData.sourceCountsNew,
+      reportData.source_counts_new,
+      selectedRegionId,
+      selectedBranchId,
+      hasAllRegionsPermission,
     ],
   );
 
@@ -4763,6 +4814,34 @@ export default function PreSalesReports({
           `${dom.share}%`,
         ]);
       });
+      rows.push([]);
+
+      // 10. Lead Source & Sub-Source Summary & Regional Distribution
+      rows.push([
+        "10. LEAD SOURCE & SUB-SOURCE SUMMARY & REGIONAL DISTRIBUTION",
+      ]);
+      rows.push([
+        "Card Title",
+        "Card Total",
+        "Lead Source",
+        "Leads Count",
+        "Sub-Source Breakdown",
+      ]);
+      leadSourceRegionalCards.forEach((card) => {
+        (card.items || []).forEach((item) => {
+          const subsSummary = (item.subSources || [])
+            .filter((s) => s.count > 0)
+            .map((s) => `${s.name}: ${s.count} (${s.pctOfSource}%)`)
+            .join(" | ");
+          rows.push([
+            card.title,
+            card.totalCount,
+            item.name,
+            item.count,
+            subsSummary || "-",
+          ]);
+        });
+      });
 
       const worksheet = XLSX.utils.aoa_to_sheet(rows);
       const workbook = XLSX.utils.book_new();
@@ -4903,6 +4982,13 @@ export default function PreSalesReports({
     selectedUserId,
     counselorUsers: saleDownliners,
     downlineUsers,
+  });
+
+  const leadSourceSectionMeta = resolveSourceSectionMeta({
+    metricTitle: "Lead Source & Sub-Source",
+    hasAllRegionsPermission,
+    selectedRegionId,
+    selectedBranchId,
   });
 
   const highlightUserId = !hasAllRegionsPermission
@@ -5242,6 +5328,19 @@ export default function PreSalesReports({
             highlightUserId={highlightUserId}
             metricNoun="Leads"
             marginTop={28}
+          />
+
+          {/* Lead Source & Sub-Source Summary & Regional Distribution (`source_counts_new`) */}
+          <PreSalesSourceRegionalSection
+            title={leadSourceSectionMeta.sectionTitle}
+            icon={<FiCompass style={{ color: "#4f46e5" }} size={19} />}
+            badgeText={leadSourceSectionMeta.badgeText}
+            badgeStyle={{ background: "#eef2ff", color: "#4f46e5" }}
+            cards={leadSourceRegionalCards}
+            emptyText="No lead sources recorded"
+            progressBarColor="#6e7bf2"
+            metricNoun="Leads"
+            marginTop={24}
           />
 
           {/* ====================================================================
@@ -5662,302 +5761,6 @@ export default function PreSalesReports({
             isFollowup={true}
             marginTop={24}
           />
-
-          {/* ====================================================================
-              6. Channel & Attribution Breakdown (Sources, Sub-Sources & Domains)
-              Matches AdmissionReport.jsx Domain Origins inside Enquiry Form
-              ==================================================================== */}
-          <div className="presales_section_header" style={{ marginTop: 28 }}>
-            <h2 className="presales_section_title">
-              <FiLayers style={{ color: "#6366f1" }} size={17} /> Acquisition
-              Channel Attribution
-            </h2>
-            <span className="presales_section_title_badge">
-              Source &amp; Sub-Source Analytics
-            </span>
-          </div>
-
-          <Row gutter={[16, 16]}>
-            {/* Lead Sources Panel */}
-            <Col xs={24} lg={12}>
-              <div className="presales_panel_card">
-                <div className="presales_panel_header">
-                  <div className="presales_panel_title_box">
-                    <div
-                      className="presales_panel_title_icon"
-                      style={{ background: "#eef2ff", color: "#4f46e5" }}
-                    >
-                      <FiCompass />
-                    </div>
-                    <div>
-                      <h4 className="presales_panel_title">Lead Sources</h4>
-                      <p className="presales_panel_subtitle">
-                        Distribution across main marketing acquisition channels
-                      </p>
-                    </div>
-                  </div>
-                  <span className="presales_panel_total_badge">
-                    {reportData.leadSourcesCount} Channels
-                  </span>
-                </div>
-
-                <div className="presales_panel_body">
-                  {reportData.leadSources.map((source, index) => (
-                    <div key={index} className="presales_source_item">
-                      <div className="presales_source_meta">
-                        <span className="presales_source_name">
-                          <span
-                            className="presales_source_dot"
-                            style={{ backgroundColor: source.color }}
-                          />
-                          {source.name}
-                        </span>
-                        <div className="presales_source_stats">
-                          <span className="presales_source_count">
-                            {formatCount(source.count)}
-                          </span>
-                          <span className="presales_source_pct">
-                            {source.share}%
-                          </span>
-                        </div>
-                      </div>
-                      <div className="presales_source_bar_bg">
-                        <div
-                          className="presales_source_bar_fill"
-                          style={{
-                            width: `${source.share}%`,
-                            backgroundColor: source.color,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </Col>
-
-            {/* Lead Sub-Sources & Enquiry Form Domain Origins Panel */}
-            <Col xs={24} lg={12}>
-              <div className="presales_panel_card">
-                <div className="presales_panel_header">
-                  <div className="presales_panel_title_box">
-                    <div
-                      className="presales_panel_title_icon"
-                      style={{ background: "#f0fdf4", color: "#16a34a" }}
-                    >
-                      <FiLayers />
-                    </div>
-                    <div>
-                      <h4 className="presales_panel_title">Lead Sub-Sources</h4>
-                      <p className="presales_panel_subtitle">
-                        Granular campaign, creative, and partner level
-                        attribution
-                      </p>
-                    </div>
-                  </div>
-                  <span
-                    className="presales_panel_total_badge"
-                    style={{
-                      background: "#f0fdf4",
-                      color: "#16a34a",
-                      borderColor: "#bbf7d0",
-                    }}
-                  >
-                    {reportData.leadSubSourcesCount} Sub-Sources
-                  </span>
-                </div>
-
-                <div className="presales_panel_body">
-                  <div className="presales_subsource_grid">
-                    {reportData.leadSubSources.map((sub, index) => {
-                      const hasDomains =
-                        Array.isArray(sub.domainOrigins) &&
-                        sub.domainOrigins.length > 0;
-
-                      if (!hasDomains) {
-                        return (
-                          <div
-                            key={`${sub.parent}-${sub.name}-${index}`}
-                            className="presales_subsource_row"
-                          >
-                            <div className="presales_subsource_name_box">
-                              <span>{sub.name}</span>
-                              <span className="presales_subsource_parent_tag">
-                                {sub.parent}
-                              </span>
-                            </div>
-                            <span className="presales_subsource_count_pill">
-                              {formatCount(sub.count)} leads
-                            </span>
-                          </div>
-                        );
-                      }
-
-                      return (
-                        <div
-                          key={`${sub.parent}-${sub.name}-${index}`}
-                          style={{
-                            borderRadius: 8,
-                            border: "1px solid #e2e8f0",
-                            background: "#f8fafc",
-                            overflow: "hidden",
-                          }}
-                        >
-                          <div
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "space-between",
-                              padding: "8px 12px",
-                              background: "#f8fafc",
-                            }}
-                          >
-                            <div className="presales_subsource_name_box">
-                              <span>{sub.name}</span>
-                              <span className="presales_subsource_parent_tag">
-                                {sub.parent}
-                              </span>
-                            </div>
-                            <span className="presales_subsource_count_pill">
-                              {formatCount(sub.count)} leads
-                            </span>
-                          </div>
-
-                          <div
-                            style={{
-                              padding: "8px 12px 10px",
-                              background: "#ffffff",
-                              borderTop: "1px solid #e2e8f0",
-                            }}
-                          >
-                            <div
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "space-between",
-                                marginBottom: 6,
-                              }}
-                            >
-                              <span
-                                style={{
-                                  fontSize: "10.5px",
-                                  fontWeight: 600,
-                                  color: "#64748b",
-                                }}
-                              >
-                                Domain Origins ({sub.domainOrigins.length})
-                              </span>
-                              <span
-                                style={{
-                                  fontSize: "10.5px",
-                                  fontWeight: 600,
-                                  color: "#64748b",
-                                }}
-                              >
-                                Total:{" "}
-                                {formatCount(
-                                  reportData.totalDomainOriginsCount,
-                                )}{" "}
-                                leads
-                              </span>
-                            </div>
-
-                            <div
-                              style={{
-                                display: "grid",
-                                gridTemplateColumns:
-                                  "repeat(auto-fill, minmax(180px, 1fr))",
-                                gap: 6,
-                              }}
-                            >
-                              {sub.domainOrigins.map((dom) => {
-                                const isActiveDom = dom.count > 0;
-                                return (
-                                  <div
-                                    key={dom.name}
-                                    style={{
-                                      display: "flex",
-                                      alignItems: "center",
-                                      justifyContent: "space-between",
-                                      gap: 8,
-                                      padding: "5px 9px",
-                                      borderRadius: 6,
-                                      background: isActiveDom
-                                        ? "#f0fdf4"
-                                        : "#f8fafc",
-                                      border: isActiveDom
-                                        ? "1px solid #bbf7d0"
-                                        : "1px solid #f1f5f9",
-                                    }}
-                                  >
-                                    <div
-                                      style={{
-                                        display: "flex",
-                                        alignItems: "center",
-                                        gap: 6,
-                                        minWidth: 0,
-                                      }}
-                                    >
-                                      <span
-                                        style={{
-                                          width: 6,
-                                          height: 6,
-                                          borderRadius: "50%",
-                                          flexShrink: 0,
-                                          background: isActiveDom
-                                            ? "#16a34a"
-                                            : "#cbd5e1",
-                                        }}
-                                      />
-                                      <span
-                                        style={{
-                                          fontSize: "11.5px",
-                                          fontWeight: isActiveDom ? 600 : 500,
-                                          color: isActiveDom
-                                            ? "#1e293b"
-                                            : "#64748b",
-                                          overflow: "hidden",
-                                          textOverflow: "ellipsis",
-                                          whiteSpace: "nowrap",
-                                        }}
-                                        title={dom.name}
-                                      >
-                                        {dom.name}
-                                      </span>
-                                    </div>
-                                    <span
-                                      style={{
-                                        fontSize: "11px",
-                                        fontWeight: 700,
-                                        padding: "1px 7px",
-                                        borderRadius: 999,
-                                        flexShrink: 0,
-                                        background: isActiveDom
-                                          ? "#dcfce7"
-                                          : "#ffffff",
-                                        color: isActiveDom
-                                          ? "#15803d"
-                                          : "#64748b",
-                                        border: isActiveDom
-                                          ? "1px solid #86efac"
-                                          : "1px solid #e2e8f0",
-                                      }}
-                                    >
-                                      {formatCount(dom.count)}
-                                    </span>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            </Col>
-          </Row>
         </div>
       )}
 
@@ -5982,6 +5785,7 @@ export default function PreSalesReports({
             leadsRegionalCards={leadsRegionalCards}
             joiningsRegionalCards={joiningsRegionalCards}
             followupRegionalCards={followupRegionalCards}
+            leadSourceRegionalCards={leadSourceRegionalCards}
             selectedDates={selectedDates}
             selectedRegionId={selectedRegionId}
             selectedBranchId={selectedBranchId}
