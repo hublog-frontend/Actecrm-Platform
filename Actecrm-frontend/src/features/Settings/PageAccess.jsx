@@ -601,11 +601,9 @@ export default function PageAccess({
     setPermissionButtonLoading(true);
     try {
       await insertRolePermissions(payload);
-      setTimeout(() => {
-        CommonMessage("success", "Permissions Updated");
-        getRolesData(searchValue);
-        getUserDownlineData();
-      }, 300);
+      CommonMessage("success", "Permissions Updated");
+      formReset();
+      getUserDownlineData();
     } catch (error) {
       setPermissionButtonLoading(false);
       CommonMessage(
@@ -632,39 +630,23 @@ export default function PageAccess({
       child_users = [];
       console.log("user downline error", error);
     } finally {
-      setTimeout(() => {
-        getPermissionsData(user_roles);
-      }, 300);
+      getPermissionsData(user_roles);
     }
   };
 
   const getPermissionsData = async (user_roles) => {
-    const getLoginUserDetails = localStorage.getItem("loginUserDetails");
-    const convertAsJson = JSON.parse(getLoginUserDetails);
-
     const payload = {
       role_ids: user_roles,
     };
     try {
       const response = await getUserPermissions(payload);
       console.log("user permissions response", response);
-      const permission = response?.data?.data;
-      if (permission.length >= 1) {
-        const updateData = permission.map((item) => {
-          return item.permission_name;
-        });
-        console.log("permissions", updateData);
-        dispatch(storeUserPermissions(updateData));
-        setTimeout(() => {
-          formReset();
-        }, 300);
-      }
+      const permission = response?.data?.data || [];
+      const updateData = permission.map((item) => item.permission_name);
+      console.log("permissions", updateData);
+      dispatch(storeUserPermissions(updateData));
     } catch (error) {
       console.log("user permissions error", error);
-    } finally {
-      setTimeout(() => {
-        setPermissionButtonLoading(false);
-      }, 300);
     }
   };
 

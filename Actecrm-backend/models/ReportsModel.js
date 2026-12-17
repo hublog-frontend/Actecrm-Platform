@@ -3298,7 +3298,6 @@ const ReportModel = {
         sql,
         params,
         {
-          withReassignAck = false,
           includeUserFilter = true,
           userCol = "l.assigned_to",
           branchCol = "aub.id",
@@ -3308,9 +3307,6 @@ const ReportModel = {
         let out = sql;
         if (includeUserFilter && hasUserFilter) {
           out += ` AND ${userCol} IN (${userPlaceholders})`;
-          if (withReassignAck) {
-            out += ` AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`;
-          }
           params.push(...user_ids);
         }
         if (branch) {
@@ -3407,7 +3403,6 @@ const ReportModel = {
       createdBucketQuery = appendUserBranchRegion(
         createdBucketQuery,
         createdBucketParams,
-        { withReassignAck: true },
       );
 
       // 1B. Followup-date scoped action counts (aggregates directly in SQL)
@@ -3447,7 +3442,6 @@ const ReportModel = {
       followupActionQuery = appendUserBranchRegion(
         followupActionQuery,
         followupActionParams,
-        { withReassignAck: true },
       );
 
       // 2. Open Leads Count (matches original behavior: branch/region only)
@@ -3501,7 +3495,6 @@ const ReportModel = {
       followupsNewQuery = appendUserBranchRegion(
         followupsNewQuery,
         followupsNewQueryParams,
-        { withReassignAck: false },
       );
       followupsNewQuery += `
         GROUP BY
@@ -3532,7 +3525,6 @@ const ReportModel = {
       assignAndAwaitingQuery = appendUserBranchRegion(
         assignAndAwaitingQuery,
         assignAndAwaitingParam,
-        { withReassignAck: false },
       );
 
       // 5. Consigned Leads (uses l.consigned_id when user_ids provided)
@@ -3547,7 +3539,6 @@ const ReportModel = {
           AND ${dateFilterReassign}
       `;
       consignedQuery = appendUserBranchRegion(consignedQuery, consignedParam, {
-        withReassignAck: false,
         userCol: "l.consigned_id",
       });
 
@@ -3573,9 +3564,6 @@ const ReportModel = {
       userWiseQuery = appendUserBranchRegion(
         userWiseQuery,
         userWiseQueryParams,
-        {
-          withReassignAck: true,
-        },
       );
       userWiseQuery += `
         GROUP BY
@@ -3668,9 +3656,6 @@ const ReportModel = {
       sourceWiseQuery = appendUserBranchRegion(
         sourceWiseQuery,
         sourceWiseQueryParams,
-        {
-          withReassignAck: true,
-        },
       );
       sourceWiseQuery += `
         GROUP BY
@@ -4378,7 +4363,6 @@ const ReportModel = {
         sql,
         params,
         {
-          withReassignAck = false,
           userCol = "l.assigned_to",
           branchCol = "aub.id",
           regionCol = "aur.id",
@@ -4387,9 +4371,6 @@ const ReportModel = {
         let out = sql;
         if (hasUserFilter) {
           out += ` AND ${userCol} IN (${userPlaceholders})`;
-          if (withReassignAck) {
-            out += ` AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`;
-          }
           params.push(...user_ids);
         }
         if (branch) {
@@ -4477,7 +4458,6 @@ const ReportModel = {
       createdBucketQuery = appendReassignedUserBranchRegion(
         createdBucketQuery,
         createdBucketParams,
-        { withReassignAck: true },
       );
       createdBucketQuery += ` GROUP BY report_date ORDER BY report_date`;
 
@@ -4520,7 +4500,6 @@ const ReportModel = {
       followupActionQuery = appendReassignedUserBranchRegion(
         followupActionQuery,
         followupActionParams,
-        { withReassignAck: true },
       );
 
       // 4C. Open Leads Query (note: matches getPreSalesReportsCounts where user_ids filter is omitted for openLeadsCountQuery)
@@ -4578,7 +4557,6 @@ const ReportModel = {
       followupsQuery = appendReassignedUserBranchRegion(
         followupsQuery,
         followupsParams,
-        { withReassignAck: false },
       );
       followupsQuery += `
         GROUP BY
@@ -4609,13 +4587,7 @@ const ReportModel = {
         LEFT JOIN region AS aur ON aur.id = aub.region_id
         WHERE l.re_assigned_date >= ? AND l.re_assigned_date < DATE_ADD(?, INTERVAL 1 DAY)
       `;
-      assignQuery = appendReassignedUserBranchRegion(
-        assignQuery,
-        assignParams,
-        {
-          withReassignAck: false,
-        },
-      );
+      assignQuery = appendReassignedUserBranchRegion(assignQuery, assignParams);
       assignQuery += ` GROUP BY report_date ORDER BY report_date`;
 
       // 4F. Consigned Leads Query (matches l.consigned_id filter when user_ids provided)
@@ -4634,7 +4606,7 @@ const ReportModel = {
       consignedQuery = appendReassignedUserBranchRegion(
         consignedQuery,
         consignedParams,
-        { withReassignAck: false, userCol: "l.consigned_id" },
+        { userCol: "l.consigned_id" },
       );
       consignedQuery += ` GROUP BY report_date ORDER BY report_date`;
 
@@ -4661,7 +4633,6 @@ const ReportModel = {
       userWiseQuery = appendReassignedUserBranchRegion(
         userWiseQuery,
         userWiseParams,
-        { withReassignAck: true },
       );
       userWiseQuery += `
         GROUP BY
@@ -4757,7 +4728,6 @@ const ReportModel = {
       sourceWiseQuery = appendReassignedUserBranchRegion(
         sourceWiseQuery,
         sourceWiseParams,
-        { withReassignAck: true },
       );
       sourceWiseQuery += `
         GROUP BY
@@ -11529,10 +11499,6 @@ LIMIT 10`;
         // All leads user filter
         allLeadsUserFilter = `
         AND l.assigned_to IN (${placeholders})
-        AND (
-          IFNULL(l.is_reassigned, 0) = 0
-          OR (l.is_reassigned = 1 AND l.is_acknowledged = 1)
-        )
       `;
 
         // Admission user filter

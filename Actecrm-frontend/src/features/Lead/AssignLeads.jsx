@@ -74,8 +74,12 @@ export default function AssignLeads({
   const tabName = useSelector((state) => state.leadmanageractivepage);
   const [searchValue, setSearchValue] = useState("");
   const [selectedBucket, setSelectedBucket] = useState("Assigned");
+  const [freshSourceFilter, setFreshSourceFilter] = useState("all");
+  const searchTimeoutRef = useRef(null);
   const [bucketCounts, setBucketCounts] = useState({
     assigned: 0,
+    website_leads: 0,
+    lead_master: 0,
     consigned: 0,
     awaiting: 0,
     reassigned: 0,
@@ -763,6 +767,9 @@ export default function AssignLeads({
       overrides.bucketName !== undefined
         ? overrides.bucketName
         : selectedBucket,
+      overrides.sourceType !== undefined
+        ? overrides.sourceType
+        : freshSourceFilter,
     );
   };
 
@@ -774,6 +781,7 @@ export default function AssignLeads({
     pageNumber,
     limit,
     bucketName = selectedBucket,
+    sourceType = freshSourceFilter,
   ) => {
     setLoading(true);
     const getLoginUserDetails = localStorage.getItem("loginUserDetails");
@@ -787,6 +795,9 @@ export default function AssignLeads({
         ? { user_ids: downliners }
         : {}),
       ...(bucketName ? { bucket: bucketName } : {}),
+      ...(bucketName === "Assigned" && sourceType && sourceType !== "all"
+        ? { source_type: sourceType }
+        : {}),
       page: pageNumber,
       limit: limit,
     };
@@ -797,11 +808,15 @@ export default function AssignLeads({
       const pagination = response?.data?.data?.pagination;
 
       const assigned = response?.data?.data?.assigned || 0;
+      const website_leads = response?.data?.data?.website_leads_count || 0;
+      const lead_master = response?.data?.data?.lead_master_count || 0;
       const consigned = response?.data?.data?.consigned || 0;
       const awaiting = response?.data?.data?.awaiting || 0;
       const reassigned = response?.data?.data?.reassigned || 0;
       setBucketCounts({
         assigned: assigned,
+        website_leads: website_leads,
+        lead_master: lead_master,
         consigned: consigned,
         awaiting: awaiting,
         reassigned: reassigned,
@@ -938,23 +953,29 @@ export default function AssignLeads({
   };
 
   const handleSearch = (e) => {
-    setSearchValue(e.target.value);
+    const val = e.target.value;
+    setSearchValue(val);
     setLoading(true);
     dispatch(
       storeAssignLeadFilterValues({
-        searchValue: e.target.value,
+        searchValue: val,
         pageNumber: 1,
         pageLimit: pagination.limit,
       }),
     );
-    setTimeout(() => {
-      setPagination({
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
+    }
+    searchTimeoutRef.current = setTimeout(() => {
+      setPagination((prev) => ({
+        ...prev,
         page: 1,
-      });
+      }));
       fetchAllManualAssignLeadsData({
-        searchvalue: e.target.value,
+        searchvalue: val,
+        pageNumber: 1,
       });
-    }, 300);
+    }, 350);
   };
 
   const getUsersData = async (branch_id = null) => {
@@ -1109,6 +1130,11 @@ export default function AssignLeads({
         ? { user_ids: [convertAsJson?.user_id] }
         : {}),
       ...(selectedBucket ? { bucket: selectedBucket } : {}),
+      ...(selectedBucket === "Assigned" &&
+      freshSourceFilter &&
+      freshSourceFilter !== "all"
+        ? { source_type: freshSourceFilter }
+        : {}),
       page: 1,
       limit: 1000,
     };
@@ -1307,134 +1333,261 @@ export default function AssignLeads({
           marginTop: "15px",
           padding: "0 5px",
           display: "flex",
-          gap: "10px",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: "12px",
           flexWrap: "wrap",
         }}
       >
         <div
-          className={`leadmanager_bucket ${selectedBucket === "Assigned" ? "active" : ""}`}
-          onClick={() => {
-            if (selectedBucket == "Assigned") {
-              return;
-            }
-            setSelectedBucket("Assigned");
-            dispatch(
-              storeAssignLeadFilterValues({
-                pageNumber: 1,
-                pageLimit: pagination.limit,
-              }),
-            );
-            setPagination({
-              page: 1,
-            });
-            fetchAllManualAssignLeadsData({
-              bucketName: "Assigned",
-              pageNumber: 1,
-            });
-          }}
           style={{
-            border: `1px solid ${selectedBucket === "Assigned" ? "#1890ff" : "#1890ff66"}`,
-            backgroundColor:
-              selectedBucket === "Assigned" ? "#1890ff" : "#1890ff15",
-            color: selectedBucket === "Assigned" ? "#fff" : "#1890ff",
-            minWidth: "max-content",
+            display: "flex",
+            gap: "10px",
+            flexWrap: "wrap",
           }}
         >
-          Fresh {`( ${bucketCounts.assigned || 0} )`}
-        </div>
-        <div
-          className={`leadmanager_bucket ${selectedBucket === "Reassigned" ? "active" : ""}`}
-          onClick={() => {
-            if (selectedBucket == "Reassigned") {
-              return;
-            }
-            setSelectedBucket("Reassigned");
-            dispatch(
-              storeAssignLeadFilterValues({
+          <div
+            className={`leadmanager_bucket ${selectedBucket === "Assigned" ? "active" : ""}`}
+            onClick={() => {
+              if (selectedBucket == "Assigned") {
+                return;
+              }
+              setSelectedBucket("Assigned");
+              dispatch(
+                storeAssignLeadFilterValues({
+                  pageNumber: 1,
+                  pageLimit: pagination.limit,
+                }),
+              );
+              setPagination((prev) => ({
+                ...prev,
+                page: 1,
+              }));
+              fetchAllManualAssignLeadsData({
+                bucketName: "Assigned",
                 pageNumber: 1,
-                pageLimit: pagination.limit,
-              }),
-            );
-            setPagination({
-              page: 1,
-            });
-            fetchAllManualAssignLeadsData({
-              bucketName: "Reassigned",
-              pageNumber: 1,
-            });
-          }}
-          style={{
-            border: `1px solid ${selectedBucket === "Reassigned" ? "#722ed1" : "#722ed166"}`,
-            backgroundColor:
-              selectedBucket === "Reassigned" ? "#722ed1" : "#722ed115",
-            color: selectedBucket === "Reassigned" ? "#fff" : "#722ed1",
-            minWidth: "max-content",
-          }}
-        >
-          Reassigned {`( ${bucketCounts.reassigned || 0} )`}
-        </div>
-        <div
-          className={`leadmanager_bucket ${selectedBucket === "Awaiting" ? "active" : ""}`}
-          onClick={() => {
-            if (selectedBucket == "Awaiting") {
-              return;
-            }
-            setSelectedBucket("Awaiting");
-            dispatch(
-              storeAssignLeadFilterValues({
+              });
+            }}
+            style={{
+              border: `1px solid ${selectedBucket === "Assigned" ? "#1890ff" : "#1890ff66"}`,
+              backgroundColor:
+                selectedBucket === "Assigned" ? "#1890ff" : "#1890ff15",
+              color: selectedBucket === "Assigned" ? "#fff" : "#1890ff",
+              minWidth: "max-content",
+            }}
+          >
+            Fresh {`( ${bucketCounts.assigned || 0} )`}
+          </div>
+          <div
+            className={`leadmanager_bucket ${selectedBucket === "Reassigned" ? "active" : ""}`}
+            onClick={() => {
+              if (selectedBucket == "Reassigned") {
+                return;
+              }
+              setSelectedBucket("Reassigned");
+              dispatch(
+                storeAssignLeadFilterValues({
+                  pageNumber: 1,
+                  pageLimit: pagination.limit,
+                }),
+              );
+              setPagination((prev) => ({
+                ...prev,
+                page: 1,
+              }));
+              fetchAllManualAssignLeadsData({
+                bucketName: "Reassigned",
                 pageNumber: 1,
-                pageLimit: pagination.limit,
-              }),
-            );
-            setPagination({
-              page: 1,
-            });
-            fetchAllManualAssignLeadsData({
-              bucketName: "Awaiting",
-              pageNumber: 1,
-            });
-          }}
-          style={{
-            border: `1px solid ${selectedBucket === "Awaiting" ? "#faad14" : "#faad1466"}`,
-            backgroundColor:
-              selectedBucket === "Awaiting" ? "#faad14" : "#faad1415",
-            color: selectedBucket === "Awaiting" ? "#fff" : "#faad14",
-            minWidth: "max-content",
-          }}
-        >
-          Awaiting {`( ${bucketCounts.awaiting || 0} )`}
-        </div>
-        <div
-          className={`leadmanager_bucket ${selectedBucket === "Consigned" ? "active" : ""}`}
-          onClick={() => {
-            if (selectedBucket == "Consigned") {
-              return;
-            }
-            setSelectedBucket("Consigned");
-            dispatch(
-              storeAssignLeadFilterValues({
+              });
+            }}
+            style={{
+              border: `1px solid ${selectedBucket === "Reassigned" ? "#722ed1" : "#722ed166"}`,
+              backgroundColor:
+                selectedBucket === "Reassigned" ? "#722ed1" : "#722ed115",
+              color: selectedBucket === "Reassigned" ? "#fff" : "#722ed1",
+              minWidth: "max-content",
+            }}
+          >
+            Reassigned {`( ${bucketCounts.reassigned || 0} )`}
+          </div>
+          <div
+            className={`leadmanager_bucket ${selectedBucket === "Awaiting" ? "active" : ""}`}
+            onClick={() => {
+              if (selectedBucket == "Awaiting") {
+                return;
+              }
+              setSelectedBucket("Awaiting");
+              dispatch(
+                storeAssignLeadFilterValues({
+                  pageNumber: 1,
+                  pageLimit: pagination.limit,
+                }),
+              );
+              setPagination((prev) => ({
+                ...prev,
+                page: 1,
+              }));
+              fetchAllManualAssignLeadsData({
+                bucketName: "Awaiting",
                 pageNumber: 1,
-                pageLimit: pagination.limit,
-              }),
-            );
-            setPagination({
-              page: 1,
-            });
-            fetchAllManualAssignLeadsData({
-              bucketName: "Consigned",
-              pageNumber: 1,
-            });
-          }}
-          style={{
-            border: `1px solid ${selectedBucket === "Consigned" ? "#ff7a45" : "#ff7a4566"}`,
-            backgroundColor:
-              selectedBucket === "Consigned" ? "#ff7a45" : "#ff7a4515",
-            color: selectedBucket === "Consigned" ? "#fff" : "#ff7a45",
-            minWidth: "max-content",
-          }}
-        >
-          Consigned {`( ${bucketCounts.consigned || 0} )`}
+              });
+            }}
+            style={{
+              border: `1px solid ${selectedBucket === "Awaiting" ? "#faad14" : "#faad1466"}`,
+              backgroundColor:
+                selectedBucket === "Awaiting" ? "#faad14" : "#faad1415",
+              color: selectedBucket === "Awaiting" ? "#fff" : "#faad14",
+              minWidth: "max-content",
+            }}
+          >
+            Awaiting {`( ${bucketCounts.awaiting || 0} )`}
+          </div>
+          <div
+            className={`leadmanager_bucket ${selectedBucket === "Consigned" ? "active" : ""}`}
+            onClick={() => {
+              if (selectedBucket == "Consigned") {
+                return;
+              }
+              setSelectedBucket("Consigned");
+              dispatch(
+                storeAssignLeadFilterValues({
+                  pageNumber: 1,
+                  pageLimit: pagination.limit,
+                }),
+              );
+              setPagination((prev) => ({
+                ...prev,
+                page: 1,
+              }));
+              fetchAllManualAssignLeadsData({
+                bucketName: "Consigned",
+                pageNumber: 1,
+              });
+            }}
+            style={{
+              border: `1px solid ${selectedBucket === "Consigned" ? "#ff7a45" : "#ff7a4566"}`,
+              backgroundColor:
+                selectedBucket === "Consigned" ? "#ff7a45" : "#ff7a4515",
+              color: selectedBucket === "Consigned" ? "#fff" : "#ff7a45",
+              minWidth: "max-content",
+            }}
+          >
+            Consigned {`( ${bucketCounts.consigned || 0} )`}
+          </div>
         </div>
+
+        {selectedBucket === "Assigned" && (
+          <div
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              background: "#ffffff",
+              padding: "4px",
+              borderRadius: "10px",
+              border: "1px solid #e2e8f0",
+              boxShadow: "0 1px 4px rgba(15, 23, 42, 0.05)",
+            }}
+          >
+            {[
+              {
+                key: "all",
+                label: "All",
+                count: bucketCounts.assigned || 0,
+                color: "#2563eb",
+                gradient: "linear-gradient(135deg, #2563eb 0%, #3b82f6 100%)",
+              },
+              {
+                key: "website_leads",
+                label: "Live Leads",
+                count: bucketCounts.website_leads || 0,
+                color: "#059669",
+                gradient: "linear-gradient(135deg, #059669 0%, #10b981 100%)",
+              },
+              {
+                key: "lead_master",
+                label: "Transferred Leads",
+                count: bucketCounts.lead_master || 0,
+                color: "#7c3aed",
+                gradient: "linear-gradient(135deg, #7c3aed 0%, #8b5cf6 100%)",
+              },
+            ].map((opt) => {
+              const isActive = freshSourceFilter === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => {
+                    if (isActive) return;
+                    setFreshSourceFilter(opt.key);
+                    dispatch(
+                      storeAssignLeadFilterValues({
+                        pageNumber: 1,
+                        pageLimit: pagination.limit,
+                      }),
+                    );
+                    setPagination((prev) => ({
+                      ...prev,
+                      page: 1,
+                    }));
+                    fetchAllManualAssignLeadsData({
+                      bucketName: "Assigned",
+                      sourceType: opt.key,
+                      pageNumber: 1,
+                    });
+                  }}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    border: isActive
+                      ? "1px solid transparent"
+                      : `1px solid ${opt.color}25`,
+                    borderRadius: "7px",
+                    padding: "4px 11px",
+                    fontSize: "12px",
+                    fontWeight: isActive ? 600 : 500,
+                    cursor: "pointer",
+                    background: isActive ? opt.gradient : `${opt.color}0d`,
+                    color: isActive ? "#ffffff" : opt.color,
+                    boxShadow: isActive
+                      ? `0 2px 6px ${opt.color}38`
+                      : "none",
+                    transition: "all 0.18s ease",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {!isActive && (
+                    <span
+                      style={{
+                        width: 6,
+                        height: 6,
+                        borderRadius: "50%",
+                        backgroundColor: opt.color,
+                        display: "inline-block",
+                      }}
+                    />
+                  )}
+                  <span>{opt.label}</span>
+                  <span
+                    style={{
+                      fontSize: "11px",
+                      fontWeight: 700,
+                      padding: "1px 6px",
+                      borderRadius: "999px",
+                      background: isActive
+                        ? "rgba(255, 255, 255, 0.22)"
+                        : `${opt.color}18`,
+                      color: isActive ? "#ffffff" : opt.color,
+                    }}
+                  >
+                    {opt.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div style={{ marginTop: "20px" }}>

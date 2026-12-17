@@ -740,6 +740,7 @@ export default function DownloadRegistrationForm({ customerDetails }) {
         }}
         footer={false}
         width="32%"
+        zIndex={1600}
         className="customer_paymentscreenshot_modal"
       >
         <div style={{ overflow: "hidden", maxHeight: "100vh" }}>
@@ -766,7 +767,7 @@ export default function DownloadRegistrationForm({ customerDetails }) {
         footer={false}
         width="64%"
         style={{ marginBottom: "20px" }}
-        zIndex={1100}
+        zIndex={1600}
         centered
       >
         <CommonInvoiceViewer

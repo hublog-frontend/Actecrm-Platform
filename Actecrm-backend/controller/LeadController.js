@@ -1061,8 +1061,16 @@ const updateLeadStatus = async (request, response) => {
 };
 
 const getAssignedLeads = async (request, response) => {
-  const { user_ids, page, limit, bucket, start_date, end_date, search_filter } =
-    request.body;
+  const {
+    user_ids,
+    page,
+    limit,
+    bucket,
+    start_date,
+    end_date,
+    search_filter,
+    source_type,
+  } = request.body;
   try {
     const result = await LeadModel.getAssignedLeads(
       user_ids,
@@ -1072,6 +1080,7 @@ const getAssignedLeads = async (request, response) => {
       start_date,
       end_date,
       search_filter,
+      source_type,
     );
     return response.status(200).send({
       message: "Assigned leads fetched successfully",

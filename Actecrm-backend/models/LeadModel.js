@@ -3617,213 +3617,114 @@ const LeadModel = {
     start_date,
     end_date,
     search_filter,
+    source_type = "all",
   ) => {
     try {
       const pageNumber = parseInt(page, 10) || 1;
       const limitNumber = parseInt(limit, 10) || 10;
       const offset = (pageNumber - 1) * limitNumber;
+      const normalizedSource = String(source_type || "all")
+        .trim()
+        .toLowerCase();
 
-      let result;
-      let assigned_count = 0;
-      let consigned_count = 0;
+      const hasUserFilter = Array.isArray(user_ids) && user_ids.length > 0;
+      const userPlaceholders = hasUserFilter
+        ? user_ids.map(() => "?").join(", ")
+        : "";
+      const searchValue = search_filter ? `%${search_filter}%` : null;
 
-      const countQueryParams = [];
-      const countLiveQueryParams = [];
-
-      let countQuery = `SELECT COUNT(l.id) AS total
-                      FROM
-                          lead_master AS l
-                      LEFT JOIN technologies AS t ON
-                          l.primary_course_id = t.id
-                      LEFT JOIN lead_status AS ls ON
-                          ls.id = l.lead_status_id
-                      LEFT JOIN lead_type AS lt ON
-                          lt.id = l.lead_type_id
-                      LEFT JOIN users AS u ON
-                          u.user_id = l.assigned_to
-                      LEFT JOIN users AS ab ON
-                          ab.user_id = l.user_id
-                      WHERE l.is_acknowledged = 0 AND l.is_reassigned = 1 AND l.assigned_to IS NULL AND l.assigned_count = 1`;
-
+      // 1. Live (website_leads) count query (no unused joins)
       let countLiveQuery = `SELECT
                         COUNT(*) AS total
                     FROM
                         website_leads AS l
-                    LEFT JOIN users AS u ON
-                        u.user_id = l.assigned_to
-                    LEFT JOIN users AS ab ON
-                        ab.id = l.assigned_by
                     WHERE
                         l.status = 'Pending'
                         AND l.is_junk = 0
                         AND l.is_deleted = 0
                         AND l.assigned_by IS NOT NULL
                         AND l.assigned_to IS NOT NULL`;
+      const countLiveQueryParams = [];
 
-      let countQuery1 = `SELECT COUNT(l.id) AS total
-                      FROM
-                          lead_master AS l
-                      LEFT JOIN technologies AS t ON
-                          l.primary_course_id = t.id
-                      LEFT JOIN lead_status AS ls ON
-                          ls.id = l.lead_status_id
-                      LEFT JOIN lead_type AS lt ON
-                          lt.id = l.lead_type_id
-                      LEFT JOIN users AS u ON
-                          u.user_id = l.assigned_to
-                      LEFT JOIN users AS ab ON
-                          ab.user_id = l.user_id
-                      WHERE l.consigned_id IS NOT NULL`;
-
-      let reassignedCountQuery = `SELECT COUNT(l.id) AS total
-                      FROM
-                          lead_master AS l
-                      LEFT JOIN technologies AS t ON
-                          l.primary_course_id = t.id
-                      LEFT JOIN lead_status AS ls ON
-                          ls.id = l.lead_status_id
-                      LEFT JOIN lead_type AS lt ON
-                          lt.id = l.lead_type_id
-                      LEFT JOIN users AS u ON
-                          u.user_id = l.assigned_to
-                      LEFT JOIN users AS ab ON
-                          ab.user_id = l.user_id
-                      WHERE l.is_acknowledged = 0 AND l.is_reassigned = 1 AND l.assigned_to IS NULL AND l.assigned_count > 1`;
-
-      let awaitingCountQuery = `SELECT COUNT(l.id) AS total
-                      FROM
-                          lead_master AS l
-                      LEFT JOIN technologies AS t ON
-                          l.primary_course_id = t.id
-                      LEFT JOIN lead_status AS ls ON
-                          ls.id = l.lead_status_id
-                      LEFT JOIN lead_type AS lt ON
-                          lt.id = l.lead_type_id
-                      LEFT JOIN users AS u ON
-                          u.user_id = l.assigned_to
-                      LEFT JOIN users AS ab ON
-                          ab.user_id = l.user_id
-                      WHERE l.is_acknowledged = 0 AND l.is_reassigned = 1 AND l.assigned_to IS NOT NULL`;
-
-      const countQueryParams1 = [];
-      const reassignedCountQueryParams = [];
-      const awaitingCountQueryParams = [];
-
-      if (search_filter) {
-        const searchCondition = `
-        AND (
-            l.name LIKE ?
-            OR l.phone LIKE ?
-            OR l.email LIKE ?
-            OR t.name LIKE ?
-        )
-    `;
-
-        const searchliveCondition = `
+      if (searchValue) {
+        countLiveQuery += `
         AND (
             l.name LIKE ?
             OR l.phone LIKE ?
             OR l.email LIKE ?
             OR l.course LIKE ?
-        )
-    `;
-
-        countLiveQuery += searchliveCondition;
-        countQuery += searchCondition;
-        countQuery1 += searchCondition;
-        awaitingCountQuery += searchCondition;
-        reassignedCountQuery += searchCondition;
-
-        const searchValue = `%${search_filter}%`;
-
+        )`;
         countLiveQueryParams.push(
           searchValue,
           searchValue,
           searchValue,
           searchValue,
         );
-
-        countQueryParams.push(
-          searchValue,
-          searchValue,
-          searchValue,
-          searchValue,
-        );
-
-        countQueryParams1.push(
-          searchValue,
-          searchValue,
-          searchValue,
-          searchValue,
-        );
-
-        awaitingCountQueryParams.push(
-          searchValue,
-          searchValue,
-          searchValue,
-          searchValue,
-        );
-        reassignedCountQueryParams.push(
-          searchValue,
-          searchValue,
-          searchValue,
-          searchValue,
-        );
       }
 
-      if (user_ids) {
-        if (Array.isArray(user_ids) && user_ids.length > 0) {
-          const placeholders = user_ids.map(() => "?").join(", ");
-          countLiveQuery += ` AND l.assigned_to IN (${placeholders})`;
-          countLiveQueryParams.push(...user_ids);
-          countQuery += ` AND (l.assigned_manager IN (${placeholders}) OR l.branch_manager_id IN (${placeholders}) OR l.assigned_to IN (${placeholders}))`;
-          countQueryParams.push(...user_ids, ...user_ids, ...user_ids);
-          countQuery1 += ` AND (l.consigned_id IN (${placeholders}))`;
-          countQueryParams1.push(...user_ids);
-          awaitingCountQuery += ` AND (l.assigned_manager IN (${placeholders}) OR l.branch_manager_id IN (${placeholders}) OR l.assigned_to IN (${placeholders}))`;
-          awaitingCountQueryParams.push(...user_ids, ...user_ids, ...user_ids);
-          reassignedCountQuery += ` AND (l.assigned_manager IN (${placeholders}) OR l.branch_manager_id IN (${placeholders}) OR l.assigned_to IN (${placeholders}))`;
-          reassignedCountQueryParams.push(
-            ...user_ids,
-            ...user_ids,
-            ...user_ids,
-          );
-        }
+      if (hasUserFilter) {
+        countLiveQuery += ` AND l.assigned_to IN (${userPlaceholders})`;
+        countLiveQueryParams.push(...user_ids);
       }
 
       if (start_date && end_date) {
         countLiveQuery += ` AND l.assigned_date >= ? AND l.assigned_date < DATE_ADD(?, INTERVAL 1 DAY)`;
         countLiveQueryParams.push(start_date, end_date);
-        countQuery += ` AND l.re_assigned_date >= ? AND l.re_assigned_date < DATE_ADD(?, INTERVAL 1 DAY)`;
-        countQueryParams.push(start_date, end_date);
-        countQuery1 += ` AND l.re_assigned_date >= ? AND l.re_assigned_date < DATE_ADD(?, INTERVAL 1 DAY)`;
-        countQueryParams1.push(start_date, end_date);
-        awaitingCountQuery += ` AND l.re_assigned_date >= ? AND l.re_assigned_date < DATE_ADD(?, INTERVAL 1 DAY)`;
-        awaitingCountQueryParams.push(start_date, end_date);
-        reassignedCountQuery += ` AND l.re_assigned_date >= ? AND l.re_assigned_date < DATE_ADD(?, INTERVAL 1 DAY)`;
-        reassignedCountQueryParams.push(start_date, end_date);
       }
 
-      const finalCountQuery = `SELECT (${countLiveQuery}) + (${countQuery}) AS total`;
-      const finalCountParams = [...countLiveQueryParams, ...countQueryParams];
+      // 2. Single-pass conditional aggregation for all 4 lead_master buckets
+      const lmCountParams = [];
+      let managerUserCond = "";
+      let consignedUserCond = "";
 
-      const [countResult] = await pool.query(finalCountQuery, finalCountParams);
-      assigned_count = countResult[0]?.total || 0;
+      if (hasUserFilter) {
+        managerUserCond = ` AND (l.assigned_manager IN (${userPlaceholders}) OR l.branch_manager_id IN (${userPlaceholders}) OR l.assigned_to IN (${userPlaceholders}))`;
+        consignedUserCond = ` AND l.consigned_id IN (${userPlaceholders})`;
+      }
 
-      const [countResult1] = await pool.query(countQuery1, countQueryParams1);
-      consigned_count = countResult1[0]?.total || 0;
+      // Build SUM CASE expressions in exact SELECT parameter order:
+      // fresh_lm_count -> managerUserCond
+      // consigned_count -> consignedUserCond
+      // reassigned_count -> managerUserCond
+      // awaiting_count -> managerUserCond
+      if (hasUserFilter) {
+        lmCountParams.push(...user_ids, ...user_ids, ...user_ids); // fresh_lm_count
+        lmCountParams.push(...user_ids); // consigned_count
+        lmCountParams.push(...user_ids, ...user_ids, ...user_ids); // reassigned_count
+        lmCountParams.push(...user_ids, ...user_ids, ...user_ids); // awaiting_count
+      }
 
-      const [reassignedCount] = await pool.query(
-        reassignedCountQuery,
-        reassignedCountQueryParams,
-      );
-      const reassigned_count = reassignedCount[0]?.total || 0;
+      let lmSharedWhere = "";
+      if (searchValue) {
+        lmSharedWhere += `
+        AND (
+            l.name LIKE ?
+            OR l.phone LIKE ?
+            OR l.email LIKE ?
+            OR t.name LIKE ?
+        )`;
+        lmCountParams.push(searchValue, searchValue, searchValue, searchValue);
+      }
 
-      const [awaitingCount] = await pool.query(
-        awaitingCountQuery,
-        awaitingCountQueryParams,
-      );
-      const awaiting_count = awaitingCount[0]?.total || 0;
+      if (start_date && end_date) {
+        lmSharedWhere += ` AND l.re_assigned_date >= ? AND l.re_assigned_date < DATE_ADD(?, INTERVAL 1 DAY)`;
+        lmCountParams.push(start_date, end_date);
+      }
+
+      const lmBucketCountsQuery = `
+        SELECT
+          IFNULL(SUM(CASE WHEN l.is_acknowledged = 0 AND l.is_reassigned = 1 AND l.assigned_to IS NULL AND l.assigned_count = 1${managerUserCond} THEN 1 ELSE 0 END), 0) AS fresh_lm_count,
+          IFNULL(SUM(CASE WHEN l.consigned_id IS NOT NULL${consignedUserCond} THEN 1 ELSE 0 END), 0) AS consigned_count,
+          IFNULL(SUM(CASE WHEN l.is_acknowledged = 0 AND l.is_reassigned = 1 AND l.assigned_to IS NULL AND l.assigned_count > 1${managerUserCond} THEN 1 ELSE 0 END), 0) AS reassigned_count,
+          IFNULL(SUM(CASE WHEN l.is_acknowledged = 0 AND l.is_reassigned = 1 AND l.assigned_to IS NOT NULL${managerUserCond} THEN 1 ELSE 0 END), 0) AS awaiting_count
+        FROM lead_master AS l
+        ${searchValue ? "LEFT JOIN technologies AS t ON l.primary_course_id = t.id" : ""}
+        WHERE ((l.is_acknowledged = 0 AND l.is_reassigned = 1) OR l.consigned_id IS NOT NULL)
+        ${lmSharedWhere}
+      `;
+
+      // 3. Build data query in parallel with the two count queries
+      let dataPromise;
 
       if (bucket === "Assigned") {
         let getLiveQuery = `SELECT
@@ -3870,7 +3771,7 @@ const LeadModel = {
 
         const liveQueryParams = [];
 
-        let query = `SELECT
+        let lmQuery = `SELECT
                     l.id,
                     l.name,
                     l.email,
@@ -3915,92 +3816,80 @@ const LeadModel = {
                     b.id = l.assigned_branch_id
                 WHERE l.is_acknowledged = 0 AND l.assigned_to IS NULL AND l.is_reassigned = 1 AND l.assigned_count = 1`;
 
-        const params = [];
+        const lmParams = [];
 
-        if (search_filter) {
-          const searchCondition = `
+        if (searchValue) {
+          lmQuery += `
         AND (
             l.name LIKE ?
             OR l.phone LIKE ?
             OR l.email LIKE ?
             OR t.name LIKE ?
-        )
-    `;
-
-          const searchliveCondition = `
+        )`;
+          getLiveQuery += `
         AND (
             l.name LIKE ?
             OR l.phone LIKE ?
             OR l.email LIKE ?
             OR l.course LIKE ?
-        )
-    `;
-
-          getLiveQuery += searchliveCondition;
-          query += searchCondition;
-
-          const searchValue = `%${search_filter}%`;
-
+        )`;
           liveQueryParams.push(
             searchValue,
             searchValue,
             searchValue,
             searchValue,
           );
-
-          params.push(searchValue, searchValue, searchValue, searchValue);
+          lmParams.push(searchValue, searchValue, searchValue, searchValue);
         }
 
-        if (user_ids) {
-          if (Array.isArray(user_ids) && user_ids.length > 0) {
-            const placeholders = user_ids.map(() => "?").join(", ");
-            getLiveQuery += ` AND l.assigned_to IN (${placeholders})`;
-            liveQueryParams.push(...user_ids);
-            query += ` AND (l.assigned_manager IN (${placeholders}) OR l.branch_manager_id IN (${placeholders}) OR l.assigned_to IN (${placeholders}))`;
-            params.push(...user_ids, ...user_ids, ...user_ids);
-          }
+        if (hasUserFilter) {
+          getLiveQuery += ` AND l.assigned_to IN (${userPlaceholders})`;
+          liveQueryParams.push(...user_ids);
+          lmQuery += ` AND (l.assigned_manager IN (${userPlaceholders}) OR l.branch_manager_id IN (${userPlaceholders}) OR l.assigned_to IN (${userPlaceholders}))`;
+          lmParams.push(...user_ids, ...user_ids, ...user_ids);
         }
 
         if (start_date && end_date) {
           getLiveQuery += ` AND l.assigned_date >= ? AND l.assigned_date < DATE_ADD(?, INTERVAL 1 DAY)`;
           liveQueryParams.push(start_date, end_date);
-          query += ` AND l.re_assigned_date >= ? AND l.re_assigned_date < DATE_ADD(?, INTERVAL 1 DAY)`;
-          params.push(start_date, end_date);
+          lmQuery += ` AND l.re_assigned_date >= ? AND l.re_assigned_date < DATE_ADD(?, INTERVAL 1 DAY)`;
+          lmParams.push(start_date, end_date);
         }
 
-        const finalQuery = `
-          SELECT * FROM (
-            (${getLiveQuery})
-            UNION ALL
-            (${query})
-          ) AS combined
-          ORDER BY assigned_date_ist DESC
-          LIMIT ? OFFSET ?
-        `;
+        let finalQuery;
+        let finalParams;
 
-        const finalParams = [
-          ...liveQueryParams,
-          ...params,
-          limitNumber,
-          offset,
-        ];
-        const [rows] = await pool.query(finalQuery, finalParams);
+        if (normalizedSource === "website_leads" || normalizedSource === "1") {
+          finalQuery = `${getLiveQuery} ORDER BY assigned_date_ist DESC LIMIT ? OFFSET ?`;
+          finalParams = [...liveQueryParams, limitNumber, offset];
+        } else if (
+          normalizedSource === "lead_master" ||
+          normalizedSource === "0"
+        ) {
+          finalQuery = `${lmQuery} ORDER BY assigned_date_ist DESC LIMIT ? OFFSET ?`;
+          finalParams = [...lmParams, limitNumber, offset];
+        } else {
+          const innerLimit = limitNumber + offset;
+          finalQuery = `
+            SELECT * FROM (
+              (${getLiveQuery} ORDER BY l.assigned_date DESC LIMIT ?)
+              UNION ALL
+              (${lmQuery} ORDER BY l.re_assigned_date DESC LIMIT ?)
+            ) AS combined
+            ORDER BY assigned_date_ist DESC
+            LIMIT ? OFFSET ?
+          `;
+          finalParams = [
+            ...liveQueryParams,
+            innerLimit,
+            ...lmParams,
+            innerLimit,
+            limitNumber,
+            offset,
+          ];
+        }
 
-        const formattedData = rows.map((item) => ({
-          ...item,
-          created_date:
-            item.assigned_date_ist || item.date || item.created_date_ist || "",
-        }));
-
-        result = {
-          data: formattedData,
-          pagination: {
-            total: parseInt(assigned_count),
-            page: pageNumber,
-            limit: limitNumber,
-            totalPages: Math.ceil(assigned_count / limitNumber),
-          },
-        };
+        dataPromise = pool.query(finalQuery, finalParams);
       } else {
         let query = `SELECT
                     l.id,
@@ -4054,47 +3943,32 @@ const LeadModel = {
         const params = [];
         if (bucket === "Consigned") {
           query += ` AND l.consigned_id IS NOT NULL`;
-          if (user_ids) {
-            if (Array.isArray(user_ids) && user_ids.length > 0) {
-              const placeholders = user_ids.map(() => "?").join(", ");
-              query += ` AND (l.consigned_id IN (${placeholders}))`;
-              params.push(...user_ids);
-            }
+          if (hasUserFilter) {
+            query += ` AND (l.consigned_id IN (${userPlaceholders}))`;
+            params.push(...user_ids);
           }
         } else if (bucket === "Awaiting") {
           query += ` AND l.is_acknowledged = 0 AND l.assigned_to IS NOT NULL AND l.is_reassigned = 1`;
-          if (user_ids) {
-            if (Array.isArray(user_ids) && user_ids.length > 0) {
-              const placeholders = user_ids.map(() => "?").join(", ");
-              query += ` AND (l.assigned_manager IN (${placeholders}) OR l.branch_manager_id IN (${placeholders}) OR l.assigned_to IN (${placeholders}))`;
-              params.push(...user_ids, ...user_ids, ...user_ids);
-            }
+          if (hasUserFilter) {
+            query += ` AND (l.assigned_manager IN (${userPlaceholders}) OR l.branch_manager_id IN (${userPlaceholders}) OR l.assigned_to IN (${userPlaceholders}))`;
+            params.push(...user_ids, ...user_ids, ...user_ids);
           }
         } else if (bucket === "Reassigned") {
           query += ` AND l.is_acknowledged = 0 AND l.assigned_to IS NULL AND l.is_reassigned = 1 AND l.assigned_count > 1`;
-          if (user_ids) {
-            if (Array.isArray(user_ids) && user_ids.length > 0) {
-              const placeholders = user_ids.map(() => "?").join(", ");
-              query += ` AND (l.assigned_manager IN (${placeholders}) OR l.branch_manager_id IN (${placeholders}) OR l.assigned_to IN (${placeholders}))`;
-              params.push(...user_ids, ...user_ids, ...user_ids);
-            }
+          if (hasUserFilter) {
+            query += ` AND (l.assigned_manager IN (${userPlaceholders}) OR l.branch_manager_id IN (${userPlaceholders}) OR l.assigned_to IN (${userPlaceholders}))`;
+            params.push(...user_ids, ...user_ids, ...user_ids);
           }
         }
 
-        if (search_filter) {
-          const searchCondition = `
+        if (searchValue) {
+          query += `
         AND (
             l.name LIKE ?
             OR l.phone LIKE ?
             OR l.email LIKE ?
             OR t.name LIKE ?
-        )
-    `;
-
-          query += searchCondition;
-
-          const searchValue = `%${search_filter}%`;
-
+        )`;
           params.push(searchValue, searchValue, searchValue, searchValue);
         }
 
@@ -4106,42 +3980,72 @@ const LeadModel = {
         query += ` ORDER BY l.created_date DESC LIMIT ? OFFSET ?`;
         params.push(limitNumber, offset);
 
-        const [rows] = await pool.query(query, params);
+        dataPromise = pool.query(query, params);
+      }
 
-        const formattedData = rows.map((item) => ({
+      // 4. Execute counts + data query in parallel
+      const [[liveCountRows], [lmBucketRows], [rows]] = await Promise.all([
+        pool.query(countLiveQuery, countLiveQueryParams),
+        pool.query(lmBucketCountsQuery, lmCountParams),
+        dataPromise,
+      ]);
+
+      const website_leads_count = Number(liveCountRows[0]?.total || 0);
+      const lead_master_count = Number(lmBucketRows[0]?.fresh_lm_count || 0);
+      const assigned_count = website_leads_count + lead_master_count;
+      const consigned_count = Number(lmBucketRows[0]?.consigned_count || 0);
+      const reassigned_count = Number(lmBucketRows[0]?.reassigned_count || 0);
+      const awaiting_count = Number(lmBucketRows[0]?.awaiting_count || 0);
+
+      let total_count;
+      let formattedData;
+
+      if (bucket === "Assigned") {
+        formattedData = rows.map((item) => ({
+          ...item,
+          created_date:
+            item.assigned_date_ist || item.date || item.created_date_ist || "",
+        }));
+
+        if (normalizedSource === "website_leads" || normalizedSource === "1") {
+          total_count = website_leads_count;
+        } else if (
+          normalizedSource === "lead_master" ||
+          normalizedSource === "0"
+        ) {
+          total_count = lead_master_count;
+        } else {
+          total_count = assigned_count;
+        }
+      } else {
+        formattedData = rows.map((item) => ({
           ...item,
           created_date: item.created_date_ist,
         }));
 
-        let total_count;
-        if (bucket === "Assigned") {
-          total_count = assigned_count;
-        } else if (bucket === "Awaiting") {
+        if (bucket === "Awaiting") {
           total_count = awaiting_count;
         } else if (bucket === "Reassigned") {
           total_count = reassigned_count;
         } else {
           total_count = consigned_count;
         }
-
-        result = {
-          data: formattedData,
-          pagination: {
-            total: parseInt(total_count),
-            page: pageNumber,
-            limit: limitNumber,
-            totalPages: Math.ceil(total_count / limitNumber),
-          },
-        };
       }
 
       return {
         assigned: assigned_count,
+        website_leads_count,
+        lead_master_count,
         awaiting: awaiting_count,
         reassigned: reassigned_count,
         consigned: consigned_count,
-        data: result.data,
-        pagination: result.pagination,
+        data: formattedData,
+        pagination: {
+          total: parseInt(total_count, 10),
+          page: pageNumber,
+          limit: limitNumber,
+          totalPages: Math.ceil(total_count / limitNumber),
+        },
       };
     } catch (error) {
       throw new Error(error.message);

@@ -2978,7 +2978,12 @@
 }
 
 .accounts_details_table .ant-table-column-sorters {
-  gap: 6px;
+  gap: 8px;
+}
+
+.accounts_details_table .ant-table-column-sorter {
+  flex-shrink: 0;
+  margin-inline-start: 4px;
 }
 
 .accounts_details_table .ant-table-tbody > tr > td.ant-table-cell-fix-right,

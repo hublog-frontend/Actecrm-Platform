@@ -287,9 +287,9 @@ export default function NewReports() {
         0;
 
       setSummaryCounts({
-        total_leads: summary_counts?.all || 0,
+        total_leads: summary_counts?.all_preSales_counts || 0,
         admission_total: summary_counts?.admission_total || 0,
-        postsales_total: summary_counts?.admission_total || 0,
+        postsales_total: summary_counts?.all_postSales_counts || 0,
         total_collection: summary_counts?.total_collection || 0,
         total_trainerPayment_count:
           summary_counts?.total_trainerPayment_count || 0,
