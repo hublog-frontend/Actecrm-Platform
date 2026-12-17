@@ -600,6 +600,11 @@ router.post(
   ReportController.getCustomersReportsCounts,
 );
 router.post(
+  "/getCustomersDetailsReportsCounts",
+  verifyToken,
+  ReportController.getCustomersDetailsReportsCounts,
+);
+router.post(
   "/getAccountsReportsCounts",
   verifyToken,
   ReportController.getAccountsReportsCounts,

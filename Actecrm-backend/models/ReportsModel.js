@@ -7221,6 +7221,648 @@ LIMIT 10`;
     }
   },
 
+  getCustomersDetailsReportsCounts: async (
+    from_date,
+    to_date,
+    user_ids,
+    date_type = "day",
+    region_id,
+    branch_id,
+    filter_date_type = null,
+  ) => {
+    try {
+      // -----------------------------------------
+      // 1. VALIDATION
+      // -----------------------------------------
+      if (!from_date || !to_date) {
+        throw new Error("from_date and to_date are required");
+      }
+
+      const startStr = String(from_date).slice(0, 10);
+      const endStr = String(to_date).slice(0, 10);
+
+      const requestedStart = new Date(`${startStr}T00:00:00Z`);
+      const requestedEnd = new Date(`${endStr}T00:00:00Z`);
+
+      if (
+        Number.isNaN(requestedStart.getTime()) ||
+        Number.isNaN(requestedEnd.getTime())
+      ) {
+        throw new Error("Invalid from_date or to_date");
+      }
+
+      if (requestedStart > requestedEnd) {
+        throw new Error("from_date cannot be greater than to_date");
+      }
+
+      const normalizedDateType = String(date_type || "day")
+        .trim()
+        .toLowerCase();
+
+      let reportType = "day";
+      let customerDateType = filter_date_type || null;
+
+      if (["day", "month"].includes(normalizedDateType)) {
+        reportType = normalizedDateType;
+      } else if (normalizedDateType === "updated") {
+        reportType = "day";
+        customerDateType = "Updated";
+      } else {
+        throw new Error("date_type must be day or month");
+      }
+
+      if (
+        customerDateType &&
+        String(customerDateType).trim().toLowerCase() === "updated"
+      ) {
+        customerDateType = "Updated";
+      }
+
+      // -----------------------------------------
+      // 2. BUILD PERIOD LIST (DAY OR CUSTOM MONTH 26th-25th)
+      // -----------------------------------------
+      const periods = [];
+
+      if (reportType === "day") {
+        const currentDate = new Date(requestedStart);
+        while (currentDate <= requestedEnd) {
+          const dStr = currentDate.toISOString().slice(0, 10);
+          periods.push({
+            key: dStr,
+            date: dStr,
+            start_date: dStr,
+            end_date: dStr,
+          });
+          currentDate.setUTCDate(currentDate.getUTCDate() + 1);
+        }
+      } else {
+        let year = requestedStart.getUTCFullYear();
+        let month = requestedStart.getUTCMonth();
+        if (requestedStart.getUTCDate() < 26) {
+          month -= 1;
+        }
+
+        let monthStart = new Date(Date.UTC(year, month, 26));
+
+        while (monthStart <= requestedEnd) {
+          const monthEnd = new Date(
+            Date.UTC(
+              monthStart.getUTCFullYear(),
+              monthStart.getUTCMonth() + 1,
+              25,
+            ),
+          );
+
+          const actualStart =
+            monthStart < requestedStart ? requestedStart : monthStart;
+          const actualEnd = monthEnd > requestedEnd ? requestedEnd : monthEnd;
+
+          const formattedStart = actualStart.toISOString().slice(0, 10);
+          const formattedEnd = actualEnd.toISOString().slice(0, 10);
+          const monthLabel = monthEnd.toLocaleString("en-US", {
+            month: "long",
+            year: "numeric",
+            timeZone: "UTC",
+          });
+          const monthKey = `${monthEnd.getUTCFullYear()}-${String(
+            monthEnd.getUTCMonth() + 1,
+          ).padStart(2, "0")}`;
+
+          periods.push({
+            key: monthKey,
+            month: monthLabel,
+            start_date: formattedStart,
+            end_date: formattedEnd,
+          });
+
+          monthStart = new Date(
+            Date.UTC(monthEnd.getUTCFullYear(), monthEnd.getUTCMonth(), 26),
+          );
+        }
+      }
+
+      const overallStart =
+        periods.length > 0 ? periods[0].start_date : startStr;
+      const overallEnd =
+        periods.length > 0 ? periods[periods.length - 1].end_date : endStr;
+
+      const periodKeyExpr = (col) =>
+        reportType === "day"
+          ? `DATE_FORMAT(${col}, '%Y-%m-%d')`
+          : `DATE_FORMAT(
+              CASE
+                WHEN DAY(${col}) >= 26
+                THEN DATE_ADD(DATE_FORMAT(${col}, '%Y-%m-01'), INTERVAL 1 MONTH)
+                ELSE DATE_FORMAT(${col}, '%Y-%m-01')
+              END,
+              '%Y-%m'
+            )`;
+
+      const selectedUserIds = Array.isArray(user_ids) ? user_ids : [];
+      const hasUserFilter = selectedUserIds.length > 0;
+      const userPlaceholders = hasUserFilter
+        ? selectedUserIds.map(() => "?").join(", ")
+        : "";
+
+      const dateColumn =
+        customerDateType === "Updated"
+          ? "csh.updated_at"
+          : "COALESCE(c.date_of_joining, c.created_date)";
+      const periodKeySql = periodKeyExpr(dateColumn);
+
+      // -----------------------------------------
+      // 3. EXECUTE 5 BATCHED QUERIES ONCE OVER [overallStart, overallEnd]
+      // -----------------------------------------
+
+      // 3A. All Customers Query (grouped by exact period_key)
+      const allCustomerParams = [];
+      let allCustomerQuery = `
+        SELECT
+          ${periodKeySql} AS period_key,
+          COUNT(DISTINCT c.id) AS all_customer
+        FROM customers AS c
+        LEFT JOIN lead_master AS l
+          ON c.lead_id = l.id
+        LEFT JOIN users AS au
+          ON l.assigned_to = au.user_id
+        LEFT JOIN branches AS b
+          ON au.branch_id = b.id
+        LEFT JOIN region AS re
+          ON b.region_id = re.id
+        LEFT JOIN customer_status_history AS csh
+          ON csh.id = c.latest_status_history_id
+        WHERE 1 = 1
+      `;
+
+      // 3B. Form Completed & Status History Query (grouped by exact period_key)
+      const formCompletedParams = [];
+      let formCompletedQuery = `
+        SELECT
+          ${periodKeySql} AS period_key,
+          COUNT(DISTINCT CASE WHEN csh.status = 'Awaiting Finance' THEN c.id END) AS form_completed,
+          COUNT(DISTINCT CASE WHEN csh.status = 'Awaiting Verify' THEN c.id END) AS payment_verified,
+          COUNT(DISTINCT CASE WHEN csh.status = 'Awaiting Trainer' THEN c.id END) AS student_verified,
+          COUNT(DISTINCT CASE WHEN csh.status = 'Awaiting Trainer Verify' THEN c.id END) AS trainer_assigned,
+          COUNT(DISTINCT CASE WHEN csh.status = 'Trainer Rejected' THEN c.id END) AS trainer_rejected,
+          COUNT(DISTINCT CASE WHEN csh.status = 'Trainer Approval' THEN c.id END) AS trainer_verified,
+          COUNT(DISTINCT CASE WHEN csh.status = 'Approval Rejected' THEN c.id END) AS trainer_approval_rejected,
+          COUNT(DISTINCT CASE WHEN csh.status = 'Awaiting Class' THEN c.id END) AS trainer_approved,
+          COUNT(DISTINCT CASE WHEN csh.status = 'Class Going' THEN c.id END) AS class_scheduled,
+          COUNT(DISTINCT CASE WHEN csh.status = 'Escalated' THEN c.id END) AS escalated,
+          COUNT(DISTINCT CASE WHEN csh.status = 'Hold' THEN c.id END) AS hold,
+          COUNT(DISTINCT CASE WHEN csh.status = 'Passedout process' THEN c.id END) AS passedout_processed,
+          COUNT(DISTINCT CASE WHEN csh.status = 'Completed' THEN c.id END) AS course_completed,
+          COUNT(DISTINCT CASE WHEN csh.status = 'Demo Completed' THEN c.id END) AS demo_completed,
+          COUNT(DISTINCT CASE WHEN csh.status = 'Videos Given' THEN c.id END) AS videos_given,
+          COUNT(DISTINCT CASE WHEN csh.status IN ('Refund Request', 'Refund Ready to Pay', 'Refunded') THEN c.id END) AS refunded,
+          COUNT(DISTINCT CASE WHEN csh.status IN ('Partially Closed', 'Discontinued') THEN c.id END) AS others,
+          COUNT(DISTINCT CASE WHEN csh.status = 'Partially Closed' THEN c.id END) AS partially_closed,
+          COUNT(DISTINCT CASE WHEN csh.status = 'Discontinued' THEN c.id END) AS discontinued,
+          COUNT(DISTINCT CASE WHEN csh.status = 'Part Payment Verified' THEN c.id END) AS part_payment_verified,
+          COUNT(DISTINCT CASE WHEN csh.status = 'Part Payment' THEN c.id END) AS part_payment,
+          COUNT(DISTINCT CASE WHEN csh.status = 'Payment Rejected' THEN c.id END) AS payment_rejected
+        FROM customers AS c
+        INNER JOIN customer_status_history AS csh
+          ON csh.customer_id = c.id
+        LEFT JOIN lead_master AS l
+          ON c.lead_id = l.id
+        LEFT JOIN users AS au
+          ON l.assigned_to = au.user_id
+        LEFT JOIN branches AS b
+          ON au.branch_id = b.id
+        LEFT JOIN region AS re
+          ON b.region_id = re.id
+        WHERE 1 = 1
+      `;
+
+      if (hasUserFilter) {
+        const userFilter = `
+          AND (
+            l.assigned_to IN (${userPlaceholders})
+            OR l.ra_id IN (${userPlaceholders})
+            OR l.hr_id IN (${userPlaceholders})
+          )
+        `;
+        allCustomerQuery += userFilter;
+        formCompletedQuery += userFilter;
+
+        const tripleParams = [
+          ...selectedUserIds,
+          ...selectedUserIds,
+          ...selectedUserIds,
+        ];
+        allCustomerParams.push(...tripleParams);
+        formCompletedParams.push(...tripleParams);
+      }
+
+      if (region_id) {
+        allCustomerQuery += ` AND re.id = ?`;
+        formCompletedQuery += ` AND re.id = ?`;
+        allCustomerParams.push(region_id);
+        formCompletedParams.push(region_id);
+      }
+
+      if (branch_id) {
+        allCustomerQuery += ` AND b.id = ?`;
+        formCompletedQuery += ` AND b.id = ?`;
+        allCustomerParams.push(branch_id);
+        formCompletedParams.push(branch_id);
+      }
+
+      const overallDateCondition = `
+        AND ${dateColumn} >= ?
+        AND ${dateColumn} < DATE_ADD(?, INTERVAL 1 DAY)
+      `;
+      allCustomerQuery += `${overallDateCondition} GROUP BY period_key`;
+      formCompletedQuery += `${overallDateCondition} GROUP BY period_key`;
+      allCustomerParams.push(overallStart, overallEnd);
+      formCompletedParams.push(overallStart, overallEnd);
+
+      // 3C & 3D. Active RA (role_id: 4) & HR (role_id: 5) Users Directory (runs ONCE)
+      const RA_TRACK_STATUSES = [
+        { key: "student_verified", status: "Student Verified" },
+        { key: "class_scheduled", status: "Class Scheduled" },
+        { key: "class_going_updation", status: "Class Going" },
+        { key: "passedout_processed", status: "Passedout Process" },
+        { key: "certificate_generated", status: "Certificate Generated" },
+        { key: "course_completed", status: "Completed" },
+        { key: "escalated", status: "Escalated" },
+        { key: "hold", status: "Hold" },
+        { key: "discontinued", status: "Discontinued" },
+        { key: "partially_closed", status: "Partially Closed" },
+        { key: "refund", status: "Refund" },
+      ];
+
+      const HR_TRACK_STATUSES = [
+        { key: "trainer_assigned", status: "Trainer Assigned" },
+        { key: "trainer_reAssigned", status: "Trainer Re-Assigned" },
+      ];
+
+      const buildRoleUsersQuery = (
+        roleId,
+        { usePrefixRegionFallback = false } = {},
+      ) => {
+        const params = [];
+        const branchIdExpr = usePrefixRegionFallback
+          ? "COALESCE(b.id, rb.id)"
+          : "b.id";
+        const branchNameExpr = usePrefixRegionFallback
+          ? "COALESCE(b.name, rb.name)"
+          : "b.name";
+
+        const regionBranchJoinSql = usePrefixRegionFallback
+          ? `
+          LEFT JOIN region AS r
+            ON r.name = (
+              CASE
+                WHEN su.user_id LIKE '%${CONSTANT_STATUS.CHENNAI}%' THEN 'Chennai'
+                WHEN su.user_id LIKE '%${CONSTANT_STATUS.BANGALORE}%' THEN 'Bangalore'
+                WHEN su.user_id LIKE '%${CONSTANT_STATUS.ONLINE}%' THEN 'Hub'
+              END
+            )
+          LEFT JOIN branches AS b
+            ON b.id = su.branch_id
+            AND b.region_id = r.id
+          LEFT JOIN (
+            SELECT region_id, MIN(id) AS default_branch_id
+            FROM branches
+            WHERE is_active = 1
+            GROUP BY region_id
+          ) AS def_b
+            ON def_b.region_id = r.id
+          LEFT JOIN branches AS rb
+            ON rb.id = def_b.default_branch_id
+          `
+          : `
+          LEFT JOIN branches AS b
+            ON b.id = su.branch_id
+          LEFT JOIN region AS r
+            ON r.id = b.region_id
+          `;
+
+        let sql = `
+          SELECT
+            r.name AS region_name,
+            r.id AS region_id,
+            ${branchIdExpr} AS branch_id,
+            ${branchNameExpr} AS branch_name,
+            su.user_id AS user_id,
+            su.view_user_id AS view_user_id,
+            su.user_name AS user_name
+          FROM users AS su
+          ${regionBranchJoinSql}
+          WHERE
+            JSON_CONTAINS(su.roles, '{"role_id": ${roleId}}', '$') = 1
+            AND su.is_active = 1
+            AND (
+              su.user_id LIKE '%${CONSTANT_STATUS.CHENNAI}%'
+              OR su.user_id LIKE '%${CONSTANT_STATUS.BANGALORE}%'
+              OR su.user_id LIKE '%${CONSTANT_STATUS.ONLINE}%'
+            )
+        `;
+
+        if (hasUserFilter) {
+          sql += ` AND su.user_id IN (${userPlaceholders})`;
+          params.push(...selectedUserIds);
+        }
+
+        if (branch_id) {
+          sql += ` AND ${branchIdExpr} = ?`;
+          params.push(branch_id);
+        }
+
+        if (region_id) {
+          sql += ` AND r.id = ?`;
+          params.push(region_id);
+        }
+
+        sql += ` ORDER BY r.id, ${branchIdExpr}, su.user_id`;
+
+        return { sql, params };
+      };
+
+      const raUsersQueryObj = buildRoleUsersQuery(4, {
+        usePrefixRegionFallback: false,
+      });
+      const hrUsersQueryObj = buildRoleUsersQuery(5, {
+        usePrefixRegionFallback: true,
+      });
+
+      // 3E. Single-Pass Customer Track MAX(id) Query grouped by (period_key, customer_id, status)
+      const allTrackStatuses = [
+        ...RA_TRACK_STATUSES.map((s) => s.status),
+        ...HR_TRACK_STATUSES.map((s) => s.status),
+      ];
+      const allTrackPlaceholders = allTrackStatuses.map(() => "?").join(", ");
+      const trackPeriodKeySql = periodKeyExpr("status_date");
+
+      const trackCountsParams = [...allTrackStatuses, overallStart, overallEnd];
+      let trackCountsQuery = `
+        SELECT
+          latest_ct.period_key,
+          ct_all.updated_by AS user_id,
+          LOWER(TRIM(ct_all.status)) AS status_norm,
+          COUNT(DISTINCT ct_all.customer_id) AS customer_count
+        FROM (
+          SELECT
+            ${trackPeriodKeySql} AS period_key,
+            MAX(id) AS max_id
+          FROM customer_track
+          WHERE status IN (${allTrackPlaceholders})
+            AND status_date >= ?
+            AND status_date < DATE_ADD(?, INTERVAL 1 DAY)
+          GROUP BY period_key, customer_id, LOWER(TRIM(status))
+        ) AS latest_ct
+        INNER JOIN customer_track AS ct_all
+          ON ct_all.id = latest_ct.max_id
+        WHERE ct_all.updated_by IS NOT NULL
+      `;
+
+      if (hasUserFilter) {
+        trackCountsQuery += ` AND ct_all.updated_by IN (${userPlaceholders})`;
+        trackCountsParams.push(...selectedUserIds);
+      }
+
+      trackCountsQuery += `
+        GROUP BY latest_ct.period_key, ct_all.updated_by, LOWER(TRIM(ct_all.status))
+      `;
+
+      const [
+        [allCustomerRows],
+        [formCompletedRows],
+        [raUsersRows],
+        [hrUsersRows],
+        [trackCountsRows],
+      ] = await Promise.all([
+        pool.query(allCustomerQuery, allCustomerParams),
+        pool.query(formCompletedQuery, formCompletedParams),
+        pool.query(raUsersQueryObj.sql, raUsersQueryObj.params),
+        pool.query(hrUsersQueryObj.sql, hrUsersQueryObj.params),
+        pool.query(trackCountsQuery, trackCountsParams),
+      ]);
+
+      // -----------------------------------------
+      // 4. ASSEMBLE PER-PERIOD REPORTS IN MEMORY
+      // -----------------------------------------
+      const allCustomerMap = new Map(
+        (allCustomerRows || []).map((r) => [
+          r.period_key,
+          Number(r.all_customer || 0),
+        ]),
+      );
+
+      const FORM_COMPLETED_KEYS = [
+        "form_completed",
+        "payment_verified",
+        "student_verified",
+        "trainer_assigned",
+        "trainer_rejected",
+        "trainer_verified",
+        "trainer_approval_rejected",
+        "trainer_approved",
+        "class_scheduled",
+        "escalated",
+        "hold",
+        "passedout_processed",
+        "course_completed",
+        "demo_completed",
+        "videos_given",
+        "refunded",
+        "others",
+        "partially_closed",
+        "discontinued",
+        "part_payment_verified",
+        "part_payment",
+        "payment_rejected",
+      ];
+
+      const formCompletedMap = new Map();
+      (formCompletedRows || []).forEach((row) => {
+        const formatted = {};
+        FORM_COMPLETED_KEYS.forEach((k) => {
+          formatted[k] = Number(row[k] || 0);
+        });
+        formCompletedMap.set(row.period_key, formatted);
+      });
+
+      const emptyFormCompleted = () => {
+        const obj = {};
+        FORM_COMPLETED_KEYS.forEach((k) => {
+          obj[k] = 0;
+        });
+        return obj;
+      };
+
+      const raStatusLookup = new Map(
+        RA_TRACK_STATUSES.map((s) => [s.status.trim().toLowerCase(), s.key]),
+      );
+      const hrStatusLookup = new Map(
+        HR_TRACK_STATUSES.map((s) => [s.status.trim().toLowerCase(), s.key]),
+      );
+
+      // Index track counts by period_key -> user_id_norm -> status_key -> count
+      const raPeriodCountsMap = new Map();
+      const hrPeriodCountsMap = new Map();
+
+      const addPeriodUserCount = (periodMap, periodKey, userNorm, key, cnt) => {
+        if (!periodMap.has(periodKey)) {
+          periodMap.set(periodKey, new Map());
+        }
+        const userMap = periodMap.get(periodKey);
+        if (!userMap.has(userNorm)) {
+          userMap.set(userNorm, {});
+        }
+        const userCounts = userMap.get(userNorm);
+        userCounts[key] = (userCounts[key] || 0) + cnt;
+      };
+
+      (trackCountsRows || []).forEach((row) => {
+        const periodKey = row.period_key;
+        const userNorm = String(row.user_id || "")
+          .trim()
+          .toLowerCase();
+        const statusNorm = String(row.status_norm || "")
+          .trim()
+          .toLowerCase();
+        const count = Number(row.customer_count || 0);
+
+        const raKey = raStatusLookup.get(statusNorm);
+        if (raKey) {
+          addPeriodUserCount(
+            raPeriodCountsMap,
+            periodKey,
+            userNorm,
+            raKey,
+            count,
+          );
+        }
+
+        const hrKey = hrStatusLookup.get(statusNorm);
+        if (hrKey) {
+          addPeriodUserCount(
+            hrPeriodCountsMap,
+            periodKey,
+            userNorm,
+            hrKey,
+            count,
+          );
+        }
+      });
+
+      const buildPeriodRoleCounts = (usersList, statusConfig, userCountsMap) => {
+        const createEmptyStatusCounts = () => {
+          const obj = {};
+          for (const item of statusConfig) {
+            obj[item.key] = 0;
+          }
+          return obj;
+        };
+
+        const overallCounts = createEmptyStatusCounts();
+        const regionMap = {};
+
+        (usersList || []).forEach((item) => {
+          const regionKey = item.region_id ?? "no_region";
+
+          if (!regionMap[regionKey]) {
+            regionMap[regionKey] = {
+              region: item.region_name,
+              region_id: item.region_id,
+              ...createEmptyStatusCounts(),
+              branches: {},
+            };
+          }
+
+          const regionData = regionMap[regionKey];
+          const branchKey = item.branch_id ?? "no_branch";
+
+          if (!regionData.branches[branchKey]) {
+            regionData.branches[branchKey] = {
+              branch_id: item.branch_id,
+              branch_name: item.branch_name,
+              ...createEmptyStatusCounts(),
+              users: [],
+            };
+          }
+
+          const branchData = regionData.branches[branchKey];
+          const userNorm = String(item.user_id || "")
+            .trim()
+            .toLowerCase();
+          const rawUserCounts = userCountsMap?.get(userNorm) || {};
+          const userCounts = {};
+
+          statusConfig.forEach((s) => {
+            const count = Number(rawUserCounts[s.key] || 0);
+            userCounts[s.key] = count;
+            branchData[s.key] += count;
+            regionData[s.key] += count;
+            overallCounts[s.key] += count;
+          });
+
+          branchData.users.push({
+            user_id: item.user_id,
+            view_user_id: item.view_user_id,
+            user_name: item.user_name,
+            ...userCounts,
+          });
+        });
+
+        const region_branches_usersCounts = Object.values(regionMap).map(
+          (region) => ({
+            ...region,
+            branches: Object.values(region.branches),
+          }),
+        );
+
+        return {
+          ...overallCounts,
+          region_branches_usersCounts,
+        };
+      };
+
+      const reports = periods.map((period) => {
+        const baseReport = {
+          all_counts: allCustomerMap.get(period.key) ?? 0,
+          ...(formCompletedMap.get(period.key) || emptyFormCompleted()),
+          RA_counts: buildPeriodRoleCounts(
+            raUsersRows,
+            RA_TRACK_STATUSES,
+            raPeriodCountsMap.get(period.key),
+          ),
+          HR_counts: buildPeriodRoleCounts(
+            hrUsersRows,
+            HR_TRACK_STATUSES,
+            hrPeriodCountsMap.get(period.key),
+          ),
+        };
+
+        if (reportType === "day") {
+          return {
+            date: period.date,
+            ...baseReport,
+          };
+        }
+
+        return {
+          month: period.month,
+          start_date: period.start_date,
+          end_date: period.end_date,
+          ...baseReport,
+        };
+      });
+
+      // -----------------------------------------
+      // 5. RESPONSE
+      // -----------------------------------------
+      return reportType === "day"
+        ? { date_wise_reports: reports }
+        : { month_wise_reports: reports };
+    } catch (error) {
+      throw new Error(error.message);
+    }
+  },
+
   getAccountsReportsCounts: async (
     user_ids,
     start_date,

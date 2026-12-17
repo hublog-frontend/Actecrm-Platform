@@ -409,6 +409,38 @@ const getCustomersReportsCounts = async (request, response) => {
   }
 };
 
+const getCustomersDetailsReportsCounts = async (request, response) => {
+  const {
+    from_date,
+    to_date,
+    user_ids,
+    date_type = "day",
+    region_id,
+    branch_id,
+    filter_date_type = null,
+  } = request.body;
+  try {
+    const result = await ReportModel.getCustomersDetailsReportsCounts(
+      from_date,
+      to_date,
+      user_ids,
+      date_type,
+      region_id,
+      branch_id,
+      filter_date_type,
+    );
+    return response.status(200).send({
+      message: "Customers details reports counts fetched successfully",
+      data: result,
+    });
+  } catch (error) {
+    response.status(500).send({
+      message: "Error while fetching customers details reports counts",
+      details: error.message,
+    });
+  }
+};
+
 const getAccountsReportsCounts = async (request, response) => {
   const {
     user_ids,
@@ -782,6 +814,7 @@ module.exports = {
   getAdmissionsReportsCounts,
   getAdmissionsDetailsReportsCounts,
   getCustomersReportsCounts,
+  getCustomersDetailsReportsCounts,
   getAccountsReportsCounts,
   getAccountsDetailsReports,
   getTrainerPaymentsReportsCounts,
