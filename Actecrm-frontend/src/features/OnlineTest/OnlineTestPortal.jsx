@@ -41,8 +41,10 @@ import CommonInputField from "../Common/CommonInputField";
 import CommonSelectField from "../Common/CommonSelectField";
 import CommonMultiSelectField from "../Common/CommonMultiSelectField";
 import CommonTextArea from "../Common/CommonTextArea";
+import CommonMuiCustomDatePicker from "../Common/CommonMuiCustomDatePicker";
 import CommonTable from "../Common/CommonTable";
 import CommonDeleteModal from "../Common/CommonDeleteModal";
+import { getThisMonthDateRange } from "../Common/Validation";
 import { StatsGridSkeleton, TableSkeleton } from "./OnlineTestSkeletons";
 import QuestionPaperBuilder from "./QuestionPaperBuilder";
 import AttemptEvaluationDrawer from "./AttemptEvaluationDrawer";
@@ -164,15 +166,24 @@ export default function OnlineTestPortal() {
   const [attemptsInitialized, setAttemptsInitialized] = useState(false);
   const [attemptPage, setAttemptPage] = useState(1);
   const [attemptPageSize, setAttemptPageSize] = useState(10);
-  const [attemptFilters, setAttemptFilters] = useState({
-    paper_id: "all",
-    participant_type: "all",
-    evaluation_status: "all",
-    result_status: "all",
-    search: "",
+  const [selectedDates, setSelectedDates] = useState(() =>
+    getThisMonthDateRange(),
+  );
+  const [attemptFilters, setAttemptFilters] = useState(() => {
+    const [start_date, end_date] = getThisMonthDateRange();
+    return {
+      paper_id: "all",
+      participant_type: "all",
+      evaluation_status: "all",
+      result_status: "all",
+      start_date: start_date || "",
+      end_date: end_date || "",
+      search: "",
+    };
   });
   const paperSearchTimerRef = useRef(null);
   const attemptSearchTimerRef = useRef(null);
+  const statsReqSeqRef = useRef(0);
   const papersReqSeqRef = useRef(0);
   const attemptsReqSeqRef = useRef(0);
   const [evalDrawerOpen, setEvalDrawerOpen] = useState(false);
@@ -208,15 +219,25 @@ export default function OnlineTestPortal() {
     loading: false,
   });
 
-  const loadStats = async () => {
+  const loadStats = async (
+    startDate = selectedDates?.[0],
+    endDate = selectedDates?.[1],
+  ) => {
+    const reqId = ++statsReqSeqRef.current;
     setStatsLoading(true);
     try {
-      const res = await getOnlineTestDashboardStats();
+      const res = await getOnlineTestDashboardStats({
+        ...(startDate ? { start_date: startDate } : {}),
+        ...(endDate ? { end_date: endDate } : {}),
+      });
+      if (reqId !== statsReqSeqRef.current) return;
       if (res?.data?.data) setStats(res.data.data);
     } catch {
       // ignore initial load error before SQL migration
     } finally {
-      setStatsLoading(false);
+      if (reqId === statsReqSeqRef.current) {
+        setStatsLoading(false);
+      }
     }
   };
 
@@ -1461,6 +1482,39 @@ export default function OnlineTestPortal() {
             </Button>
           )}
         </div>
+      </div>
+
+      {/* Date Filter above KPI Cards (Right-Aligned, Default: This Month) */}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "flex-end",
+          marginBottom: 0,
+        }}
+      >
+        <CommonMuiCustomDatePicker
+          label="Filter by Attempt Date"
+          width="280px"
+          value={selectedDates}
+          onDateChange={(dates) => {
+            const nextDates = Array.isArray(dates) ? dates : ["", ""];
+            const nextStart = nextDates[0] || "";
+            const nextEnd = nextDates[1] || "";
+            setSelectedDates([nextStart, nextEnd]);
+            if (attemptSearchTimerRef.current) {
+              clearTimeout(attemptSearchTimerRef.current);
+            }
+            const nextFilters = {
+              ...attemptFilters,
+              start_date: nextStart,
+              end_date: nextEnd,
+            };
+            setAttemptFilters(nextFilters);
+            setAttemptPage(1);
+            loadStats(nextStart, nextEnd);
+            loadAttempts(nextFilters, 1, attemptPageSize);
+          }}
+        />
       </div>
 
       {/* KPI Summary Cards (Global for Managers, Own-Data for Regular Users) */}

@@ -73,7 +73,34 @@ const OnlineTestModel = {
   // Dashboard KPIs (Global for Managers, Own-Data Only for Regular CRM Users)
   getDashboardStats: async (
     authCtx = { canManage: false, crmUserId: null },
+    dateFilter = {},
   ) => {
+    const { start_date, end_date } = dateFilter || {};
+    const buildDateClause = (colExpr) => {
+      if (start_date && end_date) {
+        return {
+          sql: ` AND ${colExpr} >= ? AND ${colExpr} < DATE_ADD(?, INTERVAL 1 DAY)`,
+          params: [start_date, end_date],
+        };
+      }
+      if (start_date) {
+        return {
+          sql: ` AND ${colExpr} >= ? AND ${colExpr} < DATE_ADD(?, INTERVAL 1 DAY)`,
+          params: [start_date, start_date],
+        };
+      }
+      if (end_date) {
+        return {
+          sql: ` AND ${colExpr} < DATE_ADD(?, INTERVAL 1 DAY)`,
+          params: [end_date],
+        };
+      }
+      return { sql: "", params: [] };
+    };
+
+    const attemptDateCond = buildDateClause("COALESCE(submitted_at, started_at)");
+    const paperDateCond = buildDateClause("created_at");
+
     if (!authCtx.canManage) {
       const [[availStats]] = await pool.query(`
         SELECT COUNT(*) AS available_papers
@@ -88,8 +115,8 @@ const OnlineTestModel = {
           SUM(CASE WHEN result_status = 'pass' THEN 1 ELSE 0 END) AS my_passed_count,
           SUM(CASE WHEN result_status IN ('pass', 'fail') THEN 1 ELSE 0 END) AS my_finalized_count
          FROM test_attempts
-         WHERE participant_type = 'crm_user' AND crm_user_id = ?`,
-        [String(authCtx.crmUserId || "")],
+         WHERE participant_type = 'crm_user' AND crm_user_id = ?${attemptDateCond.sql}`,
+        [String(authCtx.crmUserId || ""), ...attemptDateCond.params],
       );
 
       const finalized = Number(myStats.my_finalized_count || 0);
@@ -110,24 +137,29 @@ const OnlineTestModel = {
       };
     }
 
-    const [[paperStats]] = await pool.query(`
-      SELECT
-        COUNT(*) AS total_papers,
-        SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END) AS published_papers,
-        SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) AS draft_papers
-      FROM test_papers
-    `);
-
-    const [[attemptStats]] = await pool.query(`
-      SELECT
-        COUNT(*) AS total_attempts,
-        SUM(CASE WHEN participant_type = 'crm_user' THEN 1 ELSE 0 END) AS crm_user_attempts,
-        SUM(CASE WHEN participant_type = 'candidate' THEN 1 ELSE 0 END) AS candidate_attempts,
-        SUM(CASE WHEN status IN ('submitted', 'auto_submitted') AND evaluation_status = 'pending_review' THEN 1 ELSE 0 END) AS pending_evaluations,
-        SUM(CASE WHEN result_status = 'pass' THEN 1 ELSE 0 END) AS passed_count,
-        SUM(CASE WHEN result_status IN ('pass', 'fail') THEN 1 ELSE 0 END) AS finalized_count
-      FROM test_attempts
-    `);
+    const [[[paperStats]], [[attemptStats]]] = await Promise.all([
+      pool.query(
+        `SELECT
+          COUNT(*) AS total_papers,
+          SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END) AS published_papers,
+          SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) AS draft_papers
+        FROM test_papers
+        WHERE 1=1${paperDateCond.sql}`,
+        paperDateCond.params,
+      ),
+      pool.query(
+        `SELECT
+          COUNT(*) AS total_attempts,
+          SUM(CASE WHEN participant_type = 'crm_user' THEN 1 ELSE 0 END) AS crm_user_attempts,
+          SUM(CASE WHEN participant_type = 'candidate' THEN 1 ELSE 0 END) AS candidate_attempts,
+          SUM(CASE WHEN status IN ('submitted', 'auto_submitted') AND evaluation_status = 'pending_review' THEN 1 ELSE 0 END) AS pending_evaluations,
+          SUM(CASE WHEN result_status = 'pass' THEN 1 ELSE 0 END) AS passed_count,
+          SUM(CASE WHEN result_status IN ('pass', 'fail') THEN 1 ELSE 0 END) AS finalized_count
+        FROM test_attempts
+        WHERE 1=1${attemptDateCond.sql}`,
+        attemptDateCond.params,
+      ),
+    ]);
 
     const finalized = Number(attemptStats.finalized_count || 0);
     const passed = Number(attemptStats.passed_count || 0);
@@ -1718,6 +1750,8 @@ const OnlineTestModel = {
       evaluation_status,
       result_status,
       search,
+      start_date,
+      end_date,
       page,
       limit,
       all,
@@ -1751,6 +1785,20 @@ const OnlineTestModel = {
     if (result_status && result_status !== "all") {
       whereClause += " AND a.result_status = ?";
       params.push(result_status);
+    }
+
+    if (start_date && end_date) {
+      whereClause +=
+        " AND COALESCE(a.submitted_at, a.started_at) >= ? AND COALESCE(a.submitted_at, a.started_at) < DATE_ADD(?, INTERVAL 1 DAY)";
+      params.push(start_date, end_date);
+    } else if (start_date) {
+      whereClause +=
+        " AND COALESCE(a.submitted_at, a.started_at) >= ? AND COALESCE(a.submitted_at, a.started_at) < DATE_ADD(?, INTERVAL 1 DAY)";
+      params.push(start_date, start_date);
+    } else if (end_date) {
+      whereClause +=
+        " AND COALESCE(a.submitted_at, a.started_at) < DATE_ADD(?, INTERVAL 1 DAY)";
+      params.push(end_date);
     }
 
     if (search && search.trim()) {

@@ -18,7 +18,11 @@ const OnlineTestController = {
       const authCtx = await OnlineTestModel.getUserAssessmentContext(
         req.user?.id,
       );
-      const data = await OnlineTestModel.getDashboardStats(authCtx);
+      const { start_date, end_date } = req.query || {};
+      const data = await OnlineTestModel.getDashboardStats(authCtx, {
+        start_date,
+        end_date,
+      });
       res.status(200).send({
         message: "Assessment dashboard stats fetched successfully",
         data,

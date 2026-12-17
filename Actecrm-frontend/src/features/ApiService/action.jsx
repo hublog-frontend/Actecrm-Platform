@@ -2791,9 +2791,9 @@ export const getTicketsDetailsReportsCounts = async (payload) => {
 };
 
 // ================= Online Test / Assessment APIs =================
-export const getOnlineTestDashboardStats = async () => {
+export const getOnlineTestDashboardStats = async (params = {}) => {
   try {
-    return await api.get(`/api/online-test/dashboard-stats`);
+    return await api.get(`/api/online-test/dashboard-stats`, { params });
   } catch (error) {
     throw error;
   }
