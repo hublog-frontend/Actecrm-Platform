@@ -2386,3 +2386,784 @@
   outline: 2px solid #5b69ca;
   outline-offset: 2px;
 }
+
+/* Customer Conversion Celebration Overlay */
+@keyframes celebFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes celebCardPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.72) translateY(24px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.03) translateY(-4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes celebTrophyFloat {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(2deg);
+  }
+}
+
+@keyframes celebPulseRing {
+  0% {
+    transform: scale(0.88);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+@keyframes celebStarTwinkle {
+  0%,
+  100% {
+    transform: scale(0.8) rotate(0deg);
+    opacity: 0.6;
+  }
+  50% {
+    transform: scale(1.25) rotate(18deg);
+    opacity: 1;
+  }
+}
+
+@keyframes celebShimmer {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-20deg);
+  }
+}
+
+.celeb_backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  padding: 16px;
+  animation: celebFadeIn 0.25s ease-out forwards;
+}
+
+.celeb_canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 10000;
+}
+
+.celeb_card {
+  position: relative;
+  z-index: 10001;
+  width: 100%;
+  max-width: 430px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8faff 55%, #eef2ff 100%);
+  box-shadow:
+    0 25px 60px -12px rgba(15, 23, 42, 0.35),
+    0 0 0 1px rgba(91, 105, 202, 0.16);
+  padding: 34px 28px 28px;
+  text-align: center;
+  font-family: "Poppins", sans-serif;
+  overflow: hidden;
+  animation: celebCardPop 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.celeb_top_bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: linear-gradient(90deg, #5b69ca 0%, #10b981 50%, #f59e0b 100%);
+}
+
+.celeb_badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  border: 1px solid #a7f3d0;
+  color: #047857;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  margin-bottom: 20px;
+  overflow: hidden;
+}
+
+.celeb_badge_shimmer {
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.75),
+    transparent
+  );
+  animation: celebShimmer 2.1s infinite ease-in-out;
+}
+
+.celeb_emblem_wrap {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  margin: 0 auto 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.celeb_pulse_ring_outer {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(91, 105, 202, 0.35);
+  animation: celebPulseRing 1.8s ease-out infinite;
+}
+
+.celeb_pulse_ring_inner {
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  border: 2px solid rgba(245, 158, 11, 0.35);
+  animation: celebPulseRing 1.8s ease-out 0.6s infinite;
+}
+
+.celeb_trophy_circle {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #5b69ca 0%, #4338ca 55%, #6366f1 100%);
+  box-shadow:
+    0 12px 26px -6px rgba(91, 105, 202, 0.55),
+    inset 0 2px 6px rgba(255, 255, 255, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: celebTrophyFloat 2.6s ease-in-out infinite;
+}
+
+.celeb_star_1 {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  animation: celebStarTwinkle 1.6s ease-in-out infinite;
+}
+
+.celeb_star_2 {
+  position: absolute;
+  bottom: 6px;
+  left: 4px;
+  animation: celebStarTwinkle 1.9s ease-in-out 0.4s infinite;
+}
+
+.celeb_star_3 {
+  position: absolute;
+  top: 14px;
+  left: -2px;
+  animation: celebStarTwinkle 1.5s ease-in-out 0.8s infinite;
+}
+
+.celeb_title {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+}
+
+.celeb_subtitle {
+  margin: 0 auto 18px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #475569;
+  max-width: 340px;
+}
+
+.celeb_summary_box {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 12px 16px;
+  margin-top: 12px;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+}
+
+.celeb_customer_name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.celeb_course_name {
+  font-size: 11.5px;
+  color: #64748b;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.celeb_amount_pill {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #eef2ff;
+  color: #4338ca;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.celeb_cta_btn {
+  width: 100%;
+  height: 44px;
+  border-radius: 12px;
+  border: none;
+  cursor: pointer;
+  background: linear-gradient(135deg, #5b69ca 0%, #4f46e5 100%);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: "Poppins", sans-serif;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 10px 20px -6px rgba(91, 105, 202, 0.55);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.celeb_cta_btn:hover {
+  transform: translateY(-1px);
+}
+
+/* Pending Payment Collection Celebration Overlay */
+@keyframes payPocketBounce {
+  0%,
+  100% {
+    transform: scale(1, 1) translateY(0);
+  }
+  15%,
+  35%,
+  55%,
+  75% {
+    transform: scale(1.05, 0.94) translateY(3px);
+  }
+  25%,
+  45%,
+  65% {
+    transform: scale(0.98, 1.03) translateY(-2px);
+  }
+  88% {
+    transform: scale(1.04, 0.95) translateY(2px);
+  }
+}
+
+@keyframes payFlapClose {
+  0%,
+  62% {
+    transform: perspective(420px) rotateX(148deg);
+    opacity: 0;
+  }
+  65% {
+    opacity: 1;
+  }
+  88% {
+    transform: perspective(420px) rotateX(-8deg);
+    opacity: 1;
+  }
+  100% {
+    transform: perspective(420px) rotateX(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes payDropCoinLeft {
+  0% {
+    opacity: 0;
+    transform: translate(-54px, -68px) scale(0.7) rotate(-28deg);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-34px, -46px) scale(1.05) rotate(-14deg);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(-6px, 2px) scale(0.96) rotate(4deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0px, 22px) scale(0.72) rotate(12deg);
+  }
+}
+
+@keyframes payDropCoinRight {
+  0% {
+    opacity: 0;
+    transform: translate(54px, -66px) scale(0.7) rotate(26deg);
+  }
+  22% {
+    opacity: 1;
+    transform: translate(32px, -42px) scale(1.05) rotate(12deg);
+  }
+  74% {
+    opacity: 1;
+    transform: translate(6px, 2px) scale(0.96) rotate(-4deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0px, 22px) scale(0.72) rotate(-12deg);
+  }
+}
+
+@keyframes payDropNoteCenter {
+  0% {
+    opacity: 0;
+    transform: translate(0px, -78px) scale(0.8) rotate(-8deg);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(2px, -44px) scale(1.04) rotate(4deg);
+  }
+  76% {
+    opacity: 1;
+    transform: translate(0px, 4px) scale(0.95) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0px, 26px) scale(0.78) rotate(0deg);
+  }
+}
+
+@keyframes payDropNoteSide {
+  0% {
+    opacity: 0;
+    transform: translate(-32px, -74px) scale(0.75) rotate(-18deg);
+  }
+  24% {
+    opacity: 1;
+    transform: translate(-18px, -42px) scale(1.02) rotate(-8deg);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-2px, 4px) scale(0.94) rotate(-2deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0px, 26px) scale(0.76) rotate(0deg);
+  }
+}
+
+@keyframes payPocketGlow {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes payCheckPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.16);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.pay_celeb_card {
+  position: relative;
+  z-index: 10001;
+  width: 100%;
+  max-width: 430px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #ffffff 0%, #f4fbf7 60%, #e8f8f0 100%);
+  box-shadow:
+    0 28px 64px -12px rgba(6, 78, 59, 0.34),
+    0 0 0 1px rgba(16, 185, 129, 0.2);
+  padding: 30px 28px 26px;
+  text-align: center;
+  font-family: "Poppins", sans-serif;
+  overflow: hidden;
+  animation: celebCardPop 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.pay_celeb_top_bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: linear-gradient(90deg, #059669 0%, #f59e0b 50%, #10b981 100%);
+}
+
+.pay_celeb_badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+
+/* Wallet / Pocket Stage */
+.pay_pocket_stage {
+  position: relative;
+  width: 170px;
+  height: 132px;
+  margin: 4px auto 10px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.pay_pocket_glow {
+  position: absolute;
+  bottom: 8px;
+  width: 126px;
+  height: 56px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(16, 185, 129, 0.35) 0%,
+    rgba(245, 158, 11, 0.16) 55%,
+    transparent 75%
+  );
+  filter: blur(8px);
+  animation: payPocketGlow 1.9s ease-in-out infinite;
+}
+
+.pay_pocket_assembly {
+  position: relative;
+  width: 132px;
+  height: 92px;
+  animation: payPocketBounce 2.1s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s both;
+}
+
+.pay_pocket_back {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px 16px 20px 20px;
+  background: linear-gradient(160deg, #064e3b 0%, #065f46 100%);
+  box-shadow: 0 12px 24px -6px rgba(6, 78, 59, 0.45);
+  border: 1.5px solid #047857;
+}
+
+.pay_pocket_slot_shadow {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  height: 14px;
+  border-radius: 999px;
+  background: rgba(2, 44, 34, 0.88);
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.55);
+}
+
+/* Clipping layer so money slides cleanly behind the front pocket lip */
+.pay_pocket_money_layer {
+  position: absolute;
+  left: -40px;
+  right: -40px;
+  top: -85px;
+  bottom: 46px;
+  overflow: hidden;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.pay_fly_coin {
+  position: absolute;
+  bottom: 4px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 32% 30%,
+    #fef08a 0%,
+    #f59e0b 65%,
+    #d97706 100%
+  );
+  border: 2px solid #fde047;
+  box-shadow: 0 4px 10px rgba(217, 119, 6, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+  color: #78350f;
+}
+
+.pay_fly_coin.c1 {
+  animation: payDropCoinLeft 0.78s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both;
+}
+
+.pay_fly_coin.c2 {
+  animation: payDropCoinRight 0.78s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+}
+
+.pay_fly_coin.c3 {
+  animation: payDropCoinLeft 0.78s cubic-bezier(0.22, 1, 0.36, 1) 0.34s both;
+}
+
+.pay_fly_coin.c4 {
+  animation: payDropCoinRight 0.76s cubic-bezier(0.22, 1, 0.36, 1) 0.52s both;
+}
+
+.pay_fly_coin.c5 {
+  animation: payDropCoinLeft 0.74s cubic-bezier(0.22, 1, 0.36, 1) 0.72s both;
+}
+
+.pay_fly_coin.c6 {
+  animation: payDropCoinRight 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.9s both;
+}
+
+.pay_fly_note {
+  position: absolute;
+  bottom: 4px;
+  width: 44px;
+  height: 24px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #34d399 0%, #10b981 55%, #059669 100%);
+  border: 1.5px solid #a7f3d0;
+  box-shadow: 0 4px 10px rgba(5, 150, 105, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: #ecfdf5;
+}
+
+.pay_fly_note.n1 {
+  animation: payDropNoteCenter 0.84s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+.pay_fly_note.n2 {
+  animation: payDropNoteSide 0.82s cubic-bezier(0.22, 1, 0.36, 1) 0.26s both;
+}
+
+.pay_fly_note.n3 {
+  animation: payDropNoteCenter 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.46s both;
+}
+
+.pay_fly_note.n4 {
+  animation: payDropNoteSide 0.78s cubic-bezier(0.22, 1, 0.36, 1) 0.66s both;
+}
+
+.pay_pocket_flap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 50px;
+  border-radius: 16px 16px 26px 26px;
+  background: linear-gradient(170deg, #059669 0%, #047857 65%, #065f46 100%);
+  border: 1.5px solid rgba(253, 224, 71, 0.6);
+  box-shadow: 0 8px 16px rgba(2, 44, 34, 0.28);
+  transform-origin: top center;
+  z-index: 4;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 6px;
+  animation: payFlapClose 2.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.pay_pocket_clasp {
+  width: 24px;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fef08a 0%, #f59e0b 100%);
+  box-shadow: 0 2px 6px rgba(217, 119, 6, 0.45);
+}
+
+.pay_pocket_front {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 68px;
+  border-radius: 10px 10px 20px 20px;
+  background: linear-gradient(155deg, #10b981 0%, #059669 52%, #047857 100%);
+  border-top: 2px solid rgba(253, 224, 71, 0.65);
+  box-shadow:
+    inset 0 2px 6px rgba(255, 255, 255, 0.25),
+    0 -3px 10px rgba(2, 44, 34, 0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.pay_pocket_stitch {
+  position: absolute;
+  inset: 5px;
+  border-radius: 6px 6px 15px 15px;
+  border: 1px dashed rgba(254, 240, 138, 0.45);
+  pointer-events: none;
+}
+
+.pay_pocket_emblem {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(254, 240, 138, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fef08a;
+}
+
+.pay_pocket_check {
+  position: absolute;
+  right: -8px;
+  bottom: -6px;
+  z-index: 6;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #059669;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 14px rgba(5, 150, 105, 0.35);
+  animation: payCheckPop 0.45s cubic-bezier(0.22, 1, 0.36, 1) 1.9s both;
+}
+
+.pay_celeb_amount_hero {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 18px;
+  border-radius: 14px;
+  background: rgba(16, 185, 129, 0.11);
+  border: 1px solid rgba(16, 185, 129, 0.24);
+  color: #065f46;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-bottom: 10px;
+}
+
+.pay_celeb_meta_row {
+  background: #ffffff;
+  border: 1px solid #d1fae5;
+  border-radius: 14px;
+  padding: 12px 16px;
+  margin-top: 12px;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 12px rgba(6, 78, 59, 0.05);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+}
+
+.pay_celeb_balance_pill {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pay_celeb_balance_pill.cleared {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.pay_celeb_cta_btn {
+  width: 100%;
+  height: 44px;
+  border-radius: 12px;
+  border: none;
+  cursor: pointer;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: "Poppins", sans-serif;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 10px 20px -6px rgba(16, 185, 129, 0.55);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.pay_celeb_cta_btn:hover {
+  transform: translateY(-1px);
+}

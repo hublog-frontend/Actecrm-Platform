@@ -52,6 +52,7 @@ const MakeAsCustomer = forwardRef(
       allBranchesData,
       setButtonLoading,
       callgetLeadsApi,
+      onCustomerCreated,
     },
     ref,
   ) => {
@@ -539,7 +540,16 @@ const MakeAsCustomer = forwardRef(
         const response = await leadPayment(payload);
         console.log("lead payment response", response);
         const createdCustomerDetails = response?.data?.data;
-        CommonMessage("success", "Created as a Customer");
+        const selectedCourseObj = (courseOptions || []).find(
+          (c) => c.id === customerCourseId,
+        );
+        onCustomerCreated?.({
+          customerName:
+            createdCustomerDetails?.name || clickedLeadItem?.name || "",
+          courseName:
+            selectedCourseObj?.name || clickedLeadItem?.primary_course || "",
+          amount,
+        });
         setTimeout(() => {
           setButtonLoading(false);
           callgetLeadsApi();

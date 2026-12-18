@@ -35,6 +35,7 @@ import { FiFilter } from "react-icons/fi";
 import { AiOutlineEdit } from "react-icons/ai";
 import ViewLeadDetails from "./ViewLeadDetails";
 import FollowUpDrawerForm from "./FollowUpDrawerForm";
+import CustomerCelebrationOverlay from "../Common/CustomerCelebrationOverlay";
 import CommonDnd from "../Common/CommonDnd";
 import { IoFilter } from "react-icons/io5";
 import {
@@ -166,6 +167,7 @@ export default function Leads({
   const [isQualityCommentSection, setIsQualityCommentSection] = useState(false);
   const [isOpenPaymentDrawer, setIsOpenPaymentDrawer] = useState(false);
   const [clickedLeadItem, setClickedLeadItem] = useState(null);
+  const [celebrationData, setCelebrationData] = useState(null);
   const [raUsers, setRaUsers] = useState([]);
   //assign lead usestates
   const [addCourseLoading, setAddCourseLoading] = useState(false);
@@ -3585,6 +3587,7 @@ export default function Leads({
               fetchAllLeadsData();
               refreshLeadFollowUp();
             }}
+            onCustomerCreated={(data) => setCelebrationData(data)}
             setButtonLoading={setButtonLoading}
           />
         )}
@@ -3870,6 +3873,14 @@ export default function Leads({
           )}
         </div>
       </Modal>
+
+      <CustomerCelebrationOverlay
+        open={Boolean(celebrationData)}
+        onClose={() => setCelebrationData(null)}
+        customerName={celebrationData?.customerName}
+        courseName={celebrationData?.courseName}
+        amount={celebrationData?.amount}
+      />
     </div>
   );
 }

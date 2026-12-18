@@ -43,6 +43,7 @@ import PrismaZoom from "react-prismazoom";
 import moment from "moment";
 import { CommonMessage } from "../../Common/CommonMessage";
 import CommonInvoiceViewer from "../../Common/CommonInvoiceViewer";
+import PaymentCollectionCelebration from "../../Common/PaymentCollectionCelebration";
 import CommonSpinner from "../../Common/CommonSpinner";
 import { useSelector } from "react-redux";
 import CustomerOverviewSkeleton from "../CustomerOverviewSkeleton";
@@ -61,6 +62,7 @@ const InsertPendingFees = forwardRef(
     const permissions = useSelector((state) => state.userpermissions);
 
     const [collapseDefaultKey, setCollapseDefaultKey] = useState(["1"]);
+    const [paymentCelebration, setPaymentCelebration] = useState(null);
     const [pendingAmount, setPendingAmount] = useState();
     const [payAmount, setPayAmount] = useState("");
     const [duplicatePayAmount, setDuplicatePayAmount] = useState("");
@@ -337,8 +339,14 @@ const InsertPendingFees = forwardRef(
       console.log("payload", payload);
       try {
         await customerDuePayment(payload);
+        setButtonLoading(false);
+        setPaymentCelebration({
+          customerName: customerDetails?.name || "",
+          collectedAmount:
+            parseFloat(payAmount || 0) - parseFloat(convenienceFees || 0),
+          remainingBalance: balanceAmount,
+        });
         setTimeout(() => {
-          CommonMessage("success", "Payment Added");
           handleCustomerTrack("Part Payment Added");
         }, 300);
       } catch (error) {
@@ -372,11 +380,9 @@ const InsertPendingFees = forwardRef(
 
       try {
         await inserCustomerTrack(payload);
-        setTimeout(() => {
-          setButtonLoading(false);
-          callgetCustomersApi();
-        }, 300);
+        setButtonLoading(false);
       } catch (error) {
+        setButtonLoading(false);
         console.log("customer track error", error);
       }
     };
@@ -1234,6 +1240,17 @@ const InsertPendingFees = forwardRef(
             </Modal>
           </>
         )}
+
+        <PaymentCollectionCelebration
+          open={Boolean(paymentCelebration)}
+          onClose={() => {
+            setPaymentCelebration(null);
+            callgetCustomersApi();
+          }}
+          customerName={paymentCelebration?.customerName}
+          collectedAmount={paymentCelebration?.collectedAmount}
+          remainingBalance={paymentCelebration?.remainingBalance}
+        />
       </div>
     );
   },

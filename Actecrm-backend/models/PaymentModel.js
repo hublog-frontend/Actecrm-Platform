@@ -66,6 +66,25 @@ const PaymentModel = {
           ? 0
           : Number(place_of_service);
 
+      // Run independent read-only lookups in parallel before opening the transaction
+      const [[getUserId], [getCustomerAndCourse], [getPaymentMode]] =
+        await Promise.all([
+          pool.query(`SELECT id, user_id FROM users WHERE user_id = ?`, [
+            updated_by,
+          ]),
+          pool.query(
+            `SELECT lm.id, lm.name, lm.phone_code, lm.phone, lm.whatsapp_phone_code, lm.whatsapp, lm.email, lm.region_id, lm.branch_id, lm.country, lm.state, lm.district, lm.primary_course_id AS course_id, t.id AS tech_id, t.name AS course_name, lm.primary_fees FROM lead_master AS lm LEFT JOIN technologies AS t ON lm.primary_course_id = t.id WHERE lm.id = ?`,
+            [lead_id],
+          ),
+          pool.query(
+            `SELECT name AS payment_mode FROM payment_mode WHERE id = ?`,
+            [paymode_id],
+          ),
+        ]);
+
+      const customerRow = getCustomerAndCourse[0];
+      const invoiceNo = generateInvoiceNumber();
+
       await connection.beginTransaction();
 
       const paymentMasterQuery = `INSERT INTO payment_master(
@@ -104,13 +123,6 @@ const PaymentModel = {
       );
       if (masterInsert.affectedRows <= 0)
         throw new Error("Error while making payment");
-
-      const [getUserId] = await connection.query(
-        `SELECT id, user_id FROM users WHERE user_id = ?`,
-        [updated_by],
-      );
-
-      const invoiceNo = generateInvoiceNumber();
 
       const paymentTransQuery = `INSERT INTO payment_trans(
                                       payment_master_id,
@@ -153,11 +165,6 @@ const PaymentModel = {
 
       if (transInsert.affectedRows <= 0) throw new Error("Error");
 
-      const [getCustomer] = await connection.query(
-        `SELECT id, name, phone_code, phone, whatsapp_phone_code, whatsapp, email, region_id, branch_id, country, state, district FROM lead_master WHERE id = ?`,
-        [lead_id],
-      );
-
       const now = new Date();
       const year = String(now.getFullYear()).slice(-2);
       const month = String(now.getMonth() + 1).padStart(2, "0");
@@ -184,24 +191,24 @@ const PaymentModel = {
       const customerValues = [
         lead_id,
         studentId,
-        getCustomer[0].name,
-        getCustomer[0].email,
-        getCustomer[0].phone_code,
-        getCustomer[0].phone,
-        getCustomer[0].whatsapp_phone_code,
-        getCustomer[0].whatsapp,
+        customerRow.name,
+        customerRow.email,
+        customerRow.phone_code,
+        customerRow.phone,
+        customerRow.whatsapp_phone_code,
+        customerRow.whatsapp,
         "Form Pending",
         created_date,
-        getCustomer[0].region_id,
-        getCustomer[0].branch_id,
+        customerRow.region_id,
+        customerRow.branch_id,
         batch_timing_id,
         placement_support,
         enrolled_course,
         batch_track_id,
         is_server_required,
-        getCustomer[0].country,
-        getCustomer[0].state,
-        getCustomer[0].district,
+        customerRow.country,
+        customerRow.state,
+        customerRow.district,
         place_of_supply,
         address,
         state_code,
@@ -219,85 +226,109 @@ const PaymentModel = {
         customerValues,
       );
 
-      if (is_server_required === true) {
-        const [insertServer] = await connection.query(
-          `INSERT INTO server_master (customer_id, status, created_date) VALUES(?, ?, ?)`,
-          [insertCustomer.insertId, "Requested", created_date],
-        );
-
-        await connection.query(
-          `INSERT INTO server_track(server_id, status, status_date, updated_by) VALUES(?, ?, ?, ?)`,
-          [insertServer.insertId, "Requested", created_date, updated_by],
-        );
-      }
-
       const statuses = [
         ["Customer created", created_date, updated_by],
         ["Down Payment", created_date, updated_by],
         ["Awaiting Form Submission", created_date, updated_by],
       ];
-
       const values = statuses.map((s) => [insertCustomer.insertId, ...s]);
-      await connection.query(
-        `INSERT INTO customer_track (
-            customer_id,
-            status,
-            status_date,
-            updated_by
-        )
-        VALUES ?`, // 👈 VALUES ? is the right syntax for bulk insert
-        [values],
-      );
 
-      const [historyResult] = await connection.query(
-        `INSERT INTO customer_status_history(customer_id, status, updated_at, updated_by) VALUES(?, ?, ?, ?)`,
-        [insertCustomer.insertId, "Form Pending", created_date, updated_by],
-      );
+      const postCustomerOps = [
+        connection.query(
+          `INSERT INTO customer_track (
+              customer_id,
+              status,
+              status_date,
+              updated_by
+          )
+          VALUES ?`,
+          [values],
+        ),
+        connection
+          .query(
+            `INSERT INTO customer_status_history(customer_id, status, updated_at, updated_by) VALUES(?, ?, ?, ?)`,
+            [insertCustomer.insertId, "Form Pending", created_date, updated_by],
+          )
+          .then(([historyResult]) =>
+            connection.query(
+              `UPDATE customers SET latest_status_history_id = ? WHERE id = ?`,
+              [historyResult.insertId, insertCustomer.insertId],
+            ),
+          ),
+        connection.query(
+          `INSERT INTO lead_track(lead_id, lead_status, status_date, updated_by) VALUES(?, ?, ?, ?)`,
+          [lead_id, "Lead converted to customer", created_date, updated_by],
+        ),
+      ];
 
-      await connection.query(
-        `UPDATE customers SET latest_status_history_id = ? WHERE id = ?`,
-        [historyResult.insertId, insertCustomer.insertId],
-      );
+      if (is_server_required === true) {
+        postCustomerOps.push(
+          connection
+            .query(
+              `INSERT INTO server_master (customer_id, status, created_date) VALUES(?, ?, ?)`,
+              [insertCustomer.insertId, "Requested", created_date],
+            )
+            .then(([insertServer]) =>
+              connection.query(
+                `INSERT INTO server_track(server_id, status, status_date, updated_by) VALUES(?, ?, ?, ?)`,
+                [insertServer.insertId, "Requested", created_date, updated_by],
+              ),
+            ),
+        );
+      }
 
       if (ra_id) {
-        await connection.query(
-          `UPDATE lead_master SET ra_id = ? WHERE id = ?`,
-          [ra_id, lead_id],
-        );
+        if (hr_id) {
+          postCustomerOps.push(
+            connection.query(
+              `UPDATE lead_master SET ra_id = ?, hr_id = ? WHERE id = ?`,
+              [ra_id, hr_id, lead_id],
+            ),
+          );
+        } else {
+          postCustomerOps.push(
+            connection.query(`UPDATE lead_master SET ra_id = ? WHERE id = ?`, [
+              ra_id,
+              lead_id,
+            ]),
+          );
+        }
       }
 
-      if (ra_id && hr_id) {
-        await connection.query(
-          `UPDATE lead_master SET hr_id = ? WHERE id = ?`,
-          [hr_id, lead_id],
-        );
-      }
-
-      await connection.query(
-        `INSERT INTO lead_track(lead_id, lead_status, status_date, updated_by) VALUES(?, ?, ?, ?)`,
-        [lead_id, "Lead converted to customer", created_date, updated_by],
-      );
-
-      const [getInvoiceDetails] = await connection.query(
-        `SELECT pm.tax_type, pm.gst_percentage, pm.gst_amount, pm.total_amount, pt.convenience_fees, pt.invoice_number, pt.invoice_date, pt.amount AS paid_amount, pt.paid_date, (pm.total_amount - pt.amount) AS balance_amount, p.name AS payment_mode, pt.payment_screenshot FROM payment_master AS pm INNER JOIN payment_trans AS pt ON pm.id = pt.payment_master_id INNER JOIN payment_mode AS p ON pt.paymode_id = p.id WHERE pt.id = ?`,
-        [transInsert.insertId],
-      );
-
-      const [getCourse] = await connection.query(
-        `SELECT lm.primary_course_id AS course_id, t.name AS course_name, lm.primary_fees FROM lead_master AS lm INNER JOIN technologies AS t ON lm.primary_course_id = t.id WHERE lm.id = ?`,
-        [lead_id],
-      );
+      await Promise.all(postCustomerOps);
 
       await connection.commit();
 
+      const invoiceDetails = {
+        tax_type,
+        gst_percentage,
+        gst_amount,
+        total_amount,
+        convenience_fees,
+        invoice_number: invoiceNo,
+        invoice_date,
+        paid_amount,
+        paid_date,
+        balance_amount: Number(total_amount || 0) - Number(paid_amount || 0),
+        payment_mode: getPaymentMode[0]?.payment_mode || null,
+      };
+
+      const courseDetails = customerRow?.tech_id
+        ? {
+            course_id: customerRow.course_id,
+            course_name: customerRow.course_name,
+            primary_fees: customerRow.primary_fees,
+          }
+        : undefined;
+
       return {
         insertId: insertCustomer.insertId,
-        email: getCustomer[0].email,
-        name: getCustomer[0].name,
-        phone_code: getCustomer[0].phone_code,
-        phone: getCustomer[0].phone,
-        invoice_details: getInvoiceDetails[0],
-        course: getCourse[0],
+        email: customerRow.email,
+        name: customerRow.name,
+        phone_code: customerRow.phone_code,
+        phone: customerRow.phone,
+        invoice_details: invoiceDetails,
+        course: courseDetails,
       };
     } catch (error) {
       await connection.rollback();
