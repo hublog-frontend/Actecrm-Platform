@@ -2191,7 +2191,9 @@ export default function AdmissionDetailsReport({
         width: 52,
         align: "center",
         render: (_, __, idx) => (
-          <span style={{ fontWeight: 600, color: "#64748b" }}>{idx + 1}</span>
+          <span style={{ fontWeight: 600, color: "#64748b" }}>
+            {(branchPagination.page - 1) * branchPagination.limit + idx + 1}
+          </span>
         ),
       },
       {
@@ -2287,7 +2289,11 @@ export default function AdmissionDetailsReport({
         },
       },
     ],
-    [parsedData.totals.total_admissions],
+    [
+      parsedData.totals.total_admissions,
+      branchPagination.page,
+      branchPagination.limit,
+    ],
   );
 
   const branchHorizontalColumns = useMemo(() => {
@@ -2299,7 +2305,9 @@ export default function AdmissionDetailsReport({
         align: "center",
         fixed: "left",
         render: (_, __, idx) => (
-          <span style={{ fontWeight: 600, color: "#64748b" }}>{idx + 1}</span>
+          <span style={{ fontWeight: 600, color: "#64748b" }}>
+            {(branchPagination.page - 1) * branchPagination.limit + idx + 1}
+          </span>
         ),
       },
       {
@@ -2394,7 +2402,7 @@ export default function AdmissionDetailsReport({
     };
 
     return [...fixedLeft, ...dateCols, fixedRight];
-  }, [matrixDates]);
+  }, [matrixDates, branchPagination.page, branchPagination.limit]);
 
   const userSummaryColumns = useMemo(
     () => [
@@ -2404,7 +2412,9 @@ export default function AdmissionDetailsReport({
         width: 52,
         align: "center",
         render: (_, __, idx) => (
-          <span style={{ fontWeight: 600, color: "#64748b" }}>{idx + 1}</span>
+          <span style={{ fontWeight: 600, color: "#64748b" }}>
+            {(userPagination.page - 1) * userPagination.limit + idx + 1}
+          </span>
         ),
       },
       {
@@ -2513,7 +2523,11 @@ export default function AdmissionDetailsReport({
         },
       },
     ],
-    [parsedData.totals.total_admissions],
+    [
+      parsedData.totals.total_admissions,
+      userPagination.page,
+      userPagination.limit,
+    ],
   );
 
   const userHorizontalColumns = useMemo(() => {
@@ -2525,7 +2539,9 @@ export default function AdmissionDetailsReport({
         align: "center",
         fixed: "left",
         render: (_, __, idx) => (
-          <span style={{ fontWeight: 600, color: "#64748b" }}>{idx + 1}</span>
+          <span style={{ fontWeight: 600, color: "#64748b" }}>
+            {(userPagination.page - 1) * userPagination.limit + idx + 1}
+          </span>
         ),
       },
       {
@@ -2654,7 +2670,7 @@ export default function AdmissionDetailsReport({
     };
 
     return [...fixedLeft, ...dateCols, fixedRight];
-  }, [matrixDates]);
+  }, [matrixDates, userPagination.page, userPagination.limit]);
 
   // ---------------------------------------------------------------------------
   // Exports: Excel & Paginated PDF

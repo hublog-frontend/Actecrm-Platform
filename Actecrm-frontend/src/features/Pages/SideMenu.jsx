@@ -2,13 +2,12 @@ import React, { useState, useEffect } from "react";
 import { FaWhatsapp } from "react-icons/fa";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import { Menu } from "antd";
-import { GrAppsRounded } from "react-icons/gr";
-import { PiUsersThreeBold } from "react-icons/pi";
-import { PiHandCoins } from "react-icons/pi";
+import { PiUsersThreeBold, PiHandCoins } from "react-icons/pi";
 import {
   MdOutlineGroupAdd,
   MdOutlineCampaign,
   MdOutlineQuiz,
+  MdOutlineInsights,
 } from "react-icons/md";
 import { FaChalkboardTeacher, FaHandshake } from "react-icons/fa";
 import { FaRegHandshake } from "react-icons/fa";
@@ -46,7 +45,7 @@ export default function SideMenu() {
   const [sideMenuOptions, setSideMenuOptions] = useState({
     1: {
       title: "Dashboard",
-      icon: <GrAppsRounded size={17} />,
+      icon: <MdOutlineInsights size={17} />,
       path: "dashboard",
     },
     2: {
@@ -134,7 +133,7 @@ export default function SideMenu() {
   const nonChangeMenuOptions = {
     1: {
       title: "Dashboard",
-      icon: <GrAppsRounded size={17} />,
+      icon: <MdOutlineInsights size={17} />,
       path: "dashboard",
     },
     2: {
@@ -221,6 +220,10 @@ export default function SideMenu() {
 
   useEffect(() => {
     let updatedMenu = { ...nonChangeMenuOptions };
+
+    if (!permissions.includes("Dashboard Page")) {
+      delete updatedMenu[1];
+    }
 
     // Remove Trainers if permission is not present
     if (!permissions.includes("Lead Manager Page")) {
@@ -331,6 +334,10 @@ export default function SideMenu() {
 
       let updatedMenu = { ...nonChangeMenuOptions };
 
+      if (!updateData.includes("Dashboard Page")) {
+        delete updatedMenu[1];
+      }
+
       if (!updateData.includes("Lead Manager Page")) {
         delete updatedMenu[2];
       }
@@ -411,7 +418,7 @@ export default function SideMenu() {
         icon: item.icon,
         label: (
           <Link
-            to={item.path}
+            to={`/${item.path}`}
             style={{ fontWeight: 400 }}
             onClick={(e) => {
               if (

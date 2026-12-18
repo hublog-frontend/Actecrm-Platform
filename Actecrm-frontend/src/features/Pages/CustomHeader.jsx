@@ -767,6 +767,7 @@ Course Advisor
 
   const PAGE_TITLES = {
     "/dashboard": "Dashboard",
+    "/analytics-dashboard": "Analytics Dashboard",
     "/leads": "Leads",
     "/leads/add-lead": "Add Lead",
     "/presales": "Pre Sales",

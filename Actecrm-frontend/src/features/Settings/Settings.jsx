@@ -50,11 +50,15 @@ export default function Settings() {
 
   const [activePage, setActivePage] = useState("users");
   const [hasVisitedBranches, setHasVisitedBranches] = useState(false);
+  const [hasVisitedPageAccess, setHasVisitedPageAccess] = useState(false);
   const [hasVisitedCourses, setHasVisitedCourses] = useState(false);
 
   useEffect(() => {
     if (activePage === "branches") {
       setHasVisitedBranches(true);
+    }
+    if (activePage === "pageaccess") {
+      setHasVisitedPageAccess(true);
     }
     if (activePage === "courses") {
       setHasVisitedCourses(true);
@@ -231,18 +235,22 @@ export default function Settings() {
         (f) => f.section === "Dashboard Module",
       );
       const dashboardCustomOrder = [
-        "Score Board",
-        "Sale Performance",
-        "Post Sale Performance",
-        "User-Wise Lead Analysis",
-        "User-Wise Sales Analysis",
-        "Branch-Wise Performance",
+        "Dashboard Page",
+        "Key Performance Indicators",
+        "Daily Performance Trajectory",
+        "Pre-Sales Conversion Funnel",
         "Region-Wise Performance",
-        "Top Performing Channels",
-        "Followup Actions",
-        "Site Lead Performance",
-        "Region-wise Filter",
-        "Download Dashboard Data",
+        "Branch-Wise Performance",
+        "User-Wise Performance Chart",
+        "Lead Acquisition Mix",
+        "Collections & Payment Modes",
+        "Lead Temperature & Screening",
+        "Top Enrolled Courses",
+        "Post-Sales RA & HR Updation Lifecycle",
+        "Support Tickets",
+        "Trainer Payouts",
+        "Server Fulfillment",
+        "Top Sales & Admission Executives",
       ];
 
       const dashboardSortedArray = dashboardModule.sort(
@@ -639,7 +647,7 @@ export default function Settings() {
         </div>
       </div>
 
-      {activePage === "users" ? (
+      <div style={{ display: activePage === "users" ? "block" : "none" }}>
         <Users
           userTableLoading={userTableLoading}
           setUserTableLoading={setUserTableLoading}
@@ -647,15 +655,19 @@ export default function Settings() {
           pagination={pagination}
           setPagination={setPagination}
         />
-      ) : activePage === "pageaccess" ? (
-        <PageAccess
-          groupLoading={groupLoading}
-          setGroupLoading={setGroupLoading}
-          roleLoading={roleLoading}
-          setRoleLoading={setRoleLoading}
-        />
-      ) : (
-        ""
+      </div>
+
+      {hasVisitedPageAccess && (
+        <div
+          style={{ display: activePage === "pageaccess" ? "block" : "none" }}
+        >
+          <PageAccess
+            groupLoading={groupLoading}
+            setGroupLoading={setGroupLoading}
+            roleLoading={roleLoading}
+            setRoleLoading={setRoleLoading}
+          />
+        </div>
       )}
 
       {hasVisitedBranches && (

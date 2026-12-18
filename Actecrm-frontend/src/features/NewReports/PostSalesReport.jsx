@@ -28,6 +28,7 @@ import {
   FiUsers,
   FiActivity,
   FiArrowLeft,
+  FiBarChart2,
   FiDownload,
   FiFileText,
   FiTable,
@@ -53,6 +54,7 @@ import { CommonMessage } from "../Common/CommonMessage";
 import { exportReportPagesToPdf } from "./pdfExportHelper";
 import moment from "moment";
 import { useSelector } from "react-redux";
+import PostSalesDetailsReport from "./PostSalesDetailsReport";
 
 const RA_METRICS = [
   {
@@ -1674,6 +1676,7 @@ export default function PostSalesReport({
   const [hrActiveOnly, setHrActiveOnly] = useState(false);
 
   // Loading, refresh, and export states
+  const [activeTab, setActiveTab] = useState("summary"); // "summary" | "detailed"
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -2953,6 +2956,81 @@ export default function PostSalesReport({
         ).toFixed(1)
       : "0.0";
 
+  const handleSwitchTab = (nextTab, updatedFilters = null) => {
+    if (nextTab === "summary" && updatedFilters) {
+      const nextDates =
+        Array.isArray(updatedFilters.selectedDates) &&
+        updatedFilters.selectedDates.length === 2
+          ? updatedFilters.selectedDates
+          : selectedDates;
+      const nextDateType =
+        updatedFilters.dateType !== undefined
+          ? updatedFilters.dateType
+          : dateType;
+      const nextRegionId =
+        updatedFilters.selectedRegionId !== undefined
+          ? updatedFilters.selectedRegionId
+          : selectedRegionId;
+      const nextBranchId =
+        updatedFilters.selectedBranchId !== undefined
+          ? updatedFilters.selectedBranchId
+          : selectedBranchId;
+      const nextUsers =
+        updatedFilters.selectedUsers !== undefined
+          ? updatedFilters.selectedUsers
+          : selectedUserId;
+
+      if (updatedFilters.selectedDates) setSelectedDates(nextDates);
+      if (updatedFilters.dateType !== undefined) setDateType(nextDateType);
+      if (updatedFilters.selectedRegionId !== undefined) {
+        setSelectedRegionId(nextRegionId);
+        if (nextRegionId) {
+          getBranchesData(nextRegionId);
+        } else {
+          setFilterBranchOptions([]);
+        }
+      }
+      if (updatedFilters.selectedBranchId !== undefined) {
+        setSelectedBranchId(nextBranchId);
+      }
+      if (updatedFilters.selectedUsers !== undefined) {
+        selectedUserIdRef.current = nextUsers;
+        prevSelectedUserIdRef.current = JSON.stringify(nextUsers || []);
+        setSelectedUserId(nextUsers);
+      }
+
+      fetchPostSalesData({
+        startDate: nextDates?.[0],
+        endDate: nextDates?.[1],
+        regionId: nextRegionId,
+        branchId: nextBranchId,
+        dateType: nextDateType,
+        user_ids:
+          nextUsers && nextUsers.length >= 1
+            ? nextUsers
+            : hasAllRegionsPermission
+              ? []
+              : undefined,
+      });
+    }
+    setActiveTab(nextTab);
+  };
+
+  if (activeTab === "detailed") {
+    return (
+      <PostSalesDetailsReport
+        onBack={onBack}
+        onSwitchTab={handleSwitchTab}
+        summaryStartAndEndDate={selectedDates}
+        roleIds={roleIds}
+        initialDateType={dateType}
+        initialRegionId={selectedRegionId}
+        initialBranchId={selectedBranchId}
+        initialSelectedUsers={selectedUserId}
+      />
+    );
+  }
+
   return (
     <div className="presales_report_wrapper">
       {/* ====================================================================
@@ -3022,13 +3100,33 @@ export default function PostSalesReport({
         </div>
       </div>
 
+      {/* Main View Tabs (Summary vs Detailed) */}
+      <div className="accounts_main_tabs_bar">
+        <button
+          type="button"
+          className={`accounts_main_tab_btn ${activeTab === "summary" ? "active" : ""}`}
+          onClick={() => setActiveTab("summary")}
+        >
+          <FiBarChart2 size={15} />
+          <span>Summary</span>
+        </button>
+        <button
+          type="button"
+          className={`accounts_main_tab_btn ${activeTab === "detailed" ? "active" : ""}`}
+          onClick={() => setActiveTab("detailed")}
+        >
+          <FiFileText size={15} />
+          <span>Detailed</span>
+        </button>
+      </div>
+
       {/* ====================================================================
           2. Filters Row (Cohort Basis, Date Range, Region, Branch, User)
           ==================================================================== */}
       <Row gutter={[12, 8]} style={{ marginTop: "0px" }}>
-        <Col xs={24}>
-          <Row gutter={12} align="middle">
-            <Col xs={24} sm={24} md={8} lg={5} xl={5}>
+        <Col span={24}>
+          <Row gutter={[12, 8]} align="middle">
+            <Col flex="0 0 auto">
               <div className="postsales_datetype_box">
                 <div className="postsales_datetype_toggle">
                   <button
@@ -3049,13 +3147,7 @@ export default function PostSalesReport({
               </div>
             </Col>
 
-            <Col
-              xs={24}
-              sm={12}
-              md={8}
-              lg={downlineUsers.length < 2 ? 7 : 6}
-              xl={downlineUsers.length < 2 ? 7 : 6}
-            >
+            <Col flex="1 1 240px" style={{ maxWidth: 290 }}>
               <CommonMuiCustomDatePicker
                 label={
                   dateType === "Updated"
@@ -3074,79 +3166,77 @@ export default function PostSalesReport({
               />
             </Col>
 
-            <Col xs={24} sm={12} md={8} lg={4} xl={4}>
-              {downlineUsers.length < 2 ? null : (
-                <CommonSelectField
-                  height="33px"
-                  label="Select Region"
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={regionOptions}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setSelectedRegionId(value);
-                    setSelectedBranchId(null);
-                    prevSelectedUserIdRef.current = "[]";
-                    selectedUserIdRef.current = [];
-                    setSelectedUserId([]);
-                    fetchPostSaleUsersData({
-                      regionId: value,
-                      branchId: null,
-                    });
-                    if (value) {
-                      getBranchesData(value);
-                    } else {
-                      setFilterBranchOptions([]);
-                    }
-                  }}
-                  value={selectedRegionId}
-                  disableClearable={isRegionDisabled ? true : false}
-                  disabled={isRegionDisabled}
-                />
-              )}
-            </Col>
+            {downlineUsers.length >= 2 && (
+              <>
+                <Col flex="1 1 150px" style={{ maxWidth: 195 }}>
+                  <CommonSelectField
+                    height="33px"
+                    label="Select Region"
+                    labelMarginTop="0px"
+                    labelFontSize="11px"
+                    options={regionOptions}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setSelectedRegionId(value);
+                      setSelectedBranchId(null);
+                      prevSelectedUserIdRef.current = "[]";
+                      selectedUserIdRef.current = [];
+                      setSelectedUserId([]);
+                      fetchPostSaleUsersData({
+                        regionId: value,
+                        branchId: null,
+                      });
+                      if (value) {
+                        getBranchesData(value);
+                      } else {
+                        setFilterBranchOptions([]);
+                      }
+                    }}
+                    value={selectedRegionId}
+                    disableClearable={isRegionDisabled ? true : false}
+                    disabled={isRegionDisabled}
+                  />
+                </Col>
 
-            <Col xs={24} sm={12} md={12} lg={4} xl={4}>
-              {downlineUsers.length < 2 ? null : (
-                <CommonSelectField
-                  height="33px"
-                  label="Select Branch"
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={filterBranchOptions}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setSelectedBranchId(value);
-                    prevSelectedUserIdRef.current = "[]";
-                    selectedUserIdRef.current = [];
-                    setSelectedUserId([]);
-                    fetchPostSaleUsersData({
-                      regionId: selectedRegionId,
-                      branchId: value,
-                    });
-                  }}
-                  value={selectedBranchId}
-                  disableClearable={false}
-                  disabled={selectedRegionId == 3 ? true : false}
-                />
-              )}
-            </Col>
+                <Col flex="1 1 150px" style={{ maxWidth: 195 }}>
+                  <CommonSelectField
+                    height="33px"
+                    label="Select Branch"
+                    labelMarginTop="0px"
+                    labelFontSize="11px"
+                    options={filterBranchOptions}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setSelectedBranchId(value);
+                      prevSelectedUserIdRef.current = "[]";
+                      selectedUserIdRef.current = [];
+                      setSelectedUserId([]);
+                      fetchPostSaleUsersData({
+                        regionId: selectedRegionId,
+                        branchId: value,
+                      });
+                    }}
+                    value={selectedBranchId}
+                    disableClearable={false}
+                    disabled={selectedRegionId == 3 ? true : false}
+                  />
+                </Col>
 
-            <Col xs={24} sm={12} md={12} lg={5} xl={5}>
-              {downlineUsers.length < 2 ? null : (
-                <CommonMultiSelectField
-                  height="34px"
-                  label="Select User"
-                  labelMarginTop="1px"
-                  labelFontSize="11px"
-                  width="100%"
-                  options={postSaleUsers}
-                  onChange={handleSelectUser}
-                  onBlur={handleSelectUserBlur}
-                  value={selectedUserId}
-                />
-              )}
-            </Col>
+                <Col flex="1 1 180px" style={{ maxWidth: 240 }}>
+                  <CommonMultiSelectField
+                    height="34px"
+                    label="Select User"
+                    labelMarginTop="1px"
+                    labelFontSize="11px"
+                    width="100%"
+                    options={postSaleUsers}
+                    onChange={handleSelectUser}
+                    onBlur={handleSelectUserBlur}
+                    value={selectedUserId}
+                  />
+                </Col>
+              </>
+            )}
           </Row>
         </Col>
       </Row>

@@ -3224,7 +3224,9 @@ export default function PreSalesDetailsReport({
         width: 52,
         align: "center",
         render: (_, __, idx) => (
-          <span style={{ fontWeight: 600, color: "#64748b" }}>{idx + 1}</span>
+          <span style={{ fontWeight: 600, color: "#64748b" }}>
+            {(branchPagination.page - 1) * branchPagination.limit + idx + 1}
+          </span>
         ),
       },
       {
@@ -3373,7 +3375,11 @@ export default function PreSalesDetailsReport({
         },
       },
     ],
-    [parsedData.totals.total_leads],
+    [
+      parsedData.totals.total_leads,
+      branchPagination.page,
+      branchPagination.limit,
+    ],
   );
 
   const branchHorizontalColumns = useMemo(() => {
@@ -3385,7 +3391,9 @@ export default function PreSalesDetailsReport({
         align: "center",
         fixed: "left",
         render: (_, __, idx) => (
-          <span style={{ fontWeight: 600, color: "#64748b" }}>{idx + 1}</span>
+          <span style={{ fontWeight: 600, color: "#64748b" }}>
+            {(branchPagination.page - 1) * branchPagination.limit + idx + 1}
+          </span>
         ),
       },
       {
@@ -3491,7 +3499,13 @@ export default function PreSalesDetailsReport({
     };
 
     return [...fixedLeft, ...dateCols, fixedRight];
-  }, [matrixDates, matrixMetric, activeMetricConfig]);
+  }, [
+    matrixDates,
+    matrixMetric,
+    activeMetricConfig,
+    branchPagination.page,
+    branchPagination.limit,
+  ]);
 
   const userSummaryColumns = useMemo(
     () => [
@@ -3501,7 +3515,9 @@ export default function PreSalesDetailsReport({
         width: 52,
         align: "center",
         render: (_, __, idx) => (
-          <span style={{ fontWeight: 600, color: "#64748b" }}>{idx + 1}</span>
+          <span style={{ fontWeight: 600, color: "#64748b" }}>
+            {(userPagination.page - 1) * userPagination.limit + idx + 1}
+          </span>
         ),
       },
       {
@@ -3663,7 +3679,7 @@ export default function PreSalesDetailsReport({
         },
       },
     ],
-    [parsedData.totals.total_leads],
+    [parsedData.totals.total_leads, userPagination.page, userPagination.limit],
   );
 
   const userHorizontalColumns = useMemo(() => {
@@ -3675,7 +3691,9 @@ export default function PreSalesDetailsReport({
         align: "center",
         fixed: "left",
         render: (_, __, idx) => (
-          <span style={{ fontWeight: 600, color: "#64748b" }}>{idx + 1}</span>
+          <span style={{ fontWeight: 600, color: "#64748b" }}>
+            {(userPagination.page - 1) * userPagination.limit + idx + 1}
+          </span>
         ),
       },
       {
@@ -3812,7 +3830,13 @@ export default function PreSalesDetailsReport({
     };
 
     return [...fixedLeft, ...dateCols, fixedRight];
-  }, [matrixDates, matrixMetric, activeMetricConfig]);
+  }, [
+    matrixDates,
+    matrixMetric,
+    activeMetricConfig,
+    branchPagination.page,
+    branchPagination.limit,
+  ]);
 
   // ---------------------------------------------------------------------------
   // Exports: Excel & Paginated PDF

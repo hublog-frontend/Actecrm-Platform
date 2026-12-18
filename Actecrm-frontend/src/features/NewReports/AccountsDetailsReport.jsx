@@ -3030,7 +3030,9 @@ export default function AccountsDetailsReport({
         width: 52,
         align: "center",
         render: (_, __, idx) => (
-          <span style={{ fontWeight: 600, color: "#64748b" }}>{idx + 1}</span>
+          <span style={{ fontWeight: 600, color: "#64748b" }}>
+            {(branchPagination.page - 1) * branchPagination.limit + idx + 1}
+          </span>
         ),
       },
       {
@@ -3140,7 +3142,7 @@ export default function AccountsDetailsReport({
         ),
       },
     ],
-    [],
+    [branchPagination.page, branchPagination.limit],
   );
 
   const counsellorColumns = useMemo(
@@ -3151,7 +3153,11 @@ export default function AccountsDetailsReport({
         width: 52,
         align: "center",
         render: (_, __, idx) => (
-          <span style={{ fontWeight: 600, color: "#64748b" }}>{idx + 1}</span>
+          <span style={{ fontWeight: 600, color: "#64748b" }}>
+            {(counsellorPagination.page - 1) * counsellorPagination.limit +
+              idx +
+              1}
+          </span>
         ),
       },
       {
@@ -3286,7 +3292,7 @@ export default function AccountsDetailsReport({
         ),
       },
     ],
-    [],
+    [counsellorPagination.page, counsellorPagination.limit],
   );
 
   const activeMetricConfig = useMemo(
@@ -3308,7 +3314,9 @@ export default function AccountsDetailsReport({
                 fixed: "left",
                 render: (_, __, idx) => (
                   <span style={{ fontWeight: 600, color: "#64748b" }}>
-                    {idx + 1}
+                    {(branchPagination.page - 1) * branchPagination.limit +
+                      idx +
+                      1}
                   </span>
                 ),
               },
@@ -3342,7 +3350,10 @@ export default function AccountsDetailsReport({
                 fixed: "left",
                 render: (_, __, idx) => (
                   <span style={{ fontWeight: 600, color: "#64748b" }}>
-                    {idx + 1}
+                    {(counsellorPagination.page - 1) *
+                      counsellorPagination.limit +
+                      idx +
+                      1}
                   </span>
                 ),
               },
@@ -3499,7 +3510,14 @@ export default function AccountsDetailsReport({
 
       return [...leftCols, ...dateCols, totalCol];
     },
-    [matrixMetric, activeMetricConfig],
+    [
+      matrixMetric,
+      activeMetricConfig,
+      branchPagination.page,
+      branchPagination.limit,
+      counsellorPagination.page,
+      counsellorPagination.limit,
+    ],
   );
 
   const branchHorizontalColumns = useMemo(

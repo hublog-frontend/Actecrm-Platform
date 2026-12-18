@@ -3,6 +3,7 @@ import CommonTable from "../Common/CommonTable";
 import CommonSelectField from "../Common/CommonSelectField";
 import { useDispatch, useSelector } from "react-redux";
 import { Col, Modal, Row, Button, Tooltip } from "antd";
+import { RedoOutlined } from "@ant-design/icons";
 import { AiOutlineEdit } from "react-icons/ai";
 import {
   getBranchManagers,
@@ -432,6 +433,11 @@ export default function RegionAndBranches() {
     setEditBranchNameError("");
   };
 
+  const handleRefresh = () => {
+    fetchBranchManagers();
+    getRegionsData();
+  };
+
   return (
     <div>
       <Row>
@@ -460,6 +466,14 @@ export default function RegionAndBranches() {
           >
             Add Branch
           </button>
+          <Tooltip placement="top" title="Refresh">
+            <Button
+              className="leadmanager_refresh_button"
+              onClick={handleRefresh}
+            >
+              <RedoOutlined className="refresh_icon" spin={loading} />
+            </Button>
+          </Tooltip>
         </Col>
       </Row>
       <div

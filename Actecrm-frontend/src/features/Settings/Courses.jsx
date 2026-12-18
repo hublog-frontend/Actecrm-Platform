@@ -11,6 +11,7 @@ import {
   Drawer,
 } from "antd";
 import { CiSearch } from "react-icons/ci";
+import { RedoOutlined } from "@ant-design/icons";
 import { IoIosClose } from "react-icons/io";
 import { AiOutlineEdit } from "react-icons/ai";
 import { RiDeleteBinLine } from "react-icons/ri";
@@ -943,6 +944,29 @@ export default function Courses() {
           >
             Add Course
           </button>
+
+          <Tooltip placement="top" title="Refresh">
+            <Button
+              className="leadmanager_refresh_button"
+              onClick={() => {
+                const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+                setSearchValue("");
+                setSelectedRegionId(null);
+                setSelectedDates([
+                  PreviousAndCurrentDate[0],
+                  PreviousAndCurrentDate[1],
+                ]);
+                getCourseData(
+                  "",
+                  null,
+                  PreviousAndCurrentDate[0],
+                  PreviousAndCurrentDate[1],
+                );
+              }}
+            >
+              <RedoOutlined className="refresh_icon" spin={loading} />
+            </Button>
+          </Tooltip>
 
           {/* <button
             className="leadmanager_addleadbutton"

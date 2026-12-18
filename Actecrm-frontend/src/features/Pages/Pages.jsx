@@ -57,6 +57,7 @@ import Marketing from "../Marketing/Marketing";
 import ServerAcknowledge from "../Server/ServerAcknowledge";
 //New Reports
 import NewReports from "../NewReports/NewReports";
+import NewDashboard from "../NewDashboard/NewDashboard";
 import OnlineTestPortal from "../OnlineTest/OnlineTestPortal";
 import CandidateTestPage from "../OnlineTest/CandidateTestPage";
 import CrmUserTestPage from "../OnlineTest/CrmUserTestPage";
@@ -304,7 +305,11 @@ export default function Pages() {
           }}
         >
           <Routes>
-            <Route element={<Dashboard />} path="/dashboard" />
+            <Route element={<NewDashboard />} path="/dashboard" />
+            <Route
+              element={<Navigate to="/dashboard" replace />}
+              path="/analytics-dashboard"
+            />
             <Route
               element={<Navigate to="/leads/lead-manager" />}
               path="/leads"

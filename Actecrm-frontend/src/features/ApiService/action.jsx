@@ -2706,6 +2706,18 @@ export const getCustomersReportsCounts = async (payload) => {
   }
 };
 
+export const getCustomersDetailsReportsCounts = async (payload) => {
+  try {
+    const response = await api.post(
+      `/api/getCustomersDetailsReportsCounts`,
+      payload,
+    );
+    return response;
+  } catch (error) {
+    throw error;
+  }
+};
+
 export const getAccountsReportsCounts = async (payload) => {
   try {
     const response = await api.post(`/api/getAccountsReportsCounts`, payload);
@@ -2784,6 +2796,15 @@ export const getTicketsDetailsReportsCounts = async (payload) => {
       `/api/getTicketsDetailsReportsCounts`,
       payload,
     );
+    return response;
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const getNewDashboardData = async (payload) => {
+  try {
+    const response = await api.post(`/api/getNewDashboardData`, payload);
     return response;
   } catch (error) {
     throw error;

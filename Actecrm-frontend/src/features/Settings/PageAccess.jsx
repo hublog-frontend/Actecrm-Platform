@@ -13,6 +13,7 @@ import {
   Tag,
 } from "antd";
 import { LuShieldCheck, LuKeyRound, LuArrowRight } from "react-icons/lu";
+import { RedoOutlined } from "@ant-design/icons";
 import CommonOutlinedInput from "../Common/CommonOutlinedInput";
 import { CiSearch } from "react-icons/ci";
 import { IoIosClose } from "react-icons/io";
@@ -912,6 +913,17 @@ export default function PageAccess({
                 Add Role
               </button>
             )}
+            <Tooltip placement="top" title="Refresh">
+              <Button
+                className="leadmanager_refresh_button"
+                onClick={() => {
+                  setSearchValue("");
+                  getRolesData("");
+                }}
+              >
+                <RedoOutlined className="refresh_icon" spin={roleLoading} />
+              </Button>
+            </Tooltip>
           </Col>
         </Row>
 

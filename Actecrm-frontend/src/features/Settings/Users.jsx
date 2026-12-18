@@ -14,7 +14,7 @@ import {
   Divider,
   Tag,
 } from "antd";
-import { PlusOutlined } from "@ant-design/icons";
+import { PlusOutlined, RedoOutlined } from "@ant-design/icons";
 import CommonOutlinedInput from "../Common/CommonOutlinedInput";
 import { CiSearch } from "react-icons/ci";
 import CommonTable from "../Common/CommonTable";
@@ -1119,6 +1119,17 @@ export default function Users({
     setAssignTargetMonthEndDate(endDate);
   };
 
+  const handleRefresh = () => {
+    setSearchValue("");
+    dispatch(storeUserSearchValue(null));
+    setSelectedRegionId(null);
+    setSelectedBranchId(null);
+    setFilterBranchOptions([]);
+    setSelectedRoleIds([]);
+    prevSelectedUserIdRef.current = "[]";
+    getUsersData("", null, null, [], 1, pagination.limit);
+  };
+
   return (
     <div>
       {/* <div>
@@ -1241,6 +1252,7 @@ export default function Users({
             display: "flex",
             justifyContent: "flex-end",
             alignItems: "center",
+            gap: "12px",
           }}
         >
           {permissions.includes("Add User") && isShowAddTarget === false && (
@@ -1266,6 +1278,18 @@ export default function Users({
               Assign Target
             </button>
           )}
+
+          <Tooltip placement="top" title="Refresh">
+            <Button
+              className="leadmanager_refresh_button"
+              onClick={handleRefresh}
+            >
+              <RedoOutlined
+                className="refresh_icon"
+                spin={userTableLoading}
+              />
+            </Button>
+          </Tooltip>
         </Col>
       </Row>
       <div style={{ marginTop: "20px" }}>

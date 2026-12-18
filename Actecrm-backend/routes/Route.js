@@ -24,6 +24,7 @@ const AdmissionController = require("../controller/AdmissionController");
 const WhatsAppController = require("../controller/WhatsAppController");
 const WhatsAppPlacementController = require("../controller/WhatsAppPlacementController");
 const OnlineTestController = require("../controller/OnlineTestController");
+const NewDashboardController = require("../controller/NewDashboardController");
 router.post("/login", LoginController.login);
 
 // User start
@@ -645,6 +646,11 @@ router.post(
   "/getTicketsDetailsReportsCounts",
   verifyToken,
   ReportController.getTicketsDetailsReportsCounts,
+);
+router.post(
+  "/getNewDashboardData",
+  verifyToken,
+  NewDashboardController.getNewDashboardData,
 );
 
 router.post(
