@@ -142,8 +142,26 @@ const CustomerUpdate = forwardRef(
     const [taxTypeError, setTaxTypeError] = useState("");
     const [amount, setAmount] = useState();
     const [discountAmount, setDiscountAmount] = useState("");
+    const [nextDueDate, setNextDueDate] = useState(null);
+    const [nextDueDateError, setNextDueDateError] = useState("");
     const [paymentValidationTrigger, setPaymentValidationTrigger] =
       useState(false);
+
+    const previousBalance = parseFloat(paymentFullDetails?.balance_amount || 0);
+    const paidAmountVal = parseFloat(paymentFullDetails?.paid_amount || 0);
+    const computedTotalAmount = amount
+      ? parseFloat(amount) - (parseFloat(discountAmount) || 0)
+      : 0;
+    const newBalance = computedTotalAmount - paidAmountVal;
+    const paymentTransList = paymentFullDetails?.payment_trans || [];
+    const latestTrans =
+      paymentTransList.length > 0
+        ? paymentTransList[paymentTransList.length - 1]
+        : null;
+    const showNextDueDate =
+      Boolean(paymentFullDetails) &&
+      newBalance > 0 &&
+      (previousBalance <= 0 || !latestTrans?.next_due_date);
 
     useEffect(() => {
       setActiveKey("1");
@@ -426,6 +444,8 @@ const CustomerUpdate = forwardRef(
             (parseFloat(payment_full_details?.discount_amount) || 0),
         );
         setDiscountAmount(payment_full_details?.discount_amount || "");
+        setNextDueDate(null);
+        setNextDueDateError("");
       } catch (error) {
         setPaymentFullDetails(null);
         console.log("particular customer payment history error", error);
@@ -879,11 +899,15 @@ const CustomerUpdate = forwardRef(
       setPaymentValidationTrigger(true);
       const subTotalValidate = selectValidator(subTotal);
       const taxTypeValidate = selectValidator(taxType);
+      const nextDueDateValidate = showNextDueDate
+        ? selectValidator(nextDueDate)
+        : "";
 
       setSubTotalError(subTotalValidate);
       setTaxTypeError(taxTypeValidate);
+      setNextDueDateError(nextDueDateValidate);
 
-      if (subTotalValidate || taxTypeValidate) return;
+      if (subTotalValidate || taxTypeValidate || nextDueDateValidate) return;
 
       setUpdateButtonLoading(true);
       const gstAmount = amount - subTotal;
@@ -897,6 +921,9 @@ const CustomerUpdate = forwardRef(
         gst_amount: parseFloat(gstAmount).toFixed(2),
         discount_amount: parseFloat(discountAmount) || 0,
         total_amount: amount - (parseFloat(discountAmount) || 0),
+        ...(showNextDueDate && nextDueDate
+          ? { next_due_date: formatToBackendIST(nextDueDate) }
+          : {}),
       };
       const changedFields = {};
       if (paymentFullDetails) {
@@ -938,6 +965,17 @@ const CustomerUpdate = forwardRef(
             };
           }
         });
+
+        if (showNextDueDate && nextDueDate) {
+          const formattedDue = formatToBackendIST(nextDueDate);
+          const prevDue = latestTrans?.next_due_date || "";
+          if (String(formattedDue) !== String(prevDue)) {
+            changedFields.next_due_date = {
+              previous_value: prevDue,
+              new_value: formattedDue,
+            };
+          }
+        }
       }
 
       if (Object.keys(changedFields).length === 0) {
@@ -1043,6 +1081,8 @@ const CustomerUpdate = forwardRef(
       setTaxType("");
       setTaxTypeError("");
       setAmount();
+      setNextDueDate(null);
+      setNextDueDateError("");
       setDiscountAmount("");
     };
 
@@ -1526,7 +1566,7 @@ const CustomerUpdate = forwardRef(
       return (
         <div>
           <div className="customerupdate_maincontainer">
-            <Row gutter={12} style={{ marginTop: "8px" }}>
+            <Row gutter={[12, 16]} style={{ marginTop: "8px" }}>
               <Col xs={24} sm={24} md={24} lg={6}>
                 <CommonInputField
                   label="Fees"
@@ -1571,6 +1611,28 @@ const CustomerUpdate = forwardRef(
                   type="number"
                 />
               </Col>
+              {showNextDueDate && (
+                <Col xs={24} sm={24} md={24} lg={6}>
+                  <CommonMuiDatePicker
+                    label="Next Due Date"
+                    required={true}
+                    is_nextdue_date={true}
+                    onChange={(value) => {
+                      setNextDueDate(value);
+                      if (paymentValidationTrigger) {
+                        setNextDueDateError(selectValidator(value));
+                      }
+                    }}
+                    value={nextDueDate}
+                    error={nextDueDateError}
+                    disablePreviousDates={true}
+                    labelFontSize={"11px"}
+                    labelMarginTop={"0.5px"}
+                    iconSize={"16px"}
+                    errorFontSize={"10px"}
+                  />
+                </Col>
+              )}
             </Row>
           </div>
         </div>

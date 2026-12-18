@@ -1233,6 +1233,7 @@ const PaymentModel = {
     location,
     gst_number,
     address,
+    next_due_date,
   ) => {
     try {
       const [isIdExists] = await pool.query(
@@ -1291,16 +1292,24 @@ const PaymentModel = {
       }
 
       let balanceAmount = 0;
-      balanceAmount = total_amount - paidAmount[0].paid_amount;
-      if (balanceAmount === 0) {
-        const [latestTrans] = await pool.query(
-          `SELECT id FROM payment_trans WHERE payment_master_id = ? ORDER BY id DESC LIMIT 1`,
-          [payment_master_id],
-        );
-        await pool.query(
-          `UPDATE payment_trans SET next_due_date = ? WHERE id = ?`,
-          [null, latestTrans[0].id],
-        );
+      balanceAmount =
+        parseFloat(total_amount) - parseFloat(paidAmount[0].paid_amount || 0);
+      const [latestTrans] = await pool.query(
+        `SELECT id FROM payment_trans WHERE payment_master_id = ? ORDER BY id DESC LIMIT 1`,
+        [payment_master_id],
+      );
+      if (latestTrans.length > 0) {
+        if (balanceAmount <= 0) {
+          await pool.query(
+            `UPDATE payment_trans SET next_due_date = ? WHERE id = ?`,
+            [null, latestTrans[0].id],
+          );
+        } else if (next_due_date) {
+          await pool.query(
+            `UPDATE payment_trans SET next_due_date = ? WHERE id = ?`,
+            [next_due_date, latestTrans[0].id],
+          );
+        }
       }
       return result.affectedRows;
     } catch (error) {

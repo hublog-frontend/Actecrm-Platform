@@ -306,6 +306,7 @@ const updatePaymentMaster = async (request, response) => {
     location,
     gst_number,
     address,
+    next_due_date,
   } = request.body;
   try {
     const result = await PaymentModel.updatePaymentMaster(
@@ -321,6 +322,7 @@ const updatePaymentMaster = async (request, response) => {
       location,
       gst_number,
       address,
+      next_due_date,
     );
     return response.status(200).send({
       messages: "Payment updated successfully",

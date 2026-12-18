@@ -121,7 +121,7 @@ export default function NewReports() {
       title: "Post-Sales Report",
       permission: "Post-Sales Report",
       countKey: "postsales_total",
-      subtext: "Total Customers",
+      subtext: "Total Updated Customers",
       icon: <HiOutlineClipboardDocumentCheck />,
       theme: "postsales",
     },
