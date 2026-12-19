@@ -124,15 +124,19 @@ export default function CommonMuiMonthPicker({
               },
               /** ✅ Correct border overrides */
               "& .MuiOutlinedInput-notchedOutline": {
-                borderColor: error ? "#d32f2f" : "#b0b0b0", // default
+                borderColor: error ? "#ef4444" : "#cbd5e1", // default
               },
+              "& .MuiPickersOutlinedInput-root .MuiPickersOutlinedInput-notchedOutline":
+                {
+                  borderColor: error ? "#ef4444" : "#cbd5e1",
+                },
               "& .MuiPickersOutlinedInput-root:hover .MuiPickersOutlinedInput-notchedOutline":
                 {
-                  borderColor: error ? "#d32f2f" : "rgba(128, 128, 128, 0.712)",
+                  borderColor: error ? "#ef4444" : "#94a3b8",
                 },
               "& .MuiPickersOutlinedInput-root.Mui-focused .MuiPickersOutlinedInput-notchedOutline":
                 {
-                  borderColor: error ? "#d32f2f" : "#5b69ca !important",
+                  borderColor: error ? "#ef4444" : "#5b69ca !important",
                   borderWidth: 1,
                 },
               "& .Mui-disabled": {

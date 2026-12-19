@@ -166,6 +166,7 @@ export default function Server() {
   const [dateFilterType, setDateFilterType] = useState("");
   const [raisedDates, setRaisedDates] = useState([]);
   const [searchValue, setSearchValue] = useState("");
+  const searchTimeoutRef = useRef(null);
   const [selectedRows, setSelectedRows] = useState([]);
   const [selectedRowKeys, setSelectedRowKeys] = useState([]);
   const [regionCounts, setRegionCounts] = useState(null);
@@ -1264,16 +1265,30 @@ export default function Server() {
   };
 
   const handleSearch = (e) => {
-    setSearchValue(e.target.value);
-    setTimeout(() => {
-      setPagination({
-        page: 1,
-      });
+    const input = e.target.value;
+    setSearchValue(input);
+    setLoading(true);
+
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
+    }
+
+    if (!input) {
+      setPagination((prev) => ({ ...prev, page: 1 }));
       fetchServerRequestsData({
-        searchvalue: e.target.value,
+        searchvalue: "",
         pageNumber: 1,
       });
-    }, 300);
+      return;
+    }
+
+    searchTimeoutRef.current = setTimeout(() => {
+      setPagination((prev) => ({ ...prev, page: 1 }));
+      fetchServerRequestsData({
+        searchvalue: input,
+        pageNumber: 1,
+      });
+    }, 400);
   };
 
   const handleSelectUser = async (e) => {
@@ -1650,10 +1665,14 @@ export default function Server() {
                       <div
                         className="users_filter_closeIconContainer"
                         onClick={() => {
+                          if (searchTimeoutRef.current) {
+                            clearTimeout(searchTimeoutRef.current);
+                          }
                           setSearchValue("");
-                          setPagination({
+                          setPagination((prev) => ({
+                            ...prev,
                             page: 1,
-                          });
+                          }));
                           fetchServerRequestsData({
                             searchvalue: "",
                             pageNumber: 1,

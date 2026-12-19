@@ -1,13 +1,18 @@
 /* mui textinput field styles */
 .common_inputfield .MuiInputLabel-root {
   font-family: "Poppins", sans-serif !important;
+  color: #64748b;
   -webkit-tap-highlight-color: none;
 }
 .MuiInputBase-root.MuiOutlinedInput-root {
   font-family: "Poppins", sans-serif !important;
 }
+.common_inputfield .MuiOutlinedInput-root fieldset,
+.common_selectfield .MuiOutlinedInput-root fieldset {
+  border-color: #cbd5e1 !important;
+}
 .common_inputfield .MuiOutlinedInput-root:hover fieldset {
-  border-color: rgba(128, 128, 128, 0.712) !important;
+  border-color: #94a3b8 !important;
 }
 .common_inputfield .MuiOutlinedInput-root.Mui-focused fieldset {
   border-color: #5b69ca !important;
@@ -16,11 +21,12 @@
 .common_inputfield .MuiInputLabel-root.Mui-focused {
   color: #5b69ca !important;
 }
+.common_inputfield .MuiInputLabel-root.Mui-error,
 .common_inputfield .MuiInputLabel-root.Mui-error.Mui-focused {
-  color: #d32f2f !important;
+  color: #ef4444 !important;
 }
 .common_inputfield .MuiOutlinedInput-root.Mui-error fieldset {
-  border-color: #d32f2f !important;
+  border-color: #ef4444 !important;
 }
 .common_inputfield .MuiFormHelperText-root.Mui-error {
   position: absolute;
@@ -53,12 +59,13 @@
 
 .common_selectfield .MuiInputLabel-root {
   font-family: "Poppins", sans-serif !important;
+  color: #64748b;
 }
 .MuiInputBase-root.MuiOutlinedInput-root {
   font-family: "Poppins", sans-serif !important;
 }
 .common_selectfield .MuiOutlinedInput-root:hover fieldset {
-  border-color: rgba(128, 128, 128, 0.712) !important;
+  border-color: #94a3b8 !important;
 }
 .common_selectfield .MuiOutlinedInput-root.Mui-focused fieldset {
   border-color: #5b69ca !important;
@@ -67,11 +74,12 @@
 .common_selectfield .MuiInputLabel-root.Mui-focused {
   color: #5b69ca !important;
 }
+.common_selectfield .MuiInputLabel-root.Mui-error,
 .common_selectfield .MuiInputLabel-root.Mui-error.Mui-focused {
-  color: #d32f2f !important;
+  color: #ef4444 !important;
 }
 .common_selectfield .MuiOutlinedInput-root.Mui-error fieldset {
-  border-color: #d32f2f !important;
+  border-color: #ef4444 !important;
 }
 .common_selectfield .MuiFormHelperText-root.Mui-error {
   position: absolute;
@@ -80,6 +88,40 @@
   line-height: 1.2 !important;
   font-size: 11px !important;
   margin: 3px 14px 0 14px !important;
+}
+.common_selectfield .MuiAutocomplete-popupIndicator,
+.common_selectfield .MuiAutocomplete-popupIndicator .MuiSvgIcon-root,
+.common_selectfield .MuiSelect-icon {
+  color: #94a3b8 !important;
+  transition: color 0.2s ease;
+}
+.common_selectfield .MuiOutlinedInput-root:hover .MuiAutocomplete-popupIndicator,
+.common_selectfield .MuiOutlinedInput-root:hover .MuiAutocomplete-popupIndicator .MuiSvgIcon-root,
+.common_selectfield .MuiOutlinedInput-root:hover .MuiSelect-icon {
+  color: #64748b !important;
+}
+.common_selectfield .MuiOutlinedInput-root.Mui-focused .MuiAutocomplete-popupIndicator,
+.common_selectfield .MuiOutlinedInput-root.Mui-focused .MuiAutocomplete-popupIndicator .MuiSvgIcon-root,
+.common_selectfield .MuiOutlinedInput-root.Mui-focused .MuiSelect-icon {
+  color: #5b69ca !important;
+}
+.common_selectfield .MuiAutocomplete-clearIndicator {
+  color: #94a3b8 !important;
+}
+.common_selectfield .MuiAutocomplete-clearIndicator:hover {
+  color: #64748b !important;
+}
+
+/* mui date/time picker calendar & clock icons */
+.MuiPickersInputBase-root .MuiInputAdornment-root .MuiSvgIcon-root,
+.MuiPickersOutlinedInput-root .MuiInputAdornment-root .MuiSvgIcon-root,
+.MuiPickersOutlinedInput-root .MuiIconButton-root {
+  color: #5b69ca !important;
+}
+.MuiPickersInputBase-root.Mui-error .MuiInputAdornment-root .MuiSvgIcon-root,
+.MuiPickersOutlinedInput-root.Mui-error .MuiInputAdornment-root .MuiSvgIcon-root,
+.MuiPickersOutlinedInput-root.Mui-error .MuiIconButton-root {
+  color: #ef4444 !important;
 }
 
 /* antd datepicker styles */
@@ -417,7 +459,7 @@
 /* Trigger / Input Button */
 .common_muicustomdatepicker_daterange_button {
   position: relative !important;
-  border: 1px solid #d0d5dd !important;
+  border: 1px solid #cbd5e1 !important;
   height: 35px !important;
   padding: 0 10px !important;
   border-radius: 5px !important;
@@ -438,7 +480,7 @@
 
 .common_muicustomdatepicker_daterange_button:hover {
   background-color: #ffffff !important;
-  border-color: #a4a4a4 !important;
+  border-color: #94a3b8 !important;
   opacity: 1 !important;
 }
 
@@ -448,6 +490,7 @@
 .common_muicustomdatepicker_daterange_button.Mui-focusVisible,
 .common_muicustomdatepicker_daterange_button:active {
   background-color: #ffffff !important;
+  border-color: #5b69ca !important;
 }
 
 .common_muicustomdatepicker_daterange_button.is-disabled {
