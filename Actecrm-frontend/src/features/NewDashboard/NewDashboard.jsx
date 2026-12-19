@@ -49,6 +49,12 @@ const METRIC_THEME = {
     soft: "#eef2ff",
     isCurrency: false,
   },
+  followups: {
+    label: "Follow-up Handled",
+    color: "#f59e0b",
+    soft: "#fef3c7",
+    isCurrency: false,
+  },
   admissions: {
     label: "Joinings",
     color: "#10b981",
@@ -233,6 +239,9 @@ const buildExecutiveRows = (
         region_name: region || "-",
         branch_name: branch || "-",
         leads: 0,
+        followups: 0,
+        followupsPending: 0,
+        totalFollowups: 0,
         admissions: 0,
         totalCollection: 0,
         saleVolume: 0,
@@ -278,6 +287,21 @@ const buildExecutiveRows = (
     "leads_count",
   );
   walkNestedRegions(
+    preSalesData?.followup_leads_new?.user_leads_counts,
+    "followups",
+    "follow_up_handled",
+  );
+  walkNestedRegions(
+    preSalesData?.followup_leads_new?.user_leads_counts,
+    "followupsPending",
+    "follow_up_unhandled",
+  );
+  walkNestedRegions(
+    preSalesData?.followup_leads_new?.user_leads_counts,
+    "totalFollowups",
+    "total_followups",
+  );
+  walkNestedRegions(
     admissionsData?.region_branches_usersCounts,
     "admissions",
     "customer_count",
@@ -319,12 +343,12 @@ const buildTooltipCard = ({ title, subtitle, badge, rows = [] }) => {
   const rowsHtml = rows
     .map(
       (r) => `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:5px;">
-        <div style="display:flex;align-items:center;gap:7px;">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-top:5px;">
+        <div style="display:flex;align-items:center;gap:7px;padding-top:1px;">
           <span style="width:8px;height:8px;border-radius:50%;background:${r.color || "#6366f1"};box-shadow:0 0 8px ${r.color || "#6366f1"};flex-shrink:0;"></span>
           <span style="color:#cbd5e1;font-size:11.5px;font-weight:500;">${r.label}</span>
         </div>
-        <strong style="color:${r.valueColor || "#ffffff"};font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;">${r.value}</strong>
+        <strong style="color:${r.valueColor || "#ffffff"};font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right;line-height:1.35;">${r.value}</strong>
       </div>
     `,
     )
@@ -394,14 +418,51 @@ function DashboardSkeleton() {
   );
 }
 
-function ChartPanel({ icon, title, subtitle, extra, children, bodyStyle }) {
+function ChartPanel({
+  icon,
+  title,
+  subtitle,
+  avgBadge,
+  extra,
+  children,
+  bodyStyle,
+}) {
   return (
     <div className="nd_panel">
       <div className="nd_panel_header">
         <div className="nd_panel_title_group">
           <div className="nd_panel_icon">{icon}</div>
           <div>
-            <h3 className="nd_panel_title">{title}</h3>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                flexWrap: "wrap",
+              }}
+            >
+              <h3 className="nd_panel_title">{title}</h3>
+              {avgBadge && (
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                    padding: "2px 10px",
+                    borderRadius: 999,
+                    background:
+                      "linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%)",
+                    border: "1px solid #c7d2fe",
+                    color: "#3730a3",
+                    fontSize: "11px",
+                    fontWeight: 600,
+                    lineHeight: "18px",
+                  }}
+                >
+                  {avgBadge}
+                </span>
+              )}
+            </div>
             {subtitle && <p className="nd_panel_sub">{subtitle}</p>}
           </div>
         </div>
@@ -419,6 +480,7 @@ function MetricSwitch({ value, onChange }) {
     <div className="nd_segmented">
       {[
         { key: "leads", label: "Leads" },
+        { key: "followups", label: "Follow-ups" },
         { key: "admissions", label: "Joinings" },
         { key: "totalCollection", label: "Total Collection" },
       ].map((opt) => (
@@ -881,13 +943,39 @@ export default function NewDashboard() {
     totalLeads > 0 ? ((admissionTotal / totalLeads) * 100).toFixed(1) : "0.0";
 
   const saleVolume = Number(accounts?.sale_volume ?? 0);
+  const saleVolumeCustomerCount = useMemo(() => {
+    if (
+      accounts?.admission_total !== undefined &&
+      accounts?.admission_total !== null
+    ) {
+      return Number(accounts.admission_total) || 0;
+    }
+    const regions = accounts?.sale_volume_new?.user_customer_counts || [];
+    return regions.reduce(
+      (sum, reg) => sum + (Number(reg?.total_customer_count) || 0),
+      0,
+    );
+  }, [accounts]);
   const totalCollection = Number(
     accounts?.total_collection ?? summary?.total_collection ?? 0,
   );
-  const netCollection = Number(accounts?.collection ?? 0);
   const pendingPayment = Number(accounts?.pending_payment ?? 0);
-  const collectionRate =
-    saleVolume > 0 ? ((totalCollection / saleVolume) * 100).toFixed(1) : "0.0";
+  const totalSelectedDays =
+    selectedDates?.[0] && selectedDates?.[1]
+      ? Math.max(
+          1,
+          moment(selectedDates[1]).diff(moment(selectedDates[0]), "days") + 1,
+        )
+      : 1;
+  const avgAdmissionsPerDay = (admissionTotal / totalSelectedDays).toFixed(2);
+  const avgTotalCollection = totalCollection / totalSelectedDays;
+  const avgSaleVolumePerDay = saleVolume / totalSelectedDays;
+  const avgCollectionCustomerDenom =
+    saleVolumeCustomerCount > 0 ? saleVolumeCustomerCount : admissionTotal;
+  const avgCollectionPerCustomer =
+    avgCollectionCustomerDenom > 0
+      ? totalCollection / avgCollectionCustomerDenom
+      : 0;
 
   const raTotalActions = useMemo(
     () =>
@@ -900,6 +988,10 @@ export default function NewDashboard() {
   const hrAssigned = Number(postSales?.HR_counts?.trainer_assigned || 0);
   const hrReassigned = Number(postSales?.HR_counts?.trainer_reAssigned || 0);
   const hrTotalActions = hrAssigned + hrReassigned;
+  const avgPostSalesPerDay = (
+    (raTotalActions + hrTotalActions) /
+    totalSelectedDays
+  ).toFixed(1);
 
   const ticketRow = tickets?.statusCount?.[0] || {};
   const ticketTotal = Number(
@@ -922,6 +1014,9 @@ export default function NewDashboard() {
         regMap.set(clean, {
           name: clean,
           leads: 0,
+          followups: 0,
+          followupsPending: 0,
+          totalFollowups: 0,
           admissions: 0,
           totalCollection: 0,
           saleVolume: 0,
@@ -940,6 +1035,9 @@ export default function NewDashboard() {
           name: cleanName || `Branch ${branchId}`,
           region: regionName || "-",
           leads: 0,
+          followups: 0,
+          followupsPending: 0,
+          totalFollowups: 0,
           admissions: 0,
           totalCollection: 0,
           saleVolume: 0,
@@ -961,6 +1059,26 @@ export default function NewDashboard() {
       (reg.branches || []).forEach((br) => {
         const bEntry = ensureBranch(br.branch_id, br.branch_name, regName);
         if (bEntry) bEntry.leads += Number(br.leads_count || 0);
+      });
+    });
+
+    // Follow-up Handling from Pre-Sales followup_leads_new
+    (preSales?.followup_leads_new?.user_leads_counts || []).forEach((reg) => {
+      const regName = reg.region || reg.region_name;
+      const rEntry = ensureRegion(regName);
+      if (rEntry) {
+        rEntry.followups += Number(reg.follow_up_handled || 0);
+        rEntry.followupsPending += Number(reg.follow_up_unhandled || 0);
+        rEntry.totalFollowups += Number(reg.total_followups || 0);
+      }
+
+      (reg.branches || []).forEach((br) => {
+        const bEntry = ensureBranch(br.branch_id, br.branch_name, regName);
+        if (bEntry) {
+          bEntry.followups += Number(br.follow_up_handled || 0);
+          bEntry.followupsPending += Number(br.follow_up_unhandled || 0);
+          bEntry.totalFollowups += Number(br.total_followups || 0);
+        }
       });
     });
 
@@ -1009,7 +1127,12 @@ export default function NewDashboard() {
     });
 
     const filteredBranches = [...brMap.values()].filter(
-      (b) => b.leads > 0 || b.admissions > 0 || b.totalCollection > 0,
+      (b) =>
+        b.leads > 0 ||
+        b.followups > 0 ||
+        b.totalFollowups > 0 ||
+        b.admissions > 0 ||
+        b.totalCollection > 0,
     );
 
     return { regionRows: orderedRegions, branchRows: filteredBranches };
@@ -1051,15 +1174,24 @@ export default function NewDashboard() {
         Number(r?.total_collection_new?.total || 0),
       );
       const categories = rows.map((r) => moment(r.date).format("DD MMM"));
+      const collectionVals = rows.map((r) =>
+        Math.round(Number(r?.total_collection_new?.total || 0)),
+      );
+      const avgCollection =
+        collectionVals.length > 0
+          ? Math.round(
+              collectionVals.reduce((s, v) => s + v, 0) / collectionVals.length,
+            )
+          : 0;
       return {
         empty: rows.length === 0,
+        avgSummary:
+          rows.length > 0 ? `Avg ${formatINRCompact(avgCollection)}/day` : null,
         series: [
           {
             name: "Total Collection",
             type: "area",
-            data: rows.map((r) =>
-              Math.round(Number(r?.total_collection_new?.total || 0)),
-            ),
+            data: collectionVals,
           },
         ],
         options: {
@@ -1141,18 +1273,36 @@ export default function NewDashboard() {
         Number(r?.bucket_counts?.joinings || 0),
     );
     const categories = rows.map((r) => moment(r.date).format("DD MMM"));
+    const leadVals = rows.map((r) => Number(r?.bucket_counts?.all || 0));
+    const joiningVals = rows.map((r) =>
+      Number(r?.bucket_counts?.joinings || 0),
+    );
+    const avgLeads =
+      leadVals.length > 0
+        ? (leadVals.reduce((s, v) => s + v, 0) / leadVals.length).toFixed(1)
+        : "0.0";
+    const avgJoinings =
+      joiningVals.length > 0
+        ? (joiningVals.reduce((s, v) => s + v, 0) / joiningVals.length).toFixed(
+            1,
+          )
+        : "0.0";
     return {
       empty: rows.length === 0,
+      avgSummary:
+        rows.length > 0
+          ? `Avg ${avgLeads} leads/day • ${avgJoinings} joinings/day`
+          : null,
       series: [
         {
           name: "All Leads",
           type: "area",
-          data: rows.map((r) => Number(r?.bucket_counts?.all || 0)),
+          data: leadVals,
         },
         {
           name: "Joinings",
           type: "line",
-          data: rows.map((r) => Number(r?.bucket_counts?.joinings || 0)),
+          data: joiningVals,
         },
       ],
       options: {
@@ -1305,35 +1455,71 @@ export default function NewDashboard() {
   // Region-Wise Interactive Bar Chart (Switchable Leads | Joinings | Collection)
   const regionChart = useMemo(() => {
     const theme = METRIC_THEME[regionMetric];
+    const isFollowupMode = regionMetric === "followups";
     const items = regionRows.map((r) => ({
       ...r,
       activeVal:
         regionMetric === "totalCollection"
           ? Math.round(r.totalCollection)
-          : r[regionMetric],
+          : isFollowupMode
+            ? r.totalFollowups
+            : r[regionMetric],
     }));
+
+    const regionAvg =
+      items.length > 0
+        ? items.reduce((s, r) => s + Number(r.activeVal || 0), 0) / items.length
+        : 0;
 
     return {
       empty: items.length === 0,
+      avgText: theme.isCurrency
+        ? `Region Avg: ${formatINRCompact(regionAvg)}`
+        : isFollowupMode
+          ? `Region Avg: ${regionAvg.toFixed(1)} (${(regionAvg / totalSelectedDays).toFixed(1)}/day)`
+          : `Region Avg: ${regionAvg.toFixed(1)}`,
       items,
-      series: [{ name: theme.label, data: items.map((i) => i.activeVal) }],
+      series: isFollowupMode
+        ? [
+            { name: "Handled", data: items.map((i) => i.followups) },
+            { name: "Pending", data: items.map((i) => i.followupsPending) },
+          ]
+        : [{ name: theme.label, data: items.map((i) => i.activeVal) }],
       options: {
         chart: {
           type: "bar",
+          stacked: isFollowupMode,
           toolbar: { show: false },
           fontFamily: FONT_FAMILY,
         },
         plotOptions: {
           bar: {
             columnWidth: "44%",
-            distributed: true,
-            borderRadius: 8,
-            dataLabels: { position: "top" },
+            distributed: !isFollowupMode,
+            borderRadius: 6,
+            borderRadiusApplication: "end",
+            borderRadiusWhenStacked: "last",
+            dataLabels: isFollowupMode
+              ? {
+                  total: {
+                    enabled: true,
+                    offsetY: -6,
+                    style: {
+                      fontSize: "11.5px",
+                      fontWeight: 700,
+                      color: "#0f172a",
+                      fontFamily: FONT_FAMILY,
+                    },
+                  },
+                }
+              : { position: "top" },
           },
         },
-        colors: items.map((r) => REGION_PALETTE[r.name] || theme.color),
+        colors: isFollowupMode
+          ? ["#10b981", "#f43f5e"]
+          : items.map((r) => REGION_PALETTE[r.name] || theme.color),
         dataLabels: {
-          enabled: true,
+          enabled: !isFollowupMode,
           offsetY: -20,
           style: {
             fontSize: "11.5px",
@@ -1369,7 +1555,13 @@ export default function NewDashboard() {
           },
         },
         grid: { borderColor: "#f1f5f9", strokeDashArray: 4 },
-        legend: { show: false },
+        legend: {
+          show: isFollowupMode,
+          position: "top",
+          horizontalAlign: "left",
+          fontSize: "12px",
+          fontFamily: FONT_FAMILY,
+        },
         tooltip: {
           custom: ({ dataPointIndex }) => {
             const r = items[dataPointIndex];
@@ -1382,18 +1574,24 @@ export default function NewDashboard() {
               rows: [
                 {
                   label: "Leads",
-                  value: formatCount(r.leads),
+                  value: `${formatCount(r.leads)} (${(r.leads / totalSelectedDays).toFixed(1)}/d)`,
                   color: "#818cf8",
                 },
                 {
+                  label: "Follow-ups",
+                  value: `Total: ${formatCount(r.totalFollowups)}, H: ${formatCount(r.followups)}<br/>P: ${formatCount(r.followupsPending)}, Hnd Avg: ${(r.followups / totalSelectedDays).toFixed(1)}/d`,
+                  color: "#fbbf24",
+                  valueColor: "#fbbf24",
+                },
+                {
                   label: "Joinings",
-                  value: formatCount(r.admissions),
+                  value: `${formatCount(r.admissions)} (${(r.admissions / totalSelectedDays).toFixed(1)}/d)`,
                   color: "#34d399",
                   valueColor: "#34d399",
                 },
                 {
                   label: "Total Collection",
-                  value: formatINRFull(r.totalCollection),
+                  value: `${formatINRFull(r.totalCollection)} (${formatINRCompact(r.totalCollection / totalSelectedDays)}/d)`,
                   color: "#38bdf8",
                   valueColor: "#38bdf8",
                 },
@@ -1403,29 +1601,49 @@ export default function NewDashboard() {
         },
       },
     };
-  }, [regionRows, regionMetric]);
+  }, [regionRows, regionMetric, totalSelectedDays]);
 
   // Branch-Wise Interactive Bar Chart (Switchable Leads | Joinings | Collection)
   const branchChart = useMemo(() => {
     const theme = METRIC_THEME[branchMetric];
+    const isFollowupMode = branchMetric === "followups";
     const sorted = [...branchRows]
       .map((b) => ({
         ...b,
         activeVal:
           branchMetric === "totalCollection"
             ? Math.round(b.totalCollection)
-            : b[branchMetric],
+            : isFollowupMode
+              ? b.totalFollowups
+              : b[branchMetric],
       }))
       .sort((a, b) => b.activeVal - a.activeVal)
       .slice(0, 12);
 
+    const branchAvg =
+      sorted.length > 0
+        ? sorted.reduce((s, b) => s + Number(b.activeVal || 0), 0) /
+          sorted.length
+        : 0;
+
     return {
       empty: sorted.length === 0,
+      avgText: theme.isCurrency
+        ? `Branch Avg: ${formatINRCompact(branchAvg)}`
+        : isFollowupMode
+          ? `Branch Avg: ${branchAvg.toFixed(1)} (${(branchAvg / totalSelectedDays).toFixed(1)}/day)`
+          : `Branch Avg: ${branchAvg.toFixed(1)}`,
       height: Math.max(340, sorted.length * 42),
-      series: [{ name: theme.label, data: sorted.map((b) => b.activeVal) }],
+      series: isFollowupMode
+        ? [
+            { name: "Handled", data: sorted.map((b) => b.followups) },
+            { name: "Pending", data: sorted.map((b) => b.followupsPending) },
+          ]
+        : [{ name: theme.label, data: sorted.map((b) => b.activeVal) }],
       options: {
         chart: {
           type: "bar",
+          stacked: isFollowupMode,
           toolbar: { show: false },
           fontFamily: FONT_FAMILY,
         },
@@ -1433,15 +1651,37 @@ export default function NewDashboard() {
           bar: {
             horizontal: true,
             borderRadius: 6,
+            borderRadiusApplication: "end",
+            borderRadiusWhenStacked: "last",
             barHeight: "50%",
-            dataLabels: {
-              position: "top",
-            },
+            dataLabels: isFollowupMode
+              ? {
+                  total: {
+                    enabled: true,
+                    offsetX: 6,
+                    style: {
+                      fontSize: "11px",
+                      fontWeight: 600,
+                      color: "#0f172a",
+                      fontFamily: FONT_FAMILY,
+                    },
+                  },
+                }
+              : {
+                  position: "top",
+                },
           },
         },
-        colors: [theme.color],
+        colors: isFollowupMode ? ["#10b981", "#f43f5e"] : [theme.color],
+        legend: {
+          show: isFollowupMode,
+          position: "top",
+          horizontalAlign: "left",
+          fontSize: "12px",
+          fontFamily: FONT_FAMILY,
+        },
         dataLabels: {
-          enabled: true,
+          enabled: !isFollowupMode,
           textAnchor: "start",
           offsetX: 8,
           style: {
@@ -1492,18 +1732,24 @@ export default function NewDashboard() {
               rows: [
                 {
                   label: "Leads",
-                  value: formatCount(b.leads),
+                  value: `${formatCount(b.leads)} (${(b.leads / totalSelectedDays).toFixed(1)}/d)`,
                   color: "#818cf8",
                 },
                 {
+                  label: "Follow-ups",
+                  value: `Total: ${formatCount(b.totalFollowups)}, H: ${formatCount(b.followups)}<br/>P: ${formatCount(b.followupsPending)}, Hnd Avg: ${(b.followups / totalSelectedDays).toFixed(1)}/d`,
+                  color: "#fbbf24",
+                  valueColor: "#fbbf24",
+                },
+                {
                   label: "Joinings",
-                  value: formatCount(b.admissions),
+                  value: `${formatCount(b.admissions)} (${(b.admissions / totalSelectedDays).toFixed(1)}/d)`,
                   color: "#34d399",
                   valueColor: "#34d399",
                 },
                 {
                   label: "Total Collection",
-                  value: formatINRFull(b.totalCollection),
+                  value: `${formatINRFull(b.totalCollection)} (${formatINRCompact(b.totalCollection / totalSelectedDays)}/d)`,
                   color: "#38bdf8",
                   valueColor: "#38bdf8",
                 },
@@ -1513,7 +1759,7 @@ export default function NewDashboard() {
         },
       },
     };
-  }, [branchRows, branchMetric]);
+  }, [branchRows, branchMetric, totalSelectedDays]);
 
   // User-Wise Interactive Horizontal Bar Chart (All Ranked Users + Highlighted Selected Positions)
   const userChart = useMemo(() => {
@@ -1526,13 +1772,16 @@ export default function NewDashboard() {
         ? peerExecutiveRows
         : executiveRows;
 
+    const isFollowupMode = userMetric === "followups";
     const rankedAll = [...sourceRows]
       .map((u) => ({
         ...u,
         activeVal:
           userMetric === "totalCollection"
             ? Math.round(u.totalCollection)
-            : u[userMetric],
+            : isFollowupMode
+              ? u.totalFollowups
+              : u[userMetric],
       }))
       .sort((a, b) => b.activeVal - a.activeVal)
       .map((u, idx) => ({
@@ -1545,35 +1794,72 @@ export default function NewDashboard() {
       ? rankedAll.filter((u) => u.isSelected)
       : [];
 
+    const userAvg =
+      rankedAll.length > 0
+        ? rankedAll.reduce((s, u) => s + Number(u.activeVal || 0), 0) /
+          rankedAll.length
+        : 0;
+
     return {
       empty: rankedAll.length === 0,
+      avgText: theme.isCurrency
+        ? `Team Avg: ${formatINRCompact(userAvg)} / exec`
+        : isFollowupMode
+          ? `Team Avg: ${userAvg.toFixed(1)} / exec (${(userAvg / totalSelectedDays).toFixed(1)}/day)`
+          : `Team Avg: ${userAvg.toFixed(1)} / exec`,
       totalActiveCount: rankedAll.length,
       selectedPositions,
       hasSelected,
       height: Math.max(340, rankedAll.length * 40),
-      series: [{ name: theme.label, data: rankedAll.map((u) => u.activeVal) }],
+      series: isFollowupMode
+        ? [
+            { name: "Handled", data: rankedAll.map((u) => u.followups) },
+            {
+              name: "Pending",
+              data: rankedAll.map((u) => u.followupsPending),
+            },
+          ]
+        : [{ name: theme.label, data: rankedAll.map((u) => u.activeVal) }],
       options: {
         chart: {
           type: "bar",
+          stacked: isFollowupMode,
           toolbar: { show: false },
           fontFamily: FONT_FAMILY,
         },
         plotOptions: {
           bar: {
             horizontal: true,
-            distributed: true,
+            distributed: !isFollowupMode,
             borderRadius: 6,
+            borderRadiusApplication: "end",
+            borderRadiusWhenStacked: "last",
             barHeight: "50%",
-            dataLabels: {
-              position: "top",
-            },
+            dataLabels: isFollowupMode
+              ? {
+                  total: {
+                    enabled: true,
+                    offsetX: 6,
+                    style: {
+                      fontSize: "11px",
+                      fontWeight: 600,
+                      color: "#0f172a",
+                      fontFamily: FONT_FAMILY,
+                    },
+                  },
+                }
+              : {
+                  position: "top",
+                },
           },
         },
-        colors: hasSelected
-          ? rankedAll.map((u) => (u.isSelected ? "#f59e0b" : "#cbd5e1"))
-          : rankedAll.map(() => theme.color),
+        colors: isFollowupMode
+          ? ["#10b981", "#f43f5e"]
+          : hasSelected
+            ? rankedAll.map((u) => (u.isSelected ? "#f59e0b" : "#cbd5e1"))
+            : rankedAll.map(() => theme.color),
         dataLabels: {
-          enabled: true,
+          enabled: !isFollowupMode,
           textAnchor: "start",
           offsetX: 8,
           style: {
@@ -1613,7 +1899,13 @@ export default function NewDashboard() {
           },
         },
         grid: { borderColor: "#f1f5f9", strokeDashArray: 4 },
-        legend: { show: false },
+        legend: {
+          show: isFollowupMode,
+          position: "top",
+          horizontalAlign: "left",
+          fontSize: "12px",
+          fontFamily: FONT_FAMILY,
+        },
         tooltip: {
           custom: ({ dataPointIndex }) => {
             const u = rankedAll[dataPointIndex];
@@ -1625,18 +1917,24 @@ export default function NewDashboard() {
               rows: [
                 {
                   label: "Total Leads",
-                  value: formatCount(u.leads),
+                  value: `${formatCount(u.leads)} (${(u.leads / totalSelectedDays).toFixed(1)}/d)`,
                   color: "#818cf8",
                 },
                 {
+                  label: "Follow-ups",
+                  value: `Total: ${formatCount(u.totalFollowups)}, H: ${formatCount(u.followups)}<br/>P: ${formatCount(u.followupsPending)}, Hnd Avg: ${(u.followups / totalSelectedDays).toFixed(1)}/d`,
+                  color: "#fbbf24",
+                  valueColor: "#fbbf24",
+                },
+                {
                   label: "Admissions",
-                  value: `${formatCount(u.admissions)} (${u.convRate}%)`,
+                  value: `${formatCount(u.admissions)} (${(u.admissions / totalSelectedDays).toFixed(1)}/d • ${u.convRate}%)`,
                   color: "#34d399",
                   valueColor: "#34d399",
                 },
                 {
                   label: "Total Collection",
-                  value: formatINRFull(u.totalCollection),
+                  value: `${formatINRFull(u.totalCollection)} (${formatINRCompact(u.totalCollection / totalSelectedDays)}/d)`,
                   color: "#38bdf8",
                   valueColor: "#38bdf8",
                 },
@@ -2031,7 +2329,62 @@ export default function NewDashboard() {
       width: 120,
       align: "right",
       sorter: (a, b) => a.leads - b.leads,
-      render: (val) => <strong>{formatCount(val)}</strong>,
+      render: (val) => (
+        <div style={{ lineHeight: 1.25 }}>
+          <strong>{formatCount(val)}</strong>
+          <div style={{ fontSize: 10.5, color: "#64748b" }}>
+            {(Number(val || 0) / totalSelectedDays).toFixed(1)}/day
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: "Follow-ups",
+      dataIndex: "followups",
+      key: "followups",
+      width: 150,
+      align: "right",
+      sorter: (a, b) => a.followups - b.followups,
+      render: (val, rec) => {
+        const total = Number(rec.totalFollowups || 0);
+        const handled = Number(val || 0);
+        const handledPct =
+          total > 0 ? Math.min(100, (handled / total) * 100) : 0;
+        return (
+          <div style={{ lineHeight: 1.25 }}>
+            <div>
+              <strong style={{ color: "#059669" }}>
+                {formatCount(handled)}
+              </strong>
+              <span style={{ fontSize: 11, color: "#64748b" }}>
+                {" "}
+                / {formatCount(total)}
+              </span>
+            </div>
+            <div
+              style={{
+                display: "flex",
+                height: 4,
+                borderRadius: 999,
+                overflow: "hidden",
+                background: total > 0 ? "#f43f5e" : "#e2e8f0",
+                margin: "3px 0",
+              }}
+            >
+              <div
+                style={{
+                  width: `${handledPct}%`,
+                  background: "#10b981",
+                }}
+              />
+            </div>
+            <div style={{ fontSize: 10.5, color: "#64748b" }}>
+              Pend {formatCount(rec.followupsPending)} •{" "}
+              {(handled / totalSelectedDays).toFixed(1)}/day
+            </div>
+          </div>
+        );
+      },
     },
     {
       title: "Admissions",
@@ -2041,9 +2394,14 @@ export default function NewDashboard() {
       align: "right",
       sorter: (a, b) => a.admissions - b.admissions,
       render: (val) => (
-        <span style={{ fontWeight: 700, color: "#059669" }}>
-          {formatCount(val)}
-        </span>
+        <div style={{ lineHeight: 1.25 }}>
+          <span style={{ fontWeight: 700, color: "#059669" }}>
+            {formatCount(val)}
+          </span>
+          <div style={{ fontSize: 10.5, color: "#64748b" }}>
+            {(Number(val || 0) / totalSelectedDays).toFixed(1)}/day
+          </div>
+        </div>
       ),
     },
     {
@@ -2088,9 +2446,14 @@ export default function NewDashboard() {
       sorter: (a, b) => a.totalCollection - b.totalCollection,
       render: (val) => (
         <Tooltip title={formatINRFull(val)}>
-          <span style={{ fontWeight: 700, color: "#0284c7" }}>
-            {formatINRFull(val)}
-          </span>
+          <div style={{ lineHeight: 1.25 }}>
+            <span style={{ fontWeight: 700, color: "#0284c7" }}>
+              {formatINRFull(val)}
+            </span>
+            <div style={{ fontSize: 10.5, color: "#64748b" }}>
+              {formatINRCompact(Number(val || 0) / totalSelectedDays)}/day
+            </div>
+          </div>
         </Tooltip>
       ),
     },
@@ -2288,7 +2651,9 @@ export default function NewDashboard() {
               <button
                 type="button"
                 className="nd_reports_link_btn"
-                onClick={() => navigate("/reports")}
+                onClick={() =>
+                  window.open("/reports", "_blank", "noopener,noreferrer")
+                }
               >
                 <span>Detailed Reports</span>
                 <FiArrowUpRight size={14} />
@@ -2378,7 +2743,8 @@ export default function NewDashboard() {
                     </span>
                     <span>
                       On {formatCount(onlineAdmissions)} • Cls{" "}
-                      {formatCount(classroomAdmissions)}
+                      {formatCount(classroomAdmissions)} • {avgAdmissionsPerDay}
+                      /day
                     </span>
                   </div>
                 </div>
@@ -2403,9 +2769,13 @@ export default function NewDashboard() {
                   </div>
                   <div className="nd_kpi_footer">
                     <span className="nd_kpi_badge">
-                      {collectionRate}% of Sale
+                      Avg {formatINRCompact(avgTotalCollection)}/day
                     </span>
-                    <span>Net {formatINRCompact(netCollection)}</span>
+                    {avgCollectionPerCustomer > 0 && (
+                      <span>
+                        {formatINRCompact(avgCollectionPerCustomer)}/cust
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -2429,9 +2799,10 @@ export default function NewDashboard() {
                   </div>
                   <div className="nd_kpi_footer">
                     <span className="nd_kpi_badge">
-                      Pending {formatINRCompact(pendingPayment)}
+                      {formatCount(saleVolumeCustomerCount)}{" "}
+                      {saleVolumeCustomerCount === 1 ? "Customer" : "Customers"}
                     </span>
-                    <span>Gross billings</span>
+                    <span>Avg {formatINRCompact(avgSaleVolumePerDay)}/day</span>
                   </div>
                 </div>
 
@@ -2461,7 +2832,10 @@ export default function NewDashboard() {
                     <span className="nd_kpi_badge">
                       RA {formatCount(raTotalActions)}
                     </span>
-                    <span>HR {formatCount(hrTotalActions)} updates</span>
+                    <span>
+                      HR {formatCount(hrTotalActions)} • {avgPostSalesPerDay}
+                      /day
+                    </span>
                   </div>
                 </div>
               </div>
@@ -2481,6 +2855,7 @@ export default function NewDashboard() {
                     <ChartPanel
                       icon={<FiTrendingUp />}
                       title="Daily Performance Trajectory"
+                      avgBadge={activeTrendConfig.avgSummary}
                       subtitle="Dual-scale daily trend showing volume alongside conversions"
                       extra={
                         <div className="nd_segmented">
@@ -2613,6 +2988,7 @@ export default function NewDashboard() {
                     <ChartPanel
                       icon={<FiGlobe />}
                       title="Region-Wise Performance"
+                      avgBadge={regionChart.avgText}
                       subtitle="Hub, Chennai & Bangalore across Leads, Joinings & Total Collection"
                       extra={
                         <MetricSwitch
@@ -2654,6 +3030,21 @@ export default function NewDashboard() {
                                     <strong>{formatCount(r.leads)}</strong>
                                   </div>
                                   <div>
+                                    Follow-ups:{" "}
+                                    <strong style={{ color: "#d97706" }}>
+                                      {formatCount(r.followups)}
+                                    </strong>
+                                    /{formatCount(r.totalFollowups)}{" "}
+                                    <span
+                                      style={{
+                                        color: "#64748b",
+                                        fontSize: 10.5,
+                                      }}
+                                    >
+                                      (Pend {formatCount(r.followupsPending)})
+                                    </span>
+                                  </div>
+                                  <div>
                                     Joinings:{" "}
                                     <strong style={{ color: "#059669" }}>
                                       {formatCount(r.admissions)}
@@ -2680,6 +3071,7 @@ export default function NewDashboard() {
                     <ChartPanel
                       icon={<FiMapPin />}
                       title="Branch-Wise Performance"
+                      avgBadge={branchChart.avgText}
                       subtitle="Top branches ranked by Leads, Joinings & Total Collection"
                       extra={
                         <MetricSwitch
