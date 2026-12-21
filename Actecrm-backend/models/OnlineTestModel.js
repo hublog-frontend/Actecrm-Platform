@@ -99,7 +99,6 @@ const OnlineTestModel = {
     };
 
     const attemptDateCond = buildDateClause("COALESCE(submitted_at, started_at)");
-    const paperDateCond = buildDateClause("created_at");
 
     if (!authCtx.canManage) {
       const [[availStats]] = await pool.query(`
@@ -143,9 +142,7 @@ const OnlineTestModel = {
           COUNT(*) AS total_papers,
           SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END) AS published_papers,
           SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) AS draft_papers
-        FROM test_papers
-        WHERE 1=1${paperDateCond.sql}`,
-        paperDateCond.params,
+        FROM test_papers`,
       ),
       pool.query(
         `SELECT

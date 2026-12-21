@@ -8,6 +8,8 @@ import {
   FiArrowUpRight,
   FiAward,
   FiBarChart2,
+  FiChevronDown,
+  FiChevronUp,
   FiCreditCard,
   FiGlobe,
   FiLayers,
@@ -663,6 +665,7 @@ export default function NewDashboard() {
   const [regionMetric, setRegionMetric] = useState("leads");
   const [branchMetric, setBranchMetric] = useState("leads");
   const [userMetric, setUserMetric] = useState("leads");
+  const [showAllUsers, setShowAllUsers] = useState(false);
   const [mixMode, setMixMode] = useState("source");
   const [peerExecutiveRows, setPeerExecutiveRows] = useState([]);
   const [courseMode, setCourseMode] = useState("overall");
@@ -1790,6 +1793,10 @@ export default function NewDashboard() {
         isSelected: selectedSet.has(String(u.user_id)),
       }));
 
+    const visibleRows = showAllUsers ? rankedAll : rankedAll.slice(0, 15);
+    const hasMore = rankedAll.length > 15;
+    const remainingCount = Math.max(0, rankedAll.length - 15);
+
     const selectedPositions = hasSelected
       ? rankedAll.filter((u) => u.isSelected)
       : [];
@@ -1802,6 +1809,8 @@ export default function NewDashboard() {
 
     return {
       empty: rankedAll.length === 0,
+      hasMore,
+      remainingCount,
       avgText: theme.isCurrency
         ? `Team Avg: ${formatINRCompact(userAvg)} / exec`
         : isFollowupMode
@@ -1810,16 +1819,16 @@ export default function NewDashboard() {
       totalActiveCount: rankedAll.length,
       selectedPositions,
       hasSelected,
-      height: Math.max(340, rankedAll.length * 40),
+      height: Math.max(340, visibleRows.length * 40),
       series: isFollowupMode
         ? [
-            { name: "Handled", data: rankedAll.map((u) => u.followups) },
+            { name: "Handled", data: visibleRows.map((u) => u.followups) },
             {
               name: "Pending",
-              data: rankedAll.map((u) => u.followupsPending),
+              data: visibleRows.map((u) => u.followupsPending),
             },
           ]
-        : [{ name: theme.label, data: rankedAll.map((u) => u.activeVal) }],
+        : [{ name: theme.label, data: visibleRows.map((u) => u.activeVal) }],
       options: {
         chart: {
           type: "bar",
@@ -1856,8 +1865,8 @@ export default function NewDashboard() {
         colors: isFollowupMode
           ? ["#10b981", "#f43f5e"]
           : hasSelected
-            ? rankedAll.map((u) => (u.isSelected ? "#f59e0b" : "#cbd5e1"))
-            : rankedAll.map(() => theme.color),
+            ? visibleRows.map((u) => (u.isSelected ? "#f59e0b" : "#cbd5e1"))
+            : visibleRows.map(() => theme.color),
         dataLabels: {
           enabled: !isFollowupMode,
           textAnchor: "start",
@@ -1872,7 +1881,7 @@ export default function NewDashboard() {
             theme.isCurrency ? formatINRCompact(val) : formatCount(val),
         },
         xaxis: {
-          categories: rankedAll.map((u) => `#${u.rank} ${u.user_name}`),
+          categories: visibleRows.map((u) => `#${u.rank} ${u.user_name}`),
           labels: {
             style: {
               fontSize: "11px",
@@ -1890,7 +1899,7 @@ export default function NewDashboard() {
             style: {
               fontSize: "11.5px",
               fontWeight: 600,
-              colors: rankedAll.map((u) =>
+              colors: visibleRows.map((u) =>
                 hasSelected && u.isSelected ? "#b45309" : "#334155",
               ),
               fontFamily: FONT_FAMILY,
@@ -1908,7 +1917,7 @@ export default function NewDashboard() {
         },
         tooltip: {
           custom: ({ dataPointIndex }) => {
-            const u = rankedAll[dataPointIndex];
+            const u = visibleRows[dataPointIndex];
             if (!u) return "";
             return buildTooltipCard({
               title: `#${u.rank} ${u.user_name}`,
@@ -1949,7 +1958,7 @@ export default function NewDashboard() {
         },
       },
     };
-  }, [executiveRows, peerExecutiveRows, selectedUserIds, userMetric]);
+  }, [executiveRows, peerExecutiveRows, selectedUserIds, userMetric, showAllUsers]);
 
   // Improved Donut Builder for Source & Payments
   const buildDonutConfig = (items, totalLabel, formatter, isCurrency) => {
@@ -3007,58 +3016,88 @@ export default function NewDashboard() {
                             series={regionChart.series}
                             options={regionChart.options}
                           />
-                          <div className="nd_micro_grid">
-                            {regionChart.items.map((r) => (
-                              <div className="nd_micro_box" key={r.name}>
+                          <div className="nd_region_summary_grid">
+                            {regionChart.items.map((r) => {
+                              const accent =
+                                REGION_PALETTE[r.name] || "#475569";
+                              return (
                                 <div
-                                  className="nd_micro_label"
-                                  style={{
-                                    color: REGION_PALETTE[r.name] || "#475569",
-                                  }}
+                                  className="nd_region_card"
+                                  key={r.name}
+                                  style={{ "--region-accent": accent }}
                                 >
-                                  {r.name}
-                                </div>
-                                <div
-                                  style={{
-                                    fontSize: 11.5,
-                                    color: "#334155",
-                                    marginTop: 3,
-                                  }}
-                                >
-                                  <div>
-                                    Leads:{" "}
-                                    <strong>{formatCount(r.leads)}</strong>
-                                  </div>
-                                  <div>
-                                    Follow-ups:{" "}
-                                    <strong style={{ color: "#d97706" }}>
-                                      {formatCount(r.followups)}
-                                    </strong>
-                                    /{formatCount(r.totalFollowups)}{" "}
+                                  <div className="nd_region_card_header">
+                                    <span className="nd_region_dot" />
                                     <span
-                                      style={{
-                                        color: "#64748b",
-                                        fontSize: 10.5,
-                                      }}
+                                      className="nd_region_name"
+                                      style={{ color: accent }}
                                     >
-                                      (Pend {formatCount(r.followupsPending)})
+                                      {r.name}
                                     </span>
                                   </div>
-                                  <div>
-                                    Joinings:{" "}
-                                    <strong style={{ color: "#059669" }}>
-                                      {formatCount(r.admissions)}
-                                    </strong>
-                                  </div>
-                                  <div>
-                                    Total Coll:{" "}
-                                    <strong style={{ color: "#0284c7" }}>
-                                      {formatINRCompact(r.totalCollection)}
-                                    </strong>
+                                  <div className="nd_region_rows">
+                                    <div className="nd_region_row">
+                                      <span className="nd_region_row_label">
+                                        Leads
+                                      </span>
+                                      <span className="nd_region_row_val">
+                                        {formatCount(r.leads)}
+                                      </span>
+                                    </div>
+                                    <div className="nd_region_row nd_region_row_fu">
+                                      <span className="nd_region_row_label">
+                                        Follow-ups
+                                      </span>
+                                      <div className="nd_region_fu_col">
+                                        <span className="nd_region_row_val">
+                                          <span>
+                                            <span style={{ color: "#d97706" }}>
+                                              {formatCount(r.followups)}
+                                            </span>
+                                            <span
+                                              style={{
+                                                color: "#94a3b8",
+                                                fontWeight: 500,
+                                              }}
+                                            >
+                                              /{formatCount(r.totalFollowups)}
+                                            </span>
+                                          </span>
+                                        </span>
+                                        <span
+                                          className="nd_region_pend_pill"
+                                          title={`Pending Follow-ups: ${formatCount(r.followupsPending)}`}
+                                        >
+                                          Pend: {formatCount(r.followupsPending)}
+                                        </span>
+                                      </div>
+                                    </div>
+                                    <div className="nd_region_row">
+                                      <span className="nd_region_row_label">
+                                        Joinings
+                                      </span>
+                                      <span
+                                        className="nd_region_row_val"
+                                        style={{ color: "#059669" }}
+                                      >
+                                        {formatCount(r.admissions)}
+                                      </span>
+                                    </div>
+                                    <div className="nd_region_row nd_region_row_coll">
+                                      <span className="nd_region_row_label">
+                                        Total Coll.
+                                      </span>
+                                      <span
+                                        className="nd_region_row_val"
+                                        style={{ color: "#0284c7" }}
+                                      >
+                                        {formatINRCompact(r.totalCollection)}
+                                      </span>
+                                    </div>
                                   </div>
                                 </div>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         </>
                       )}
@@ -3150,12 +3189,34 @@ export default function NewDashboard() {
                       {userChart.empty ? (
                         <EmptyChartState />
                       ) : (
-                        <ReactApexChart
-                          type="bar"
-                          height={userChart.height}
-                          series={userChart.series}
-                          options={userChart.options}
-                        />
+                        <>
+                          <ReactApexChart
+                            type="bar"
+                            height={userChart.height}
+                            series={userChart.series}
+                            options={userChart.options}
+                          />
+                          {userChart.hasMore && (
+                            <div className="nd_show_more_wrap">
+                              <button
+                                type="button"
+                                className="nd_show_more_btn"
+                                onClick={() => setShowAllUsers((prev) => !prev)}
+                              >
+                                {showAllUsers ? (
+                                  <>
+                                    Show Less <FiChevronUp />
+                                  </>
+                                ) : (
+                                  <>
+                                    Show More ({userChart.remainingCount} more){" "}
+                                    <FiChevronDown />
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          )}
+                        </>
                       )}
                     </ChartPanel>
                   </Col>
