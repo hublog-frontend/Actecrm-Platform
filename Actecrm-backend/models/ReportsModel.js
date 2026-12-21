@@ -6748,33 +6748,57 @@ LIMIT 10`;
     try {
       const allCustomerParams = [];
       const formCompletedParams = [];
+      const isUpdatedDate = date_type === "Updated";
+
+      const RA_TRACK_STATUSES = [
+        { key: "student_verified", status: "Student Verified" },
+        { key: "class_scheduled", status: "Class Scheduled" },
+        { key: "class_going_updation", status: "Class Going" },
+        { key: "passedout_processed", status: "Passedout Process" },
+        { key: "certificate_generated", status: "Certificate Generated" },
+        { key: "course_completed", status: "Completed" },
+        { key: "escalated", status: "Escalated" },
+        { key: "hold", status: "Hold" },
+        { key: "discontinued", status: "Discontinued" },
+        { key: "partially_closed", status: "Partially Closed" },
+        { key: "refund", status: "Refund" },
+      ];
+
+      const HR_TRACK_STATUSES = [
+        { key: "trainer_assigned", status: "Trainer Assigned" },
+        { key: "trainer_reAssigned", status: "Trainer Re-Assigned" },
+      ];
+
+      const ALL_TRACK_STATUSES = [...RA_TRACK_STATUSES, ...HR_TRACK_STATUSES];
+      const allTrackStatusPlaceholders = ALL_TRACK_STATUSES.map(() => "?").join(
+        ", ",
+      );
 
       // 1. ALL CUSTOMER QUERY
-      let allCustomerQuery = `
-      SELECT
-        COUNT(DISTINCT c.id) AS all_customer
-      FROM customers AS c
-                        LEFT JOIN lead_master AS l ON
-                            c.lead_id = l.id
-                        LEFT JOIN users AS au ON
-                        l.assigned_to = au.user_id
-                        LEFT JOIN branches AS b ON
-                        au.branch_id = b.id
-                    LEFT JOIN region AS re ON
-                        b.region_id = re.id
-                        LEFT JOIN region AS r ON
-                            r.id = c.region_id
-                        LEFT JOIN payment_master AS pm ON
-                            c.lead_id = pm.lead_id
-                        LEFT JOIN class_mode AS cm ON
-                            c.mode_of_class = cm.id
-                        LEFT JOIN customer_status_history AS csh
-                            ON csh.id = c.latest_status_history_id
-                        LEFT JOIN technologies AS t ON
-                        c.enrolled_course = t.id
-                        WHERE
-                            1 = 1
-    `;
+      let allCustomerQuery = "";
+      if (isUpdatedDate) {
+        allCustomerParams.push(...ALL_TRACK_STATUSES.map((s) => s.status));
+        allCustomerQuery = `
+          SELECT
+            COUNT(DISTINCT ct.customer_id) AS all_customer
+          FROM customer_track AS ct
+          LEFT JOIN users AS su ON ct.updated_by = su.user_id
+          LEFT JOIN branches AS b ON su.branch_id = b.id
+          LEFT JOIN region AS re ON b.region_id = re.id
+          WHERE ct.status IN (${allTrackStatusPlaceholders})
+        `;
+      } else {
+        allCustomerQuery = `
+          SELECT
+            COUNT(DISTINCT c.id) AS all_customer
+          FROM customers AS c
+          LEFT JOIN lead_master AS l ON c.lead_id = l.id
+          LEFT JOIN users AS au ON l.assigned_to = au.user_id
+          LEFT JOIN branches AS b ON au.branch_id = b.id
+          LEFT JOIN region AS re ON b.region_id = re.id
+          WHERE 1 = 1
+        `;
+      }
 
       // 2. FORM COMPLETED QUERY
       let formCompletedQuery = `
@@ -6890,21 +6914,28 @@ LIMIT 10`;
       if (user_ids && Array.isArray(user_ids) && user_ids.length > 0) {
         const placeholders = user_ids.map(() => "?").join(", ");
 
-        const userFilter = `
-        AND (
-          l.assigned_to IN (${placeholders})
-          OR l.ra_id IN (${placeholders})
-          OR l.hr_id IN (${placeholders})
-        )
-      `;
+        if (isUpdatedDate) {
+          allCustomerQuery += ` AND ct.updated_by IN (${placeholders})`;
+          allCustomerParams.push(...user_ids);
+        } else {
+          allCustomerQuery += `
+            AND (
+              l.assigned_to IN (${placeholders})
+              OR l.ra_id IN (${placeholders})
+              OR l.hr_id IN (${placeholders})
+            )
+          `;
+          allCustomerParams.push(...user_ids, ...user_ids, ...user_ids);
+        }
 
-        allCustomerQuery += userFilter;
-        formCompletedQuery += userFilter;
-
-        const params = [...user_ids, ...user_ids, ...user_ids];
-
-        allCustomerParams.push(...params);
-        formCompletedParams.push(...params);
+        formCompletedQuery += `
+          AND (
+            l.assigned_to IN (${placeholders})
+            OR l.ra_id IN (${placeholders})
+            OR l.hr_id IN (${placeholders})
+          )
+        `;
+        formCompletedParams.push(...user_ids, ...user_ids, ...user_ids);
       }
 
       // 4. REGION FILTER
@@ -6927,58 +6958,35 @@ LIMIT 10`;
 
       // 6. DATE FILTER
       if (from_date && to_date) {
-        // ALL CUSTOMER: Always joining date
         const joiningDateColumn = "COALESCE(c.date_of_joining, c.created_date)";
-
         allCustomerParams.push(from_date, to_date);
 
-        // FORM COMPLETED DATE FILTER
-        if (date_type === "Updated") {
+        if (isUpdatedDate) {
           allCustomerQuery += `
-          AND csh.updated_at >= ?
-          AND csh.updated_at < DATE_ADD(?, INTERVAL 1 DAY)
-        `;
+            AND ct.status_date >= ?
+            AND ct.status_date < DATE_ADD(?, INTERVAL 1 DAY)
+          `;
 
           formCompletedQuery += `
-          AND csh.updated_at >= ?
-          AND csh.updated_at < DATE_ADD(?, INTERVAL 1 DAY)
-        `;
+            AND csh.updated_at >= ?
+            AND csh.updated_at < DATE_ADD(?, INTERVAL 1 DAY)
+          `;
         } else {
           allCustomerQuery += `
-        AND ${joiningDateColumn} >= ?
-        AND ${joiningDateColumn} < DATE_ADD(?, INTERVAL 1 DAY)
-      `;
+            AND ${joiningDateColumn} >= ?
+            AND ${joiningDateColumn} < DATE_ADD(?, INTERVAL 1 DAY)
+          `;
 
           formCompletedQuery += `
-          AND COALESCE(c.date_of_joining, c.created_date) >= ?
-          AND COALESCE(c.date_of_joining, c.created_date)
-              < DATE_ADD(?, INTERVAL 1 DAY)
-        `;
+            AND ${joiningDateColumn} >= ?
+            AND ${joiningDateColumn} < DATE_ADD(?, INTERVAL 1 DAY)
+          `;
         }
 
         formCompletedParams.push(from_date, to_date);
       }
 
-      // 6B. RA (role_id: 4) & HR (role_id: 5) CUSTOMER TRACK COUNTS (getAdmissionsReportsCounts flow)
-      const RA_TRACK_STATUSES = [
-        { key: "student_verified", status: "Student Verified" },
-        { key: "class_scheduled", status: "Class Scheduled" },
-        { key: "class_going_updation", status: "Class Going" },
-        { key: "passedout_processed", status: "Passedout Process" },
-        { key: "certificate_generated", status: "Certificate Generated" },
-        { key: "course_completed", status: "Completed" },
-        { key: "escalated", status: "Escalated" },
-        { key: "hold", status: "Hold" },
-        { key: "discontinued", status: "Discontinued" },
-        { key: "partially_closed", status: "Partially Closed" },
-        { key: "refund", status: "Refund" },
-      ];
-
-      const HR_TRACK_STATUSES = [
-        { key: "trainer_assigned", status: "Trainer Assigned" },
-        { key: "trainer_reAssigned", status: "Trainer Re-Assigned" },
-      ];
-
+      // 6B. RA (role_id: 4) & HR (role_id: 5) CUSTOMER TRACK COUNTS
       const selectedUserIds = Array.isArray(user_ids) ? user_ids : [];
 
       const buildRoleTrackQuery = (
@@ -6990,21 +6998,38 @@ LIMIT 10`;
         const statusSelectSql = statusConfig
           .map(
             (s) =>
-              `COUNT(DISTINCT CASE WHEN LOWER(TRIM(ct.status)) = ? THEN ct.customer_id END) AS \`${s.key}\``,
+              `COUNT(DISTINCT CASE WHEN LOWER(TRIM(ct.status)) = ? THEN ct.customer_id END) AS \`${s.key}\`,
+          SUM(CASE WHEN LOWER(TRIM(ct.status)) = ? THEN 1 ELSE 0 END) AS \`${s.key}_records\``,
           )
           .join(",\n          ");
-        statusConfig.forEach((s) => params.push(s.status.trim().toLowerCase()));
+        statusConfig.forEach((s) => {
+          const norm = s.status.trim().toLowerCase();
+          params.push(norm, norm);
+        });
 
         const roleStatusPlaceholders = statusConfig.map(() => "?").join(", ");
         statusConfig.forEach((s) => params.push(s.status));
 
-        let dateWhereClause = "";
-        if (from_date && to_date) {
-          dateWhereClause = `
-            AND status_date >= ?
-            AND status_date < DATE_ADD(?, INTERVAL 1 DAY)
-          `;
-          params.push(from_date, to_date);
+        let ctJoinSql = "";
+        let ctDateWhereSql = "";
+        if (isUpdatedDate) {
+          if (from_date && to_date) {
+            ctDateWhereSql = `
+              AND ct_all.status_date >= ?
+              AND ct_all.status_date < DATE_ADD(?, INTERVAL 1 DAY)
+            `;
+            params.push(from_date, to_date);
+          }
+        } else {
+          // Joining Date: filter customers by joining date, and fetch ALL their customer_track records (no status_date filter)
+          ctJoinSql = `INNER JOIN customers AS cust_join ON cust_join.id = ct_all.customer_id`;
+          if (from_date && to_date) {
+            ctDateWhereSql = `
+              AND COALESCE(cust_join.date_of_joining, cust_join.created_date) >= ?
+              AND COALESCE(cust_join.date_of_joining, cust_join.created_date) < DATE_ADD(?, INTERVAL 1 DAY)
+            `;
+            params.push(from_date, to_date);
+          }
         }
 
         const branchIdExpr = usePrefixRegionFallback
@@ -7059,23 +7084,27 @@ LIMIT 10`;
           LEFT JOIN (
             SELECT ct_all.customer_id, ct_all.status, ct_all.updated_by
             FROM customer_track AS ct_all
-            INNER JOIN (
-              SELECT MAX(id) AS max_id
-              FROM customer_track
-              WHERE status IN (${roleStatusPlaceholders})
-                ${dateWhereClause}
-              GROUP BY customer_id, LOWER(TRIM(status))
-            ) AS latest_ct
-              ON latest_ct.max_id = ct_all.id
+            ${ctJoinSql}
+            WHERE ct_all.status IN (${roleStatusPlaceholders})
+              ${ctDateWhereSql}
           ) AS ct
             ON ct.updated_by = su.user_id
-          WHERE
-            JSON_CONTAINS(
-              su.roles,
-              '{"role_id": ${roleId}}',
-              '$'
-            ) = 1
-            AND su.is_active = 1
+          WHERE (
+            (
+              JSON_CONTAINS(
+                su.roles,
+                '{"role_id": ${roleId}}',
+                '$'
+              ) = 1
+              AND su.is_active = 1
+              AND (
+                su.user_id LIKE '%${CONSTANT_STATUS.CHENNAI}%'
+                OR su.user_id LIKE '%${CONSTANT_STATUS.BANGALORE}%'
+                OR su.user_id LIKE '%${CONSTANT_STATUS.ONLINE}%'
+              )
+            )
+            OR ct.updated_by IS NOT NULL
+          )
         `;
 
         if (selectedUserIds.length > 0) {
@@ -7096,11 +7125,6 @@ LIMIT 10`;
         }
 
         sql += `
-          AND (
-            su.user_id LIKE '%${CONSTANT_STATUS.CHENNAI}%'
-            OR su.user_id LIKE '%${CONSTANT_STATUS.BANGALORE}%'
-            OR su.user_id LIKE '%${CONSTANT_STATUS.ONLINE}%'
-          )
           GROUP BY
             r.name,
             r.id,
@@ -7118,12 +7142,65 @@ LIMIT 10`;
         return { sql, params };
       };
 
+      const buildOverallTrackSummaryQuery = () => {
+        const params = [...ALL_TRACK_STATUSES.map((s) => s.status)];
+        let joinSql = "";
+        let whereSql = `WHERE ct.status IN (${allTrackStatusPlaceholders})`;
+
+        if (isUpdatedDate) {
+          if (from_date && to_date) {
+            whereSql += ` AND ct.status_date >= ? AND ct.status_date < DATE_ADD(?, INTERVAL 1 DAY)`;
+            params.push(from_date, to_date);
+          }
+        } else {
+          joinSql += ` INNER JOIN customers AS cust_join ON cust_join.id = ct.customer_id`;
+          if (from_date && to_date) {
+            whereSql += ` AND COALESCE(cust_join.date_of_joining, cust_join.created_date) >= ? AND COALESCE(cust_join.date_of_joining, cust_join.created_date) < DATE_ADD(?, INTERVAL 1 DAY)`;
+            params.push(from_date, to_date);
+          }
+        }
+
+        if (selectedUserIds.length > 0 || branch_id || region_id) {
+          joinSql += `
+            LEFT JOIN users AS su ON ct.updated_by = su.user_id
+            LEFT JOIN branches AS b ON su.branch_id = b.id
+            LEFT JOIN region AS r ON b.region_id = r.id
+          `;
+          if (selectedUserIds.length > 0) {
+            whereSql += ` AND ct.updated_by IN (${selectedUserIds.map(() => "?").join(",")})`;
+            params.push(...selectedUserIds);
+          }
+          if (branch_id) {
+            whereSql += ` AND b.id = ?`;
+            params.push(branch_id);
+          }
+          if (region_id) {
+            whereSql += ` AND r.id = ?`;
+            params.push(region_id);
+          }
+        }
+
+        const sql = `
+          SELECT
+            LOWER(TRIM(ct.status)) AS status_norm,
+            COUNT(*) AS total_records,
+            COUNT(DISTINCT ct.customer_id) AS total_customers
+          FROM customer_track AS ct
+          ${joinSql}
+          ${whereSql}
+          GROUP BY LOWER(TRIM(ct.status))
+          ORDER BY total_customers DESC
+        `;
+        return { sql, params };
+      };
+
       const raTrackQueryObj = buildRoleTrackQuery(4, RA_TRACK_STATUSES, {
-        usePrefixRegionFallback: false,
+        usePrefixRegionFallback: true,
       });
       const hrTrackQueryObj = buildRoleTrackQuery(5, HR_TRACK_STATUSES, {
         usePrefixRegionFallback: true,
       });
+      const overallSummaryQueryObj = buildOverallTrackSummaryQuery();
 
       // 7. EXECUTE QUERIES
       const [
@@ -7131,12 +7208,24 @@ LIMIT 10`;
         [formCompletedResult],
         [raTrackRows],
         [hrTrackRows],
+        [overallSummaryRows],
       ] = await Promise.all([
         pool.query(allCustomerQuery, allCustomerParams),
         pool.query(formCompletedQuery, formCompletedParams),
         pool.query(raTrackQueryObj.sql, raTrackQueryObj.params),
         pool.query(hrTrackQueryObj.sql, hrTrackQueryObj.params),
+        pool.query(overallSummaryQueryObj.sql, overallSummaryQueryObj.params),
       ]);
+
+      const overallSummaryMap = new Map(
+        (overallSummaryRows || []).map((row) => [
+          row.status_norm,
+          {
+            total_records: Number(row.total_records || 0),
+            total_customers: Number(row.total_customers || 0),
+          },
+        ]),
+      );
 
       const formatRoleTrackCounts = (rows, statusConfig) => {
         const createEmptyStatusCounts = () => {
@@ -7148,6 +7237,7 @@ LIMIT 10`;
         };
 
         const overallCounts = createEmptyStatusCounts();
+        const overallCustomers = createEmptyStatusCounts();
         const regionMap = {};
 
         (rows || []).forEach((item) => {
@@ -7158,6 +7248,9 @@ LIMIT 10`;
               region: item.region_name,
               region_id: item.region_id,
               ...createEmptyStatusCounts(),
+              customers: createEmptyStatusCounts(),
+              total_records: 0,
+              total_customers: 0,
               branches: {},
             };
           }
@@ -7170,19 +7263,39 @@ LIMIT 10`;
               branch_id: item.branch_id,
               branch_name: item.branch_name,
               ...createEmptyStatusCounts(),
+              customers: createEmptyStatusCounts(),
+              total_records: 0,
+              total_customers: 0,
               users: [],
             };
           }
 
           const branchData = regionData.branches[branchKey];
           const userCounts = {};
+          const userCustomers = {};
+          let userTotalRecords = 0;
+          let userTotalCustomers = 0;
 
           statusConfig.forEach((s) => {
-            const count = Number(item[s.key] || 0);
-            userCounts[s.key] = count;
-            branchData[s.key] += count;
-            regionData[s.key] += count;
-            overallCounts[s.key] += count;
+            const custCount = Number(item[s.key] || 0);
+            const recCount = Number(item[`${s.key}_records`] || 0);
+            userCounts[s.key] = recCount;
+            userCustomers[s.key] = custCount;
+            userTotalRecords += recCount;
+            userTotalCustomers += custCount;
+
+            branchData[s.key] += recCount;
+            branchData.customers[s.key] += custCount;
+            branchData.total_records += recCount;
+            branchData.total_customers += custCount;
+
+            regionData[s.key] += recCount;
+            regionData.customers[s.key] += custCount;
+            regionData.total_records += recCount;
+            regionData.total_customers += custCount;
+
+            overallCounts[s.key] += recCount;
+            overallCustomers[s.key] += custCount;
           });
 
           branchData.users.push({
@@ -7190,7 +7303,33 @@ LIMIT 10`;
             view_user_id: item.view_user_id,
             user_name: item.user_name,
             ...userCounts,
+            customers: userCustomers,
+            total_records: userTotalRecords,
+            total_customers: userTotalCustomers,
           });
+        });
+
+        let overallTotalRecords = 0;
+        let overallTotalCustomers = 0;
+        const status_summary = statusConfig.map((s) => {
+          const norm = s.status.trim().toLowerCase();
+          const exact = overallSummaryMap.get(norm);
+          const total_customers = exact
+            ? exact.total_customers
+            : overallCustomers[s.key];
+          const total_records = exact
+            ? exact.total_records
+            : overallCounts[s.key];
+          overallCounts[s.key] = total_records;
+          overallCustomers[s.key] = total_customers;
+          overallTotalRecords += total_records;
+          overallTotalCustomers += total_customers;
+          return {
+            status: s.status,
+            key: s.key,
+            total_records,
+            total_customers,
+          };
         });
 
         const region_branches_usersCounts = Object.values(regionMap).map(
@@ -7202,6 +7341,10 @@ LIMIT 10`;
 
         return {
           ...overallCounts,
+          customers: overallCustomers,
+          total_records: overallTotalRecords,
+          total_customers: overallTotalCustomers,
+          status_summary,
           region_branches_usersCounts,
         };
       };
@@ -7364,10 +7507,29 @@ LIMIT 10`;
         ? selectedUserIds.map(() => "?").join(", ")
         : "";
 
-      const dateColumn =
-        customerDateType === "Updated"
-          ? "csh.updated_at"
-          : "COALESCE(c.date_of_joining, c.created_date)";
+      const isDetailsUpdatedDate = customerDateType === "Updated";
+      const DETAIL_ALL_TRACK_STATUSES = [
+        "Student Verified",
+        "Trainer Assigned",
+        "Trainer Re-Assigned",
+        "Class Scheduled",
+        "Class Going",
+        "Passedout Process",
+        "Certificate Generated",
+        "Completed",
+        "Escalated",
+        "Hold",
+        "Discontinued",
+        "Partially Closed",
+        "Refund",
+      ];
+      const detailTrackPlaceholders = DETAIL_ALL_TRACK_STATUSES.map(
+        () => "?",
+      ).join(", ");
+
+      const dateColumn = isDetailsUpdatedDate
+        ? "csh.updated_at"
+        : "COALESCE(c.date_of_joining, c.created_date)";
       const periodKeySql = periodKeyExpr(dateColumn);
 
       // -----------------------------------------
@@ -7376,23 +7538,42 @@ LIMIT 10`;
 
       // 3A. All Customers Query (grouped by exact period_key)
       const allCustomerParams = [];
-      let allCustomerQuery = `
-        SELECT
-          ${periodKeySql} AS period_key,
-          COUNT(DISTINCT c.id) AS all_customer
-        FROM customers AS c
-        LEFT JOIN lead_master AS l
-          ON c.lead_id = l.id
-        LEFT JOIN users AS au
-          ON l.assigned_to = au.user_id
-        LEFT JOIN branches AS b
-          ON au.branch_id = b.id
-        LEFT JOIN region AS re
-          ON b.region_id = re.id
-        LEFT JOIN customer_status_history AS csh
-          ON csh.id = c.latest_status_history_id
-        WHERE 1 = 1
-      `;
+      let allCustomerQuery = "";
+      if (isDetailsUpdatedDate) {
+        const ctPeriodKeySql = periodKeyExpr("ct.status_date");
+        allCustomerParams.push(...DETAIL_ALL_TRACK_STATUSES);
+        allCustomerQuery = `
+          SELECT
+            ${ctPeriodKeySql} AS period_key,
+            COUNT(DISTINCT ct.customer_id) AS all_customer
+          FROM customer_track AS ct
+          LEFT JOIN users AS su
+            ON ct.updated_by = su.user_id
+          LEFT JOIN branches AS b
+            ON su.branch_id = b.id
+          LEFT JOIN region AS re
+            ON b.region_id = re.id
+          WHERE ct.status IN (${detailTrackPlaceholders})
+        `;
+      } else {
+        allCustomerQuery = `
+          SELECT
+            ${periodKeySql} AS period_key,
+            COUNT(DISTINCT c.id) AS all_customer
+          FROM customers AS c
+          LEFT JOIN lead_master AS l
+            ON c.lead_id = l.id
+          LEFT JOIN users AS au
+            ON l.assigned_to = au.user_id
+          LEFT JOIN branches AS b
+            ON au.branch_id = b.id
+          LEFT JOIN region AS re
+            ON b.region_id = re.id
+          LEFT JOIN customer_status_history AS csh
+            ON csh.id = c.latest_status_history_id
+          WHERE 1 = 1
+        `;
+      }
 
       // 3B. Form Completed & Status History Query (grouped by exact period_key)
       const formCompletedParams = [];
@@ -7436,6 +7617,24 @@ LIMIT 10`;
       `;
 
       if (hasUserFilter) {
+        if (isDetailsUpdatedDate) {
+          allCustomerQuery += ` AND ct.updated_by IN (${userPlaceholders})`;
+          allCustomerParams.push(...selectedUserIds);
+        } else {
+          allCustomerQuery += `
+            AND (
+              l.assigned_to IN (${userPlaceholders})
+              OR l.ra_id IN (${userPlaceholders})
+              OR l.hr_id IN (${userPlaceholders})
+            )
+          `;
+          allCustomerParams.push(
+            ...selectedUserIds,
+            ...selectedUserIds,
+            ...selectedUserIds,
+          );
+        }
+
         const userFilter = `
           AND (
             l.assigned_to IN (${userPlaceholders})
@@ -7443,7 +7642,6 @@ LIMIT 10`;
             OR l.hr_id IN (${userPlaceholders})
           )
         `;
-        allCustomerQuery += userFilter;
         formCompletedQuery += userFilter;
 
         const tripleParams = [
@@ -7451,7 +7649,6 @@ LIMIT 10`;
           ...selectedUserIds,
           ...selectedUserIds,
         ];
-        allCustomerParams.push(...tripleParams);
         formCompletedParams.push(...tripleParams);
       }
 
@@ -7469,11 +7666,18 @@ LIMIT 10`;
         formCompletedParams.push(branch_id);
       }
 
+      const allCustomerDateCol = isDetailsUpdatedDate
+        ? "ct.status_date"
+        : dateColumn;
+      allCustomerQuery += `
+        AND ${allCustomerDateCol} >= ?
+        AND ${allCustomerDateCol} < DATE_ADD(?, INTERVAL 1 DAY)
+        GROUP BY period_key
+      `;
       const overallDateCondition = `
         AND ${dateColumn} >= ?
         AND ${dateColumn} < DATE_ADD(?, INTERVAL 1 DAY)
       `;
-      allCustomerQuery += `${overallDateCondition} GROUP BY period_key`;
       formCompletedQuery += `${overallDateCondition} GROUP BY period_key`;
       allCustomerParams.push(overallStart, overallEnd);
       formCompletedParams.push(overallStart, overallEnd);
@@ -7500,9 +7704,15 @@ LIMIT 10`;
 
       const buildRoleUsersQuery = (
         roleId,
+        statusConfig,
         { usePrefixRegionFallback = false } = {},
       ) => {
         const params = [];
+        const roleStatusList = statusConfig.map((s) => s.status);
+        const roleStatusPlaceholders = roleStatusList.map(() => "?").join(", ");
+        const exDateExpr = isDetailsUpdatedDate
+          ? "ct_ex.status_date"
+          : "COALESCE(cust_ex.date_of_joining, cust_ex.created_date)";
         const branchIdExpr = usePrefixRegionFallback
           ? "COALESCE(b.id, rb.id)"
           : "b.id";
@@ -7551,15 +7761,32 @@ LIMIT 10`;
             su.user_name AS user_name
           FROM users AS su
           ${regionBranchJoinSql}
-          WHERE
-            JSON_CONTAINS(su.roles, '{"role_id": ${roleId}}', '$') = 1
-            AND su.is_active = 1
-            AND (
-              su.user_id LIKE '%${CONSTANT_STATUS.CHENNAI}%'
-              OR su.user_id LIKE '%${CONSTANT_STATUS.BANGALORE}%'
-              OR su.user_id LIKE '%${CONSTANT_STATUS.ONLINE}%'
+          WHERE (
+            (
+              JSON_CONTAINS(su.roles, '{"role_id": ${roleId}}', '$') = 1
+              AND su.is_active = 1
+              AND (
+                su.user_id LIKE '%${CONSTANT_STATUS.CHENNAI}%'
+                OR su.user_id LIKE '%${CONSTANT_STATUS.BANGALORE}%'
+                OR su.user_id LIKE '%${CONSTANT_STATUS.ONLINE}%'
+              )
             )
+            OR EXISTS (
+              SELECT 1
+              FROM customer_track AS ct_ex
+              ${
+                isDetailsUpdatedDate
+                  ? ""
+                  : "INNER JOIN customers AS cust_ex ON cust_ex.id = ct_ex.customer_id"
+              }
+              WHERE ct_ex.updated_by = su.user_id
+                AND ct_ex.status IN (${roleStatusPlaceholders})
+                AND ${exDateExpr} >= ?
+                AND ${exDateExpr} < DATE_ADD(?, INTERVAL 1 DAY)
+            )
+          )
         `;
+        params.push(...roleStatusList, overallStart, overallEnd);
 
         if (hasUserFilter) {
           sql += ` AND su.user_id IN (${userPlaceholders})`;
@@ -7581,41 +7808,42 @@ LIMIT 10`;
         return { sql, params };
       };
 
-      const raUsersQueryObj = buildRoleUsersQuery(4, {
-        usePrefixRegionFallback: false,
+      const raUsersQueryObj = buildRoleUsersQuery(4, RA_TRACK_STATUSES, {
+        usePrefixRegionFallback: true,
       });
-      const hrUsersQueryObj = buildRoleUsersQuery(5, {
+      const hrUsersQueryObj = buildRoleUsersQuery(5, HR_TRACK_STATUSES, {
         usePrefixRegionFallback: true,
       });
 
-      // 3E. Single-Pass Customer Track MAX(id) Query grouped by (period_key, customer_id, status)
+      // 3E. Single-Pass Customer Track Query grouped by (period_key, user_id, status)
       const allTrackStatuses = [
         ...RA_TRACK_STATUSES.map((s) => s.status),
         ...HR_TRACK_STATUSES.map((s) => s.status),
       ];
       const allTrackPlaceholders = allTrackStatuses.map(() => "?").join(", ");
-      const trackPeriodKeySql = periodKeyExpr("status_date");
+      const trackDateExpr = isDetailsUpdatedDate
+        ? "ct_all.status_date"
+        : "COALESCE(cust_join.date_of_joining, cust_join.created_date)";
+      const trackPeriodKeySql = periodKeyExpr(trackDateExpr);
 
       const trackCountsParams = [...allTrackStatuses, overallStart, overallEnd];
       let trackCountsQuery = `
         SELECT
-          latest_ct.period_key,
+          ${trackPeriodKeySql} AS period_key,
           ct_all.updated_by AS user_id,
           LOWER(TRIM(ct_all.status)) AS status_norm,
+          COUNT(*) AS record_count,
           COUNT(DISTINCT ct_all.customer_id) AS customer_count
-        FROM (
-          SELECT
-            ${trackPeriodKeySql} AS period_key,
-            MAX(id) AS max_id
-          FROM customer_track
-          WHERE status IN (${allTrackPlaceholders})
-            AND status_date >= ?
-            AND status_date < DATE_ADD(?, INTERVAL 1 DAY)
-          GROUP BY period_key, customer_id, LOWER(TRIM(status))
-        ) AS latest_ct
-        INNER JOIN customer_track AS ct_all
-          ON ct_all.id = latest_ct.max_id
-        WHERE ct_all.updated_by IS NOT NULL
+        FROM customer_track AS ct_all
+        ${
+          isDetailsUpdatedDate
+            ? ""
+            : "INNER JOIN customers AS cust_join ON cust_join.id = ct_all.customer_id"
+        }
+        WHERE ct_all.status IN (${allTrackPlaceholders})
+          AND ${trackDateExpr} >= ?
+          AND ${trackDateExpr} < DATE_ADD(?, INTERVAL 1 DAY)
+          AND ct_all.updated_by IS NOT NULL
       `;
 
       if (hasUserFilter) {
@@ -7624,7 +7852,7 @@ LIMIT 10`;
       }
 
       trackCountsQuery += `
-        GROUP BY latest_ct.period_key, ct_all.updated_by, LOWER(TRIM(ct_all.status))
+        GROUP BY period_key, ct_all.updated_by, LOWER(TRIM(ct_all.status))
       `;
 
       const [
@@ -7724,7 +7952,7 @@ LIMIT 10`;
         const statusNorm = String(row.status_norm || "")
           .trim()
           .toLowerCase();
-        const count = Number(row.customer_count || 0);
+        const count = Number(row.record_count || 0);
 
         const raKey = raStatusLookup.get(statusNorm);
         if (raKey) {
