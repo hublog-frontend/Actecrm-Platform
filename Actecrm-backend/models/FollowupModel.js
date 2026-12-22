@@ -31,11 +31,15 @@ const FollowupModel = {
 
       const buildScopeFilters = (clauses, paramsArr) => {
         if (user_id) {
-          clauses.push(`l.assigned_to = ?`);
+          clauses.push(
+            `l.assigned_to = ? AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`,
+          );
           paramsArr.push(user_id);
         } else if (normalizedUserIds.length > 0) {
           const placeholders = normalizedUserIds.map(() => "?").join(", ");
-          clauses.push(`l.assigned_to IN (${placeholders})`);
+          clauses.push(
+            `l.assigned_to IN (${placeholders}) AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`,
+          );
           paramsArr.push(...normalizedUserIds);
         }
 
@@ -97,11 +101,21 @@ const FollowupModel = {
         LEFT JOIN customers AS c ON c.lead_id = l.id
         ${scopeJoinsSql}
         WHERE c.id IS NULL
+          AND (
+            lf.is_updated = 1
+            OR (
+              lf.is_updated = 0
+              AND NOT EXISTS (
+                SELECT 1 FROM lead_follow_up_history AS newer
+                WHERE newer.lead_id = lf.lead_id AND newer.id > lf.id
+              )
+            )
+          )
           ${kpiScopeWhere}
           ${kpiDateWhere}
       `;
 
-      // 1B. Overdue = all unhandled followups before the current date (independent of date range)
+      // 1B. Overdue = latest unhandled followups before the current date (independent of date range)
       const overdueParams = [];
       const overdueScopeWhere = buildScopeFilters([], overdueParams);
       const overdueSql = `
@@ -111,6 +125,10 @@ const FollowupModel = {
         LEFT JOIN customers AS c ON c.lead_id = l.id
         ${scopeJoinsSql}
         WHERE lf.is_updated = 0
+          AND NOT EXISTS (
+            SELECT 1 FROM lead_follow_up_history AS newer
+            WHERE newer.lead_id = lf.lead_id AND newer.id > lf.id
+          )
           AND c.id IS NULL
           AND lf.next_follow_up_date < CURDATE()
           ${overdueScopeWhere}
