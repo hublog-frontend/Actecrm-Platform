@@ -191,7 +191,67 @@ export default function CommonSelectField({
             },
           }}
           disabled={disabled}
-          renderOption={renderOption}
+          renderOption={
+            renderOption ||
+            ((props, option) => {
+              const { key, ...restProps } = props;
+              if (!option?.icon) {
+                return (
+                  <li key={key} {...restProps}>
+                    {option?.name || option?.label || ""}
+                  </li>
+                );
+              }
+              return (
+                <li key={key} {...restProps}>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "9px",
+                      padding: "2px 0",
+                    }}
+                  >
+                    <span
+                      style={
+                        option.noIconBg || option.bg === "transparent"
+                          ? {
+                              color: option.color || "#475569",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              flexShrink: 0,
+                              width: "18px",
+                            }
+                          : {
+                              width: "26px",
+                              height: "26px",
+                              borderRadius: "6px",
+                              backgroundColor: option.bg || "#f1f5f9",
+                              color: option.color || "#475569",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              flexShrink: 0,
+                            }
+                      }
+                    >
+                      {option.icon}
+                    </span>
+                    <span
+                      style={{
+                        color: option.textColor || option.color || "#1e293b",
+                        fontWeight: 500,
+                        fontSize: "12.5px",
+                      }}
+                    >
+                      {option?.name || option?.label || ""}
+                    </span>
+                  </div>
+                </li>
+              );
+            })
+          }
           groupBy={groupBy}
         />
 

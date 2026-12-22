@@ -56,6 +56,10 @@ import ViewLeadDetails from "../Lead/ViewLeadDetails";
 import AddNewLead from "../Lead/AddNewLead";
 import MakeAsCustomer from "../Lead/MakeAsCustomer";
 import CustomerCelebrationOverlay from "../Common/CustomerCelebrationOverlay";
+import {
+  enrichLeadTypesWithIcons,
+  LEAD_TEMP_OPTIONS,
+} from "../Lead/leadTypeVisuals";
 import CommonTable from "../Common/CommonTable";
 import CommonSelectField from "../Common/CommonSelectField";
 import CommonMultiSelectField from "../Common/CommonMultiSelectField";
@@ -864,93 +868,13 @@ export default function LeadFollowups() {
       label="Lead Temp."
       labelMarginTop="0px"
       labelFontSize="11px"
-      options={[
-        {
-          id: 5,
-          name: "Super Hot (0-7 Days)",
-          color: "#be123c",
-          bg: "#ffe4e6",
-          icon: <HiOutlineFire size={15} />,
-        },
-        {
-          id: 1,
-          name: "Hot (8-30 Days)",
-          color: "#c2410c",
-          bg: "#ffedd5",
-          icon: <HiOutlineFire size={15} />,
-        },
-        {
-          id: 2,
-          name: "Warm (Next month)",
-          color: "#a16207",
-          bg: "#fef3c7",
-          icon: <FiSun size={15} />,
-        },
-        {
-          id: 3,
-          name: "Cold (2–3 months / Just enquiry)",
-          color: "#1d4ed8",
-          bg: "#dbeafe",
-          icon: <FaRegSnowflake size={14} />,
-        },
-        {
-          id: 6,
-          name: "Not Interested (Closed)",
-          color: "#475569",
-          bg: "#f1f5f9",
-          icon: <FiMinusCircle size={14} />,
-        },
-        {
-          id: 4,
-          name: "Dormant",
-          color: "#6b7280",
-          bg: "#f3f4f6",
-          icon: <FiClock size={14} />,
-        },
-      ]}
+      options={LEAD_TEMP_OPTIONS}
       value={leadStatusId}
       disableClearable={false}
       onChange={(e) => {
         setLeadStatusId(e.target.value || null);
         setPagination((prev) => ({ ...prev, page: 1 }));
       }}
-      renderOption={(props, option) => (
-        <li {...props} key={option.id}>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "10px",
-              padding: "2px 0",
-            }}
-          >
-            <span
-              style={{
-                width: "26px",
-                height: "26px",
-                borderRadius: "6px",
-                backgroundColor: option.bg || "#f1f5f9",
-                color: option.color || "#475569",
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexShrink: 0,
-              }}
-            >
-              {option.icon}
-            </span>
-            <span
-              style={{
-                color: option.color || "#334155",
-                fontWeight: 500,
-                fontSize: "12.5px",
-              }}
-            >
-              {option.name}
-            </span>
-          </div>
-        </li>
-      )}
     />
   );
 

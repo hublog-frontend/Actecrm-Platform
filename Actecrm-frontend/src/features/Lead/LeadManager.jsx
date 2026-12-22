@@ -4,6 +4,7 @@ import "./styles.css";
 import Leads from "./Leads";
 import { Button, Tooltip } from "antd";
 import { RedoOutlined } from "@ant-design/icons";
+import { enrichLeadTypesWithIcons } from "./leadTypeVisuals";
 import {
   getAllAreas,
   getLiveLeadCountOnly,
@@ -362,21 +363,26 @@ export default function LeadManager() {
       // Lead Types
       const leadTypes = leadTypeRes?.value?.data?.result || [];
 
-      const updatedLeadTypes = leadTypes.map((item) => ({
-        ...item,
-        is_active:
-          item.name === "Whatsapp"
-            ? permissions.includes("Whatsapp Lead Source")
-              ? 1
-              : 0
-            : 1,
-      }));
+      const updatedLeadTypes = enrichLeadTypesWithIcons(leadTypes).map(
+        (item) => ({
+          ...item,
+          is_active:
+            item.name === "Whatsapp"
+              ? permissions.includes("Whatsapp Lead Source")
+                ? 1
+                : 0
+              : 1,
+        }),
+      );
 
       const order = [
         "Call",
-        "Direct",
+        "IVR",
+        "Walkin",
         "Website",
-        "SMO",
+        "Google Ads",
+        "Social Media",
+        "Whatsapp",
         "Live Chat",
         "Reference",
       ];

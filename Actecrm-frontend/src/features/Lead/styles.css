@@ -3167,3 +3167,38 @@
 .pay_celeb_cta_btn:hover {
   transform: translateY(-1px);
 }
+
+.lead_use_mobile_wa_wrap {
+  margin-top: 18px;
+}
+
+.lead_use_mobile_wa_btn {
+  height: 36px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  border-radius: 8px !important;
+  color: #1e293b !important;
+  border: 1px solid #cbd5e1 !important;
+  background: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  transition: all 0.18s ease !important;
+}
+
+.lead_use_mobile_wa_btn:hover:not(:disabled) {
+  border-color: #25d366 !important;
+  background: #f0fdf4 !important;
+  color: #166534 !important;
+}
+
+.lead_use_mobile_wa_btn:disabled {
+  opacity: 0.55 !important;
+  cursor: not-allowed !important;
+}
+
+.lead_use_mobile_wa_icon {
+  color: #25d366;
+}

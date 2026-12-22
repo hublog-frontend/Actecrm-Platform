@@ -17,6 +17,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { Country, State } from "country-state-city";
 import { MdAdd, MdPerson, MdCheck } from "react-icons/md";
+import { FaWhatsapp } from "react-icons/fa";
 import CommonInputField from "../Common/CommonInputField";
 import PhoneWithCountry from "../Common/PhoneWithCountry";
 import CommonSelectField from "../Common/CommonSelectField";
@@ -59,6 +60,7 @@ import EllipsisTooltip from "../Common/EllipsisTooltip";
 import CommonNxtFollowupDatePicker from "../Common/CommonNxtFollowupDatePicker";
 import CommonDatePicker from "../Common/CommonDatePicker";
 import CommonMuiDateTimePicker from "../Common/CommonMuiDateTimePicker";
+import { LEAD_TEMP_OPTIONS } from "./leadTypeVisuals";
 
 const AddNewLead = forwardRef(
   (
@@ -440,7 +442,7 @@ const AddNewLead = forwardRef(
         setPreferredMode(updateLeadItem?.preferred_mode);
         setLeadSource(updateLeadItem.lead_type_id);
         getLeadSubSourceData(updateLeadItem.lead_type_id);
-        setLeadSubSource(updateLeadItem?.lead_sub_source);
+        // setLeadSubSource(updateLeadItem?.lead_sub_source);
         setLeadTemperature(updateLeadItem.lead_status_id);
 
         if (isReAssign) {
@@ -508,9 +510,9 @@ const AddNewLead = forwardRef(
         setWhatsApp(liveLeadItem.phone);
         setPreferredMode(liveLeadItem?.training?.includes("Classroom") ? 2 : 1);
         setLeadSource(4);
-        setLeadSubSource(
-          liveLeadItem?.domain_origin?.includes("Google") ? 8 : 3,
-        );
+        // setLeadSubSource(
+        //   liveLeadItem?.domain_origin?.includes("Google") ? 8 : 3,
+        // );
         getLeadSubSourceData(4);
         liveLeadEmailValidator(liveLeadItem.email, liveLeadItem.phone);
       }
@@ -1016,14 +1018,14 @@ const AddNewLead = forwardRef(
       const cityValidate = selectValidator(areaId);
       const leadSourceValidate =
         primaryCourse || communicationStatus ? selectValidator(leadSource) : "";
-      const leadSubSourceValidate =
-        leadSource == null ||
-        leadSource == "" ||
-        leadSource == 2 ||
-        leadSource == 3 ||
-        leadSource == 6
-          ? ""
-          : selectValidator(leadSubSource);
+      // const leadSubSourceValidate =
+      //   leadSource == null ||
+      //   leadSource == "" ||
+      //   leadSource == 2 ||
+      //   leadSource == 3 ||
+      //   leadSource == 6
+      //     ? ""
+      //     : selectValidator(leadSubSource);
       const regionIdValidate = selectValidator(regionId);
       const primaryCourseValidate = communicationStatus
         ? selectValidator(primaryCourse)
@@ -1091,7 +1093,7 @@ const AddNewLead = forwardRef(
       setStateError(stateValidate);
       setAreaError(cityValidate);
       setLeadSourceError(leadSourceValidate);
-      setLeadSubSourceError(leadSubSourceValidate);
+      // setLeadSubSourceError(leadSubSourceValidate);
       setPrimaryCourseError(primaryCourseValidate);
       setPrimaryFeesError(primaryFeesValidate);
       setContactModeError(contactModeValidate);
@@ -1112,7 +1114,6 @@ const AddNewLead = forwardRef(
         stateValidate ||
         cityValidate ||
         leadSourceValidate ||
-        leadSubSourceValidate ||
         primaryCourseValidate ||
         primaryFeesValidate ||
         contactModeValidate ||
@@ -1133,7 +1134,6 @@ const AddNewLead = forwardRef(
           stateValidate,
           cityValidate,
           leadSourceValidate,
-          leadSubSourceValidate,
           primaryCourseValidate,
           primaryFeesValidate,
           contactModeValidate,
@@ -1213,6 +1213,7 @@ const AddNewLead = forwardRef(
         secondary_fees: secondaryFees ? secondaryFees : 0,
         preferred_mode: preferredMode,
         preferred_batch: preferredBatch,
+        batch_track_id: batchTimings,
         counsel: counsel,
         domain_origin:
           updateLeadItem && updateLeadItem.domain_origin
@@ -1222,7 +1223,7 @@ const AddNewLead = forwardRef(
               : "Direct",
         lead_type_id: leadSource,
         lead_status_id: leadTemperature,
-        lead_sub_source: leadSubSource,
+        lead_sub_source: null,
         referral_name: referralName,
         lead_action_id: followUpStatusId,
         is_today_followup: addTodayFollowup
@@ -1249,7 +1250,6 @@ const AddNewLead = forwardRef(
           : null,
         region_id: regionId,
         branch_id: leadOwnerBranch,
-        batch_track_id: null,
         comments: comments,
         ...(isReAssign && isReAssign == true
           ? { is_reentry: true }
@@ -1812,6 +1812,36 @@ const AddNewLead = forwardRef(
                   </div>
                 </div>
               </div>
+              <div className="lead_use_mobile_wa_wrap">
+                <Button
+                  block
+                  className="lead_use_mobile_wa_btn"
+                  icon={
+                    <FaWhatsapp
+                      size={15}
+                      color="#25d366"
+                      className="lead_use_mobile_wa_icon"
+                    />
+                  }
+                  disabled={
+                    !mobile ||
+                    (isReAssign
+                      ? true
+                      : permissions.includes("Edit Lead Mobile Number")
+                        ? false
+                        : updateLeadItem
+                          ? true
+                          : false)
+                  }
+                  onClick={() => {
+                    setWhatsAppCountry(mobileCountry);
+                    setWhatsAppCountryCode(mobileCountryCode);
+                    handleWhatsAppNumber(mobile, mobileCountry);
+                  }}
+                >
+                  Use mobile for WhatsApp
+                </Button>
+              </div>
             </div>
           </Col>
           <Col span={6} style={{ display: "flex" }}>
@@ -1837,7 +1867,7 @@ const AddNewLead = forwardRef(
                 }}
               >
                 <SectionHeader title="2. Lead Source" />
-                <div style={{ marginBottom: "22px" }}>
+                <div style={{ marginBottom: "14px" }}>
                   <CommonSelectField
                     label="Lead Source"
                     required={false}
@@ -1845,19 +1875,19 @@ const AddNewLead = forwardRef(
                     onChange={(e) => {
                       const value = e.target.value;
                       setLeadSource(value);
-                      setLeadSubSource(null);
-                      if (value == 2 || value == 3 || value == 6) {
-                        setLeadSubSourceOptions([]);
-                        setLeadSubSource(null);
-                        setLeadSubSourceError("");
-                      } else if (value) {
-                        getLeadSubSourceData(value);
-                        if (validationTrigger) {
-                          setLeadSubSourceError(selectValidator(leadSubSource));
-                        }
-                      } else {
-                        setLeadSubSourceError("");
-                      }
+                      // setLeadSubSource(null);
+                      // if (value == 2 || value == 3 || value == 6) {
+                      //   setLeadSubSourceOptions([]);
+                      //   setLeadSubSource(null);
+                      //   setLeadSubSourceError("");
+                      // } else if (value) {
+                      //   getLeadSubSourceData(value);
+                      //   if (validationTrigger) {
+                      //     setLeadSubSourceError(selectValidator(leadSubSource));
+                      //   }
+                      // } else {
+                      //   setLeadSubSourceError("");
+                      // }
                       //validation
                       if (
                         (primaryCourse || communicationStatus) &&
@@ -1879,7 +1909,7 @@ const AddNewLead = forwardRef(
                   />
                 </div>
 
-                <div style={{ marginBottom: "22px" }}>
+                {/* <div style={{ marginBottom: "22px" }}>
                   <CommonSelectField
                     label="Lead Sub Source"
                     required={
@@ -1915,7 +1945,7 @@ const AddNewLead = forwardRef(
                     labelMarginTop={"0px"}
                     loading={leadSubSourceLoading}
                   />
-                </div>
+                </div> */}
 
                 {/* <div style={{ marginBottom: "22px" }}>
                   <CommonSelectField
@@ -2225,7 +2255,7 @@ const AddNewLead = forwardRef(
                         : [
                             { id: 1, name: "Phone Call" },
                             { id: 2, name: "WhatsApp" },
-                            { id: 3, name: "SMS" },
+                            // { id: 3, name: "SMS" },
                             { id: 4, name: "Email" },
                             { id: 7, name: "Direct" },
                           ]
@@ -2334,51 +2364,9 @@ const AddNewLead = forwardRef(
                     required={true}
                     options={
                       contactMode == 6
-                        ? [
-                            { id: 5, name: "Super Hot", color: "#dc2626" },
-                            { id: 1, name: "Hot", color: "#f97316" },
-                            { id: 2, name: "Warm", color: "#eab308" },
-                            { id: 3, name: "Cold", color: "#3b82f6" },
-                            {
-                              id: 6,
-                              name: "Not Interested",
-                              color: "#991b1b",
-                            },
-                            { id: 4, name: "Dormant", color: "#6b7280" },
-                          ]
-                        : [
-                            { id: 5, name: "Super Hot", color: "#dc2626" },
-                            { id: 1, name: "Hot", color: "#f97316" },
-                            { id: 2, name: "Warm", color: "#eab308" },
-                            { id: 3, name: "Cold", color: "#3b82f6" },
-                            {
-                              id: 6,
-                              name: "Not Interested",
-                              color: "#991b1b",
-                            },
-                          ]
+                        ? LEAD_TEMP_OPTIONS
+                        : LEAD_TEMP_OPTIONS.filter((opt) => opt.id !== 4)
                     }
-                    renderOption={(props, option) => (
-                      <li {...props}>
-                        <div
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "8px",
-                          }}
-                        >
-                          <span
-                            style={{
-                              width: "10px",
-                              height: "10px",
-                              borderRadius: "50%",
-                              backgroundColor: option.color || "gray",
-                            }}
-                          ></span>
-                          <span>{option.name}</span>
-                        </div>
-                      </li>
-                    )}
                     onChange={(e) => {
                       const value = e.target.value;
                       setLeadTemperature(e.target.value);
