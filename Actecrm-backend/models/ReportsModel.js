@@ -12539,34 +12539,36 @@ LIMIT 10`;
       //     }
       const [totalTickets] = await pool.query(ticketsQuery, ticketsQueryParams);
 
-      const allCustomerParams = [];
+      const POST_SALES_TRACK_STATUSES = [
+        "Student Verified",
+        "Trainer Assigned",
+        "Trainer Re-Assigned",
+        "Class Scheduled",
+        "Class Going",
+        "Passedout Process",
+        "Certificate Generated",
+        "Completed",
+        "Escalated",
+        "Hold",
+        "Discontinued",
+        "Partially Closed",
+        "Refund",
+      ];
+      const postSalesStatusPlaceholders = POST_SALES_TRACK_STATUSES.map(
+        () => "?",
+      ).join(", ");
+      const allCustomerParams = [...POST_SALES_TRACK_STATUSES];
       let allCustomerQuery = `
         SELECT
-          COUNT(DISTINCT c.id) AS all_customer
-        FROM customers AS c
-        LEFT JOIN lead_master AS l
-          ON c.lead_id = l.id
-        LEFT JOIN customer_status_history AS csh
-          ON csh.id = c.latest_status_history_id
-        WHERE 1 = 1
+          COUNT(DISTINCT ct.customer_id) AS all_customer
+        FROM customer_track AS ct
+        WHERE ct.status IN (${postSalesStatusPlaceholders})
       `;
-
-      if (user_ids && Array.isArray(user_ids) && user_ids.length > 0) {
-        const placeholders = user_ids.map(() => "?").join(", ");
-        allCustomerQuery += `
-          AND (
-            l.assigned_to IN (${placeholders})
-            OR l.ra_id IN (${placeholders})
-            OR l.hr_id IN (${placeholders})
-          )
-        `;
-        allCustomerParams.push(...user_ids, ...user_ids, ...user_ids);
-      }
 
       if (start_date && end_date) {
         allCustomerQuery += `
-          AND csh.updated_at >= ?
-          AND csh.updated_at < DATE_ADD(?, INTERVAL 1 DAY)
+          AND ct.status_date >= ?
+          AND ct.status_date < DATE_ADD(?, INTERVAL 1 DAY)
         `;
         allCustomerParams.push(start_date, end_date);
       }

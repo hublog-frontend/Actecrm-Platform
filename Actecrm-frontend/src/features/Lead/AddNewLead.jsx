@@ -123,6 +123,7 @@ const AddNewLead = forwardRef(
     const [referralName, setReferralName] = useState("");
     const [preferredMode, setPreferredMode] = useState(null);
     const [preferredBatch, setPreferredBatch] = useState(1);
+    const [batchTimings, setBatchTimings] = useState(1);
     const [counsel, setCounsel] = useState("Not Given");
     const [leadScore, setLeadScore] = useState("Auto");
     const [nextFollowupTime, setNextFollowupTime] = useState(null);
@@ -484,6 +485,7 @@ const AddNewLead = forwardRef(
           setAssignedBranchId(updateLeadItem.assigned_branch_id);
         }
         setPreferredBatch(updateLeadItem?.preferred_batch ?? 1);
+        setBatchTimings(updateLeadItem?.batch_timings ?? 1);
         setInterestRate(updateLeadItem?.interest_rate || 5);
         setComments(updateLeadItem.comments);
       } else if (liveLeadItem) {
@@ -1463,6 +1465,7 @@ const AddNewLead = forwardRef(
       setReferralName("");
       setPreferredMode(null);
       setPreferredBatch(1);
+      setBatchTimings(1);
       setCounsel("Not Given");
       setLeadScore(null);
       setNextFollowupTime(null);
@@ -1646,22 +1649,6 @@ const AddNewLead = forwardRef(
               }}
             >
               <SectionHeader title="1. Basic Information (Mandatory)" />
-              <div style={{ marginBottom: "26px" }}>
-                <CommonInputField
-                  label="Lead Date & Time"
-                  value={
-                    updateLeadItem
-                      ? moment(updateLeadItem?.created_date).format(
-                          "DD MMM YYYY hh:mm A",
-                        )
-                      : moment().format("DD MMM YYYY hh:mm A")
-                  }
-                  disabled={true}
-                  error={""}
-                  height={"35px"}
-                  labelFontSize={"11.5px"}
-                />
-              </div>
               <div style={{ marginBottom: "26px" }}>
                 <CommonInputField
                   label="Candidate Name"
@@ -1930,7 +1917,7 @@ const AddNewLead = forwardRef(
                   />
                 </div>
 
-                <div style={{ marginBottom: "22px" }}>
+                {/* <div style={{ marginBottom: "22px" }}>
                   <CommonSelectField
                     label="Region"
                     required={false}
@@ -1950,7 +1937,7 @@ const AddNewLead = forwardRef(
                     labelMarginTop={"0px"}
                     disabled={true}
                   />
-                </div>
+                </div> */}
 
                 {leadSource == 6 && (
                   <div style={{ marginBottom: "0px" }}>
@@ -2074,7 +2061,7 @@ const AddNewLead = forwardRef(
 
                 <div style={{ marginBottom: "22px" }}>
                   <CommonSelectField
-                    label="Preferred Mode"
+                    label="Training Mode"
                     value={preferredMode}
                     onChange={(e) => setPreferredMode(e.target.value)}
                     options={[
@@ -2090,7 +2077,7 @@ const AddNewLead = forwardRef(
                   />
                 </div>
 
-                <div style={{ marginBottom: "0px" }}>
+                <div style={{ marginBottom: "22px" }}>
                   <CommonSelectField
                     label="Preferred Batch"
                     onChange={(e) => {
@@ -2105,12 +2092,36 @@ const AddNewLead = forwardRef(
                         id: 2,
                         name: "Fastrack",
                       },
-                      {
-                        id: 3,
-                        name: "Custom",
-                      },
                     ]}
                     value={preferredBatch}
+                    height={"35px"}
+                    labelFontSize={"11.5px"}
+                    errorFontSize={"9px"}
+                    labelMarginTop={"0px"}
+                  />
+                </div>
+
+                <div style={{ marginBottom: "0px" }}>
+                  <CommonSelectField
+                    label="Batch Timings"
+                    onChange={(e) => {
+                      setBatchTimings(e.target.value);
+                    }}
+                    options={[
+                      {
+                        id: 1,
+                        name: "Week Day",
+                      },
+                      {
+                        id: 2,
+                        name: "Week End",
+                      },
+                      {
+                        id: 3,
+                        name: "Flexible",
+                      },
+                    ]}
+                    value={batchTimings}
                     height={"35px"}
                     labelFontSize={"11.5px"}
                     errorFontSize={"9px"}

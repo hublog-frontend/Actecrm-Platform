@@ -19,6 +19,7 @@ import SideMenu from "./SideMenu";
 // Lead
 import LeadManager from "../Lead/LeadManager";
 import LeadFollowUp from "../Lead/LeadFollowUp";
+import LeadFollowups from "../Followups/LeadFollowups";
 
 // Bulk Search
 import BulkSearch from "../BulkSearch/BulkSearch";
@@ -319,6 +320,7 @@ export default function Pages() {
               path="/leads/add-lead"
             />
             <Route element={<LeadManager />} path="/presales" />
+            <Route element={<LeadFollowups />} path="/followups" />
             <Route element={<LeadFollowUp />} path="/lead-followup" />
             <Route element={<BulkSearch />} path="/bulk-search" />
             <Route element={<Admissions />} path="/admissions" />

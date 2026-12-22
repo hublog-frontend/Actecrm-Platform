@@ -5,6 +5,7 @@ const LoginController = require("../controller/LoginController");
 const UserController = require("../controller/UserController");
 const TrainerController = require("../controller/TrainerController");
 const LeadController = require("../controller/LeadController");
+const FollowupController = require("../controller/FollowupController");
 const PaymentController = require("../controller/PaymentController");
 const EmailController = require("../controller/EmailController");
 const CustomerController = require("../controller/CustomerController");
@@ -62,6 +63,23 @@ router.post("/insertLead", verifyToken, LeadController.insertLead);
 router.post("/getLeads", verifyToken, LeadController.getLeads);
 router.post("/getLeadFollowUps", verifyToken, LeadController.getLeadFollowUps);
 router.put("/updateFollowUp", verifyToken, LeadController.updateFollowUp);
+
+// Follow-ups Module
+router.post(
+  "/followups/dashboard",
+  verifyToken,
+  FollowupController.getFollowupsDashboardData,
+);
+router.post(
+  "/followups/details",
+  verifyToken,
+  FollowupController.getLeadFollowupDetails,
+);
+router.put(
+  "/followups/quick-update",
+  verifyToken,
+  FollowupController.quickUpdateFollowup,
+);
 router.put("/updateLead", verifyToken, LeadController.updateLead);
 router.post("/getLeadCount", verifyToken, LeadController.getLeadCount);
 router.get("/getRegion", LeadController.getRegion);

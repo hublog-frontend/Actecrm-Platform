@@ -49,9 +49,14 @@ export default function SideMenu() {
       path: "dashboard",
     },
     2: {
-      title: "Pre Sales",
+      title: "My Lead",
       icon: <PiHandCoins size={17} />,
       path: "presales",
+    },
+    followups: {
+      title: "Follow-ups",
+      icon: <MdOutlinePendingActions size={17} />,
+      path: "followups",
     },
     3: {
       title: "Admissions",
@@ -137,9 +142,14 @@ export default function SideMenu() {
       path: "dashboard",
     },
     2: {
-      title: "Pre Sales",
+      title: "My Lead",
       icon: <PiHandCoins size={17} />,
       path: "presales",
+    },
+    followups: {
+      title: "Follow-ups",
+      icon: <MdOutlinePendingActions size={17} />,
+      path: "followups",
     },
     3: {
       title: "Admissions",
@@ -228,6 +238,7 @@ export default function SideMenu() {
     // Remove Trainers if permission is not present
     if (!permissions.includes("Lead Manager Page")) {
       delete updatedMenu[2];
+      delete updatedMenu.followups;
     }
 
     if (!permissions.includes("Admissions Page")) {
@@ -340,6 +351,7 @@ export default function SideMenu() {
 
       if (!updateData.includes("Lead Manager Page")) {
         delete updatedMenu[2];
+        delete updatedMenu.followups;
       }
 
       if (!permissions.includes("Admissions Page")) {
@@ -401,7 +413,30 @@ export default function SideMenu() {
   };
 
   const renderMenuItems = (menuConfig) => {
-    return Object.entries(menuConfig).map(([key, item]) => {
+    const orderedKeys = [
+      1,
+      2,
+      "followups",
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+    ];
+    const entries = orderedKeys
+      .filter((k) => menuConfig[k])
+      .map((k) => [k, menuConfig[k]]);
+
+    return entries.map(([key, item]) => {
       if (item.children) {
         return {
           key: item.path || key,

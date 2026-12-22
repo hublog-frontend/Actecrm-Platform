@@ -3032,3 +3032,36 @@ export const submitOnlineTestAttempt = async (payload) => {
     throw error;
   }
 };
+
+// ================= Follow-ups Module APIs =================
+export const getLeadAction = async () => {
+  try {
+    return await api.get(`/api/getLeadAction`);
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const getFollowupsDashboardData = async (payload) => {
+  try {
+    return await api.post(`/api/followups/dashboard`, payload);
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const getLeadFollowupDetails = async (payload) => {
+  try {
+    return await api.post(`/api/followups/details`, payload);
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const quickUpdateFollowup = async (payload) => {
+  try {
+    return await api.put(`/api/followups/quick-update`, payload);
+  } catch (error) {
+    throw error;
+  }
+};
