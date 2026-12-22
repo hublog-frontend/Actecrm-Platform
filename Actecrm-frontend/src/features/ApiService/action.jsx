@@ -3008,7 +3008,10 @@ export const startOnlineTestAttempt = async (payload) => {
 
 export const saveOnlineTestAnswer = async (payload) => {
   try {
-    return await publicApi.post(`/api/online-test/attempts/save-answer`, payload);
+    return await publicApi.post(
+      `/api/online-test/attempts/save-answer`,
+      payload,
+    );
   } catch (error) {
     throw error;
   }
@@ -3016,10 +3019,9 @@ export const saveOnlineTestAnswer = async (payload) => {
 
 export const trackOnlineTestTabSwitch = async (attemptId) => {
   try {
-    return await publicApi.post(
-      `/api/online-test/attempts/track-tab-switch`,
-      { attempt_id: attemptId },
-    );
+    return await publicApi.post(`/api/online-test/attempts/track-tab-switch`, {
+      attempt_id: attemptId,
+    });
   } catch (error) {
     throw error;
   }
@@ -3044,7 +3046,7 @@ export const getLeadAction = async () => {
 
 export const getFollowupsDashboardData = async (payload) => {
   try {
-    return await api.post(`/api/followups/dashboard`, payload);
+    return await api.post(`/api/getFollowupsDashboardData`, payload);
   } catch (error) {
     throw error;
   }
@@ -3052,7 +3054,7 @@ export const getFollowupsDashboardData = async (payload) => {
 
 export const getLeadFollowupDetails = async (payload) => {
   try {
-    return await api.post(`/api/followups/details`, payload);
+    return await api.post(`/api/getLeadFollowupDetails`, payload);
   } catch (error) {
     throw error;
   }
@@ -3060,7 +3062,7 @@ export const getLeadFollowupDetails = async (payload) => {
 
 export const quickUpdateFollowup = async (payload) => {
   try {
-    return await api.put(`/api/followups/quick-update`, payload);
+    return await api.put(`/api/quickUpdateFollowup`, payload);
   } catch (error) {
     throw error;
   }

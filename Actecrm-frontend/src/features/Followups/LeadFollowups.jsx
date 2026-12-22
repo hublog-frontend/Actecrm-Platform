@@ -638,6 +638,7 @@ export default function LeadFollowups() {
         key: "lead_status",
         dataIndex: "lead_status",
         width: 110,
+        align: "center",
         isChecked: true,
         sorter: (a, b) =>
           (a.lead_status || "").localeCompare(b.lead_status || ""),
@@ -679,22 +680,33 @@ export default function LeadFollowups() {
             bg: "#f1f5f9",
             icon: null,
           };
-          return text ? (
+          return (
             <div
-              className="leadfollwup_table_status_container"
               style={{
-                background: theme.bg,
-                color: theme.color,
-                display: "inline-flex",
+                display: "flex",
+                justifyContent: "center",
                 alignItems: "center",
-                gap: "5px",
+                width: "100%",
               }}
             >
-              {theme.icon}
-              <span>{text}</span>
+              {text ? (
+                <div
+                  className="leadfollwup_table_status_container"
+                  style={{
+                    background: theme.bg,
+                    color: theme.color,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "5px",
+                  }}
+                >
+                  {theme.icon}
+                  <span>{text}</span>
+                </div>
+              ) : (
+                "-"
+              )}
             </div>
-          ) : (
-            "-"
           );
         },
       },
@@ -798,46 +810,69 @@ export default function LeadFollowups() {
     [columnsWithRenderers],
   );
 
-  const getTableColumnsData = useCallback(
-    async (uid) => {
-      if (!uid) return;
-      try {
-        const response = await getTableColumns(uid);
-        const data = response?.data?.data || [];
-        const filterPage = data.find((f) => f.page_name === "Followups Page");
-        if (!filterPage) {
-          setUpdateTableId(null);
-          return;
+  const baseColumnsRef = useRef(baseColumns);
+  baseColumnsRef.current = baseColumns;
+
+  const sanitizeColumnNames = (cols = []) =>
+    cols.map((col) => ({
+      key: col.key,
+      title: typeof col.title === "string" ? col.title : col.key,
+      dataIndex: col.dataIndex,
+      isChecked: Boolean(col.isChecked),
+    }));
+
+  const getTableColumnsData = useCallback(async (uid) => {
+    if (!uid) return;
+    const currentBase = baseColumnsRef.current;
+    try {
+      const response = await getTableColumns(uid);
+      const data = response?.data?.data || [];
+      const filterPage = data.find((f) => f.page_name === "Followups Page");
+      if (!filterPage) {
+        setUpdateTableId(null);
+        await updateTableColumns({
+          user_id: uid,
+          id: null,
+          page_name: "Followups Page",
+          column_names: sanitizeColumnNames(currentBase),
+        });
+        const refreshRes = await getTableColumns(uid);
+        const refreshData = refreshRes?.data?.data || [];
+        const createdPage = refreshData.find(
+          (f) => f.page_name === "Followups Page",
+        );
+        if (createdPage) {
+          setUpdateTableId(createdPage.id);
         }
-        setUpdateTableId(filterPage.id);
-        const saved = Array.isArray(filterPage.column_names)
-          ? filterPage.column_names
-          : [];
-        if (saved.length > 0) {
-          const baseByKey = new Map(baseColumns.map((c) => [c.key, c]));
-          const merged = [];
-          const seen = new Set();
-          saved.forEach((sc) => {
-            const base = baseByKey.get(sc.key);
-            if (base && !seen.has(sc.key)) {
-              seen.add(sc.key);
-              merged.push({ ...base, isChecked: Boolean(sc.isChecked) });
-            }
-          });
-          baseColumns.forEach((bc) => {
-            if (!seen.has(bc.key)) {
-              merged.push(bc);
-            }
-          });
-          setManageColumns(merged);
-          setCheckAll(merged.every((c) => c.isChecked));
-        }
-      } catch (err) {
-        console.error("getTableColumns error:", err);
+        return;
       }
-    },
-    [baseColumns],
-  );
+      setUpdateTableId(filterPage.id);
+      const saved = Array.isArray(filterPage.column_names)
+        ? filterPage.column_names
+        : [];
+      if (saved.length > 0) {
+        const baseByKey = new Map(currentBase.map((c) => [c.key, c]));
+        const merged = [];
+        const seen = new Set();
+        saved.forEach((sc) => {
+          const base = baseByKey.get(sc.key);
+          if (base && !seen.has(sc.key)) {
+            seen.add(sc.key);
+            merged.push({ ...base, isChecked: Boolean(sc.isChecked) });
+          }
+        });
+        currentBase.forEach((bc) => {
+          if (!seen.has(bc.key)) {
+            merged.push(bc);
+          }
+        });
+        setManageColumns(merged);
+        setCheckAll(merged.every((c) => c.isChecked));
+      }
+    } catch (err) {
+      console.error("getTableColumns error:", err);
+    }
+  }, []);
 
   useEffect(() => {
     if (loginUser?.user_id) {
@@ -1555,12 +1590,7 @@ export default function LeadFollowups() {
                           user_id: loginUser.user_id,
                           id: updateTableId,
                           page_name: "Followups Page",
-                          column_names: manageColumns.map((c) => ({
-                            key: c.key,
-                            title: c.title,
-                            dataIndex: c.dataIndex,
-                            isChecked: c.isChecked,
-                          })),
+                          column_names: sanitizeColumnNames(manageColumns),
                         });
                         setTimeout(() => {
                           getTableColumnsData(loginUser.user_id);

@@ -636,7 +636,13 @@ export default function LeadManager() {
 
           <div
             className={
-              activePage === "all_leads" || activePage === "leads"
+              [
+                "all_leads",
+                "leads",
+                "valid_leads",
+                "eligible_leads",
+                "interested_leads",
+              ].includes(activePage)
                 ? "allleads_tab_activebutton"
                 : "allleads_tab_inactivebutton"
             }
@@ -644,46 +650,7 @@ export default function LeadManager() {
           >
             <p style={{ margin: 0 }}>{`All Leads (${bucketCounts.all})`}</p>
           </div>
-
-          <div
-            className={
-              activePage === "valid_leads"
-                ? "validleads_tab_activebutton"
-                : "validleads_tab_inactivebutton"
-            }
-            onClick={() => handleTabClick("valid_leads")}
-          >
-            <p
-              style={{ margin: 0 }}
-            >{`Valid Leads (${bucketCounts.valid_leads})`}</p>
-          </div>
-
-          <div
-            className={
-              activePage === "eligible_leads"
-                ? "eligibleleads_tab_activebutton"
-                : "eligibleleads_tab_inactivebutton"
-            }
-            onClick={() => handleTabClick("eligible_leads")}
-          >
-            <p
-              style={{ margin: 0 }}
-            >{`Eligible Leads (${bucketCounts.eligible_leads})`}</p>
-          </div>
-
-          <div
-            className={
-              activePage === "interested_leads"
-                ? "interestedleads_tab_activebutton"
-                : "interestedleads_tab_inactivebutton"
-            }
-            onClick={() => handleTabClick("interested_leads")}
-          >
-            <p
-              style={{ margin: 0 }}
-            >{`Interested Leads (${bucketCounts.interested_leads})`}</p>
-          </div>
-          <div
+          {/* <div
             className={
               activePage === "followup_leads"
                 ? "followupleads_tab_activebutton"
@@ -694,7 +661,7 @@ export default function LeadManager() {
             <p
               style={{ margin: 0 }}
             >{`Followup Leads (${bucketCounts.followup_leads || 0})`}</p>
-          </div>
+          </div> */}
 
           <div
             className={
@@ -755,7 +722,9 @@ export default function LeadManager() {
             setTriggerApi={setTriggerApi}
             key={tabKeys.leads}
             refreshLeadFollowUp={refreshLeadFollowUp}
+            bucketCounts={bucketCounts}
             setBucketCounts={setBucketCounts}
+            onSelectLeadBucket={handleTabClick}
             leadTypeOptions={leadTypeOptions}
             setLeadCountLoading={setLeadCountLoading}
             setRefreshToggle={setRefreshToggle}

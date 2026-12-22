@@ -777,6 +777,16 @@
   background-color: #3b82f6;
 }
 
+.leadmanager_bucket.only_enquiry {
+  border: 1px solid #0284c768;
+  background-color: #0284c716;
+  color: #0284c7;
+}
+
+.leadmanager_bucket.only_enquiry.active {
+  background-color: #0284c7;
+}
+
 .leadmanager_bucket.not_interested {
   border: 1px solid #991b1b66;
   background-color: #991b1b15;
@@ -3201,4 +3211,54 @@
 
 .lead_use_mobile_wa_icon {
   color: #25d366;
+}
+
+/* Scoped compact bucket & sub-bucket card for Leads.jsx */
+.leads_stage_card {
+  margin-top: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+
+.leads_stage_tabs_row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.leads_stage_card .allleads_tab_activebutton,
+.leads_stage_card .allleads_tab_inactivebutton,
+.leads_stage_card .validleads_tab_activebutton,
+.leads_stage_card .validleads_tab_inactivebutton,
+.leads_stage_card .eligibleleads_tab_activebutton,
+.leads_stage_card .eligibleleads_tab_inactivebutton,
+.leads_stage_card .interestedleads_tab_activebutton,
+.leads_stage_card .interestedleads_tab_inactivebutton {
+  padding: 5px 11px !important;
+  font-size: 11px !important;
+  border-radius: 7px !important;
+  height: auto !important;
+  line-height: 1.35 !important;
+}
+
+.leads_stage_sub_row {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #f1f5f9;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.leads_stage_sub_row .leadmanager_bucket {
+  padding: 5px 11px !important;
+  font-size: 11px !important;
+  border-radius: 7px !important;
+  height: auto !important;
+  line-height: 1.35 !important;
+  margin: 0 !important;
 }

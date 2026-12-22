@@ -21,7 +21,7 @@ import {
   selectValidator,
 } from "../Common/Validation";
 import { PiShareFatBold } from "react-icons/pi";
-import { FaRegEye } from "react-icons/fa";
+import { FaRegEye, FaRegAddressCard, FaRegSnowflake } from "react-icons/fa";
 import CommonSelectField from "../Common/CommonSelectField";
 import CommonOutlinedInput from "../Common/CommonOutlinedInput";
 import { LoadingOutlined } from "@ant-design/icons";
@@ -31,7 +31,8 @@ import { RxUpdate } from "react-icons/rx";
 import CommonTable from "../Common/CommonTable";
 import { CiSearch } from "react-icons/ci";
 import { IoIosClose } from "react-icons/io";
-import { FiFilter } from "react-icons/fi";
+import { FiFilter, FiSun, FiHelpCircle } from "react-icons/fi";
+import { HiOutlineFire } from "react-icons/hi";
 import { AiOutlineEdit } from "react-icons/ai";
 import ViewLeadDetails from "./ViewLeadDetails";
 import FollowUpDrawerForm from "./FollowUpDrawerForm";
@@ -56,7 +57,6 @@ import {
 import moment from "moment";
 import { CommonMessage } from "../Common/CommonMessage";
 import CommonSpinner from "../Common/CommonSpinner";
-import { FaRegAddressCard } from "react-icons/fa";
 import CommonMuiCustomDatePicker from "../Common/CommonMuiCustomDatePicker";
 import { useDispatch, useSelector } from "react-redux";
 import DownloadTableAsCSV from "../Common/DownloadTableAsCSV";
@@ -69,10 +69,13 @@ import MakeAsCustomer from "./MakeAsCustomer";
 import CommonInputField from "../Common/CommonInputField";
 import OverflowTooltip from "../Common/OverflowTooltip";
 import CandidateNumberWithWhatsApp from "../Common/CandidateNumberWithWhatsApp";
+import { LEAD_TEMP_OPTIONS } from "./leadTypeVisuals";
 
 export default function Leads({
   refreshLeadFollowUp,
+  bucketCounts,
   setBucketCounts,
+  onSelectLeadBucket,
   leadTypeOptions,
   allBranchesData,
   setLeadCountLoading,
@@ -257,6 +260,97 @@ export default function Leads({
     return isAfter45Days;
   };
 
+  const LEAD_TEMP_CONFIG = {
+    "Super Hot": {
+      color: "#be123c",
+      bg: "#ffe4e6",
+      icon: <HiOutlineFire size={13} />,
+    },
+    Hot: {
+      color: "#c2410c",
+      bg: "#ffedd5",
+      icon: <HiOutlineFire size={13} />,
+    },
+    Warm: {
+      color: "#a16207",
+      bg: "#fef3c7",
+      icon: <FiSun size={13} />,
+    },
+    Cold: {
+      color: "#1d4ed8",
+      bg: "#dbeafe",
+      icon: <FaRegSnowflake size={12} />,
+    },
+    "Only Enquiry": {
+      color: "#0284c7",
+      bg: "#e0f2fe",
+      icon: <FiHelpCircle size={13} />,
+    },
+    "Not Interested": {
+      color: "#991b1b",
+      bg: "#991b1b13",
+      icon: null,
+    },
+    Dormant: {
+      color: "#6b7280",
+      bg: "#6b72801a",
+      icon: null,
+    },
+  };
+
+  const renderLeadTempCell = (text, record) => {
+    const theme = LEAD_TEMP_CONFIG[text] || {
+      color: "#475569",
+      bg: "#f1f5f9",
+      icon: null,
+    };
+
+    return (
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          gap: "6px",
+          width: "100%",
+        }}
+      >
+        {text ? (
+          <>
+            <div
+              className="leadfollwup_table_status_container"
+              style={{
+                background: theme.bg,
+                color: theme.color,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "5px",
+              }}
+            >
+              {theme.icon}
+              <span>{text}</span>
+            </div>
+            {(text === "Dormant" || text === "Not Interested") &&
+              leadBucketNameRef.current !== "Open Leads" && (
+                <Tooltip placement="top" title="Move to Interested">
+                  <RxUpdate
+                    color="#333333d3"
+                    size={14}
+                    style={{ cursor: "pointer" }}
+                    onClick={() => {
+                      openFollowUpForm(record, true);
+                    }}
+                  />
+                </Tooltip>
+              )}
+          </>
+        ) : (
+          "-"
+        )}
+      </div>
+    );
+  };
+
   const nonChangeColumns = [
     {
       title: "Sl. No",
@@ -431,7 +525,7 @@ export default function Leads({
       title: "Primary Course",
       key: "primary_course",
       dataIndex: "primary_course",
-      width: 200,
+      width: 140,
       sorter: (a, b) =>
         (a.primary_course || "").localeCompare(b.primary_course || ""),
       sortDirections: ["ascend", "descend"],
@@ -440,10 +534,10 @@ export default function Leads({
       },
     },
     {
-      title: "Primary Course Fees",
+      title: "Course Fees",
       key: "primary_fees",
       dataIndex: "primary_fees",
-      width: 160,
+      width: 100,
       render: (text, record) => {
         return <p>{"₹" + text}</p>;
       },
@@ -498,59 +592,12 @@ export default function Leads({
             key: "lead_status",
             dataIndex: "lead_status",
             fixed: "right",
-            width: 140,
+            width: 160,
+            align: "center",
             sorter: (a, b) =>
               (a.lead_status || "").localeCompare(b.lead_status || ""),
             sortDirections: ["ascend", "descend"],
-            render: (text) => {
-              const statusClass =
-                text === "Super Hot"
-                  ? "super_hot_priority"
-                  : text === "Hot"
-                    ? "hot_priority"
-                    : text === "Medium"
-                      ? "medium_priority"
-                      : text === "Cold"
-                        ? "cold_priority"
-                        : text === "Junk" || text === "Dormant"
-                          ? "junk_priority"
-                          : "others";
-
-              return (
-                <>
-                  {text ? (
-                    <div
-                      style={{
-                        display: "flex",
-                        gap: "6px",
-                        alignItems: "center",
-                      }}
-                    >
-                      <div
-                        className={`leadfollwup_table_status_container ${statusClass}`}
-                      >
-                        <p>{text}</p>
-                      </div>
-                      {(text === "Dormant" || text === "Not Interested") &&
-                        leadBucketNameRef.current !== "Open Leads" && (
-                          <Tooltip placement="top" title="Move to Interested">
-                            <RxUpdate
-                              color="#333333d3"
-                              size={14}
-                              style={{ cursor: "pointer" }}
-                              onClick={() => {
-                                openFollowUpForm(record, true);
-                              }}
-                            />
-                          </Tooltip>
-                        )}
-                    </div>
-                  ) : (
-                    <p>-</p>
-                  )}
-                </>
-              );
-            },
+            render: (text, record) => renderLeadTempCell(text, record),
           },
         ]),
     {
@@ -1121,7 +1168,7 @@ export default function Leads({
                     b.primary_course || "",
                   ),
                 sortDirections: ["ascend", "descend"],
-                width: 200,
+                width: 140,
                 render: (text) => {
                   return <EllipsisTooltip text={text} />;
                 },
@@ -1129,7 +1176,8 @@ export default function Leads({
             case "primary_fees":
               return {
                 ...col,
-                width: 160,
+                title: "Course Fees",
+                width: 100,
                 render: (text, record) => {
                   return <p>{"₹" + text}</p>;
                 },
@@ -1215,65 +1263,12 @@ export default function Leads({
                     title: "Lead Temp.",
                     key: "lead_status",
                     dataIndex: "lead_status",
+                    width: 160,
+                    align: "center",
                     sorter: (a, b) =>
                       (a.lead_status || "").localeCompare(b.lead_status || ""),
                     sortDirections: ["ascend", "descend"],
-                    width: 140,
-                    render: (text, record) => {
-                      const statusClass =
-                        text === "Super Hot"
-                          ? "super_hot_priority"
-                          : text === "Hot"
-                            ? "hot_priority"
-                            : text === "Warm"
-                              ? "medium_priority"
-                              : text === "Cold"
-                                ? "cold_priority"
-                                : text === "Not Interested"
-                                  ? "junk_priority"
-                                  : text === "Dormant" || text === "Junk"
-                                    ? "dormant_priority"
-                                    : "others";
-
-                      return (
-                        <>
-                          {text ? (
-                            <div
-                              style={{
-                                display: "flex",
-                                gap: "6px",
-                                alignItems: "center",
-                              }}
-                            >
-                              <div
-                                className={`leadfollwup_table_status_container ${statusClass}`}
-                              >
-                                <p>{text}</p>
-                              </div>
-                              {(text === "Dormant" ||
-                                text === "Not Interested") &&
-                                leadBucketNameRef.current !== "Open Leads" && (
-                                  <Tooltip
-                                    placement="top"
-                                    title="Move to Interested"
-                                  >
-                                    <RxUpdate
-                                      color="#333333d3"
-                                      size={14}
-                                      style={{ cursor: "pointer" }}
-                                      onClick={() => {
-                                        openFollowUpForm(record, true);
-                                      }}
-                                    />
-                                  </Tooltip>
-                                )}
-                            </div>
-                          ) : (
-                            <p>-</p>
-                          )}
-                        </>
-                      );
-                    },
+                    render: (text, record) => renderLeadTempCell(text, record),
                   };
             case "comments":
               return {
@@ -1479,6 +1474,21 @@ export default function Leads({
     getTableColumnsData(convertAsJson?.user_id);
   }, [filterValuesFromRedux.call_getraapi]);
 
+  const sanitizeColumnNames = (cols = []) =>
+    (Array.isArray(cols) ? cols : []).map((col) => ({
+      key: col.key,
+      title:
+        typeof col.title === "string"
+          ? col.title
+          : col.key === "lead_assigned_to_name"
+            ? "LE"
+            : col.dataIndex || col.key,
+      dataIndex: col.dataIndex,
+      isChecked: col.isChecked !== false,
+      ...(col.fixed ? { fixed: col.fixed } : {}),
+      ...(col.width ? { width: col.width } : {}),
+    }));
+
   const updateTableColumnsData = async (latestColumns = columns) => {
     const getLoginUserDetails = localStorage.getItem("loginUserDetails");
     const convertAsJson = JSON.parse(getLoginUserDetails);
@@ -1486,12 +1496,19 @@ export default function Leads({
     const payload = {
       user_id: convertAsJson?.user_id,
       page_name:
-        leadBucketName === "Followup Leads" ? "Followup Leads" : "Leads",
-      column_names: latestColumns,
+        leadBucketName === "Followup Leads" ? "Interested Leads" : "Leads",
+      column_names: sanitizeColumnNames(latestColumns),
     };
     console.log("updateTableColumnsData", payload);
     try {
       await updateTableColumns(payload);
+      const res = await getTableColumns(convertAsJson?.user_id);
+      const saved = (res?.data?.data || []).find(
+        (f) => f.page_name === payload.page_name,
+      );
+      if (saved?.id) {
+        setUpdateTableId(saved.id);
+      }
     } catch (error) {
       console.log("update table columns error", error);
     }
@@ -2747,18 +2764,7 @@ export default function Leads({
                           label="Lead Temp."
                           labelMarginTop="0px"
                           labelFontSize="12px"
-                          options={[
-                            { id: 5, name: "Super Hot", color: "#dc2626" },
-                            { id: 1, name: "Hot", color: "#f97316" },
-                            { id: 2, name: "Warm", color: "#eab308" },
-                            { id: 3, name: "Cold", color: "#3b82f6" },
-                            {
-                              id: 6,
-                              name: "Not Interested",
-                              color: "#991b1b",
-                            },
-                            { id: 4, name: "Dormant", color: "#6b7280" },
-                          ]}
+                          options={LEAD_TEMP_OPTIONS}
                           onChange={(e) => {
                             setLeadStatusId(e.target.value);
                             fetchAllLeadsData({
@@ -2768,27 +2774,6 @@ export default function Leads({
                           }}
                           value={leadStatusId}
                           disableClearable={false}
-                          renderOption={(props, option) => (
-                            <li {...props}>
-                              <div
-                                style={{
-                                  display: "flex",
-                                  alignItems: "center",
-                                  gap: "8px",
-                                }}
-                              >
-                                <span
-                                  style={{
-                                    width: "10px",
-                                    height: "10px",
-                                    borderRadius: "50%",
-                                    backgroundColor: option.color || "gray",
-                                  }}
-                                ></span>
-                                <span>{option.name}</span>
-                              </div>
-                            </li>
-                          )}
                         />
                       </div>
                       {/* <div style={{ width: "100%" }}>
@@ -2953,7 +2938,264 @@ export default function Leads({
         </Col>
       </Row>
 
-      {leadBucketName === "All" &&
+      {["All", "Valid Leads", "Eligible Leads", "Interested Leads"].includes(
+        leadBucketName,
+      ) && (
+        <div className="leads_stage_card">
+          {/* Main Lead Stage Buckets: All, Valid Leads, Eligible Leads, Interested Leads */}
+          <div className="leads_stage_tabs_row">
+            <div
+              className={
+                leadBucketName === "All"
+                  ? "allleads_tab_activebutton"
+                  : "allleads_tab_inactivebutton"
+              }
+              onClick={() =>
+                onSelectLeadBucket && onSelectLeadBucket("all_leads")
+              }
+            >
+              <p style={{ margin: 0 }}>{`All (${bucketCounts?.all ?? 0})`}</p>
+            </div>
+
+            <div
+              className={
+                leadBucketName === "Valid Leads"
+                  ? "validleads_tab_activebutton"
+                  : "validleads_tab_inactivebutton"
+              }
+              onClick={() =>
+                onSelectLeadBucket && onSelectLeadBucket("valid_leads")
+              }
+            >
+              <p
+                style={{ margin: 0 }}
+              >{`Valid Leads (${bucketCounts?.valid_leads ?? 0})`}</p>
+            </div>
+
+            <div
+              className={
+                leadBucketName === "Eligible Leads"
+                  ? "eligibleleads_tab_activebutton"
+                  : "eligibleleads_tab_inactivebutton"
+              }
+              onClick={() =>
+                onSelectLeadBucket && onSelectLeadBucket("eligible_leads")
+              }
+            >
+              <p
+                style={{ margin: 0 }}
+              >{`Eligible Leads (${bucketCounts?.eligible_leads ?? 0})`}</p>
+            </div>
+
+            <div
+              className={
+                leadBucketName === "Interested Leads"
+                  ? "interestedleads_tab_activebutton"
+                  : "interestedleads_tab_inactivebutton"
+              }
+              onClick={() =>
+                onSelectLeadBucket && onSelectLeadBucket("interested_leads")
+              }
+            >
+              <p
+                style={{ margin: 0 }}
+              >{`Interested Leads (${bucketCounts?.interested_leads ?? 0})`}</p>
+            </div>
+          </div>
+
+          {/* Sub-Buckets for Valid Leads */}
+          {leadBucketName === "Valid Leads" &&
+            Object.keys(validLeadActions).length > 0 && (
+              <div className="leads_stage_sub_row">
+                {Object.keys(validLeadActions)
+                  .filter((k) => k !== "all")
+                  .map((key) => {
+                    const count = validLeadActions[key];
+                    const displayName =
+                      key === "validated"
+                        ? "Validated"
+                        : key === "need_screening"
+                          ? "Need Screening"
+                          : key === "junk"
+                            ? "Junk"
+                            : key;
+                    const isActive = leadActionFilter === key;
+                    const validColorMap = {
+                      validated: "#16a34a",
+                      junk: "#dc2626",
+                      need_screening: "#eab308",
+                    };
+                    const baseColor = validColorMap[key] || "#3b82f6";
+
+                    return (
+                      <div
+                        key={key}
+                        onClick={() => {
+                          if (leadActionFilter === key) return;
+                          setLeadActionFilter(key);
+                          dispatch(
+                            storeLeadFilterValues({
+                              pageNumber: 1,
+                              pageLimit: pagination.limit,
+                            }),
+                          );
+                          fetchAllLeadsData({
+                            bucket: "Valid Leads",
+                            pageNumber: 1,
+                            actionOverride: key,
+                          });
+                        }}
+                        className={`leadmanager_bucket ${isActive ? "active" : ""}`}
+                        style={{
+                          border: `1px solid ${isActive ? baseColor : baseColor + "66"}`,
+                          backgroundColor: isActive
+                            ? baseColor
+                            : baseColor + "15",
+                          color: isActive ? "#fff" : baseColor,
+                          minWidth: "max-content",
+                        }}
+                      >
+                        {displayName} {`( ${count} )`}
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+
+          {/* Sub-Buckets for Eligible Leads */}
+          {leadBucketName === "Eligible Leads" &&
+            Object.keys(eligibleLeadActions).length > 0 && (
+              <div className="leads_stage_sub_row">
+                {Object.keys(eligibleLeadActions)
+                  .filter((k) => k !== "all")
+                  .map((key) => {
+                    const count = eligibleLeadActions[key];
+                    let displayName = key;
+                    if (key === "communicated") displayName = "Communicated";
+                    else if (key === "not_communicated")
+                      displayName = "Not Communicated";
+                    else if (
+                      key === "no_response" ||
+                      key === "data_correct_but_no_response"
+                    )
+                      displayName = "Data Correct But No Response";
+
+                    const isActive = leadActionFilter === key;
+                    const eligibleColorMap = {
+                      communicated: "#6366f1",
+                      not_communicated: "#f97316",
+                      no_response: "#64748b",
+                      data_correct_but_no_response: "#64748b",
+                    };
+                    const baseColor = eligibleColorMap[key] || "#3b82f6";
+
+                    return (
+                      <div
+                        key={key}
+                        onClick={() => {
+                          if (leadActionFilter === key) return;
+                          setLeadActionFilter(key);
+                          dispatch(
+                            storeLeadFilterValues({
+                              pageNumber: 1,
+                              pageLimit: pagination.limit,
+                            }),
+                          );
+                          fetchAllLeadsData({
+                            bucket: "Eligible Leads",
+                            pageNumber: 1,
+                            actionOverride: key,
+                          });
+                        }}
+                        className={`leadmanager_bucket ${isActive ? "active" : ""}`}
+                        style={{
+                          border: `1px solid ${isActive ? baseColor : baseColor + "66"}`,
+                          backgroundColor: isActive
+                            ? baseColor
+                            : baseColor + "15",
+                          color: isActive ? "#fff" : baseColor,
+                          minWidth: "max-content",
+                        }}
+                      >
+                        {displayName} {`( ${count} )`}
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+
+          {/* Sub-Buckets for Interested Leads */}
+          {leadBucketName === "Interested Leads" &&
+            Object.keys(interestedLeadActions).length > 0 && (
+              <div className="leads_stage_sub_row">
+                {(() => {
+                  const orderedKeys = [
+                    "super_hot",
+                    "hot",
+                    "warm",
+                    "cold",
+                    "only_enquiry",
+                    "dormant",
+                    "not_interested",
+                  ];
+
+                  const sortedKeys = Object.keys(interestedLeadActions)
+                    .filter((k) => k !== "all")
+                    .sort((a, b) => {
+                      let indexA = orderedKeys.indexOf(a);
+                      let indexB = orderedKeys.indexOf(b);
+                      if (indexA === -1) indexA = 999;
+                      if (indexB === -1) indexB = 999;
+                      return indexA - indexB;
+                    });
+
+                  return sortedKeys.map((key) => {
+                    const count = interestedLeadActions[key];
+                    const displayName =
+                      key === "all"
+                        ? "All"
+                        : key
+                            .split("_")
+                            .map(
+                              (word) =>
+                                word.charAt(0).toUpperCase() + word.slice(1),
+                            )
+                            .join(" ");
+                    const isActive = leadActionFilter === key;
+
+                    return (
+                      <div
+                        key={key}
+                        onClick={() => {
+                          if (leadActionFilter === key) return;
+                          setLeadActionFilter(key);
+                          dispatch(
+                            storeLeadFilterValues({
+                              pageNumber: 1,
+                              pageLimit: pagination.limit,
+                            }),
+                          );
+                          fetchAllLeadsData({
+                            bucket: "Interested Leads",
+                            pageNumber: 1,
+                            actionOverride: key,
+                          });
+                        }}
+                        className={`leadmanager_bucket ${key} ${isActive ? "active" : ""}`}
+                      >
+                        {displayName} {`( ${count} )`}
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
+            )}
+        </div>
+      )}
+
+      {["All", "Valid Leads", "Eligible Leads", "Interested Leads"].includes(
+        leadBucketName,
+      ) &&
         permissions.includes("Show Region Summary") && (
           <div className="livelead_today_summary_container">
             <p className="livelead_today_label">Region Summary</p>
@@ -2996,95 +3238,6 @@ export default function Leads({
                 </span>
               </p>
             </div>
-
-            {/* <div className="livelead_badge_item total">
-            <div
-              className="livelead_badge_dot"
-              style={{ backgroundColor: "#5b69ca" }}
-            />
-            <p className="livelead_badge_text">
-              Total{" "}
-              <span className="livelead_badge_count">
-                {allLeadsRegionCounts?.total || 0}
-              </span>
-            </p>
-          </div> */}
-          </div>
-        )}
-
-      {leadBucketName === "Interested Leads" &&
-        Object.keys(interestedLeadActions).length > 0 && (
-          <div style={{ marginTop: "15px", padding: "0 5px" }}>
-            <ScrollableTabContainer>
-              {(() => {
-                const orderedKeys = [
-                  "super_hot",
-                  "hot",
-                  "warm",
-                  "cold",
-                  "dormant",
-                  "not_interested",
-                ];
-
-                const sortedKeys = Object.keys(interestedLeadActions)
-                  .filter((k) => k !== "all")
-                  .sort((a, b) => {
-                    let indexA = orderedKeys.indexOf(a);
-                    let indexB = orderedKeys.indexOf(b);
-                    if (indexA === -1) indexA = 999;
-                    if (indexB === -1) indexB = 999;
-                    return indexA - indexB;
-                  });
-
-                return sortedKeys.map((key) => {
-                  const count = interestedLeadActions[key];
-                  const displayName =
-                    key === "all"
-                      ? "All"
-                      : key
-                          .split("_")
-                          .map(
-                            (word) =>
-                              word.charAt(0).toUpperCase() + word.slice(1),
-                          )
-                          .join(" ");
-                  const isActive = leadActionFilter === key;
-                  const actionColorMap = {
-                    super_hot: "#dc2626",
-                    hot: "#f97316",
-                    warm: "#eab308",
-                    cold: "#3b82f6",
-                    not_interested: "#991b1b",
-                    dormant: "#6b7280",
-                  };
-                  const baseColor = actionColorMap[key] || "#475569";
-
-                  return (
-                    <div
-                      key={key}
-                      onClick={() => {
-                        if (leadActionFilter === key) return;
-                        setLeadActionFilter(key);
-                        dispatch(
-                          storeLeadFilterValues({
-                            pageNumber: 1,
-                            pageLimit: pagination.limit,
-                          }),
-                        );
-                        fetchAllLeadsData({
-                          bucket: "Interested Leads",
-                          pageNumber: 1,
-                          actionOverride: key,
-                        });
-                      }}
-                      className={`leadmanager_bucket ${key} ${isActive ? "active" : ""}`}
-                    >
-                      {displayName} {`( ${count} )`}
-                    </div>
-                  );
-                });
-              })()}
-            </ScrollableTabContainer>
           </div>
         )}
 
@@ -3169,129 +3322,6 @@ export default function Leads({
           </ScrollableTabContainer>
         </div>
       )}
-
-      {leadBucketName === "Valid Leads" &&
-        Object.keys(validLeadActions).length > 0 && (
-          <div style={{ marginTop: "15px", padding: "0 5px" }}>
-            <ScrollableTabContainer>
-              {Object.keys(validLeadActions)
-                .filter((k) => k !== "all")
-                .map((key) => {
-                  const count = validLeadActions[key];
-                  const displayName =
-                    key === "validated"
-                      ? "Validated"
-                      : key === "need_screening"
-                        ? "Need Screening"
-                        : key === "junk"
-                          ? "Junk"
-                          : key;
-                  const isActive = leadActionFilter === key;
-                  const validColorMap = {
-                    validated: "#16a34a",
-                    junk: "#dc2626",
-                    need_screening: "#eab308",
-                  };
-                  const baseColor = validColorMap[key] || "#3b82f6";
-
-                  return (
-                    <div
-                      key={key}
-                      onClick={() => {
-                        if (leadActionFilter === key) return;
-                        setLeadActionFilter(key);
-                        dispatch(
-                          storeLeadFilterValues({
-                            pageNumber: 1,
-                            pageLimit: pagination.limit,
-                          }),
-                        );
-                        fetchAllLeadsData({
-                          bucket: "Valid Leads",
-                          pageNumber: 1,
-                          actionOverride: key,
-                        });
-                      }}
-                      className={`leadmanager_bucket ${isActive ? "active" : ""}`}
-                      style={{
-                        border: `1px solid ${isActive ? baseColor : baseColor + "66"}`,
-                        backgroundColor: isActive
-                          ? baseColor
-                          : baseColor + "15",
-                        color: isActive ? "#fff" : baseColor,
-                        minWidth: "max-content",
-                      }}
-                    >
-                      {displayName} {`( ${count} )`}
-                    </div>
-                  );
-                })}
-            </ScrollableTabContainer>
-          </div>
-        )}
-
-      {leadBucketName === "Eligible Leads" &&
-        Object.keys(eligibleLeadActions).length > 0 && (
-          <div style={{ marginTop: "15px", padding: "0 5px" }}>
-            <ScrollableTabContainer>
-              {Object.keys(eligibleLeadActions)
-                .filter((k) => k !== "all")
-                .map((key) => {
-                  const count = eligibleLeadActions[key];
-                  let displayName = key;
-                  if (key === "communicated") displayName = "Communicated";
-                  else if (key === "not_communicated")
-                    displayName = "Not Communicated";
-                  else if (
-                    key === "no_response" ||
-                    key === "data_correct_but_no_response"
-                  )
-                    displayName = "Data Correct But No Response";
-
-                  const isActive = leadActionFilter === key;
-                  const eligibleColorMap = {
-                    communicated: "#6366f1",
-                    not_communicated: "#f97316",
-                    no_response: "#64748b",
-                    data_correct_but_no_response: "#64748b",
-                  };
-                  const baseColor = eligibleColorMap[key] || "#3b82f6";
-
-                  return (
-                    <div
-                      key={key}
-                      onClick={() => {
-                        if (leadActionFilter === key) return;
-                        setLeadActionFilter(key);
-                        dispatch(
-                          storeLeadFilterValues({
-                            pageNumber: 1,
-                            pageLimit: pagination.limit,
-                          }),
-                        );
-                        fetchAllLeadsData({
-                          bucket: "Eligible Leads",
-                          pageNumber: 1,
-                          actionOverride: key,
-                        });
-                      }}
-                      className={`leadmanager_bucket ${isActive ? "active" : ""}`}
-                      style={{
-                        border: `1px solid ${isActive ? baseColor : baseColor + "66"}`,
-                        backgroundColor: isActive
-                          ? baseColor
-                          : baseColor + "15",
-                        color: isActive ? "#fff" : baseColor,
-                        minWidth: "max-content",
-                      }}
-                    >
-                      {displayName} {`( ${count} )`}
-                    </div>
-                  );
-                })}
-            </ScrollableTabContainer>
-          </div>
-        )}
 
       <div style={{ marginTop: "20px" }}>
         {(() => {
@@ -3549,7 +3579,7 @@ export default function Leads({
                     leadBucketName === "Followup Leads"
                       ? "Interested Leads"
                       : "Leads",
-                  column_names: columns,
+                  column_names: sanitizeColumnNames(columns),
                 };
                 try {
                   await updateTableColumns(payload);

@@ -66,17 +66,17 @@ router.put("/updateFollowUp", verifyToken, LeadController.updateFollowUp);
 
 // Follow-ups Module
 router.post(
-  "getFollowupsDashboardData",
+  "/getFollowupsDashboardData",
   verifyToken,
   FollowupController.getFollowupsDashboardData,
 );
 router.post(
-  "getLeadFollowupDetails",
+  "/getLeadFollowupDetails",
   verifyToken,
   FollowupController.getLeadFollowupDetails,
 );
 router.put(
-  "quickUpdateFollowup",
+  "/quickUpdateFollowup",
   verifyToken,
   FollowupController.quickUpdateFollowup,
 );
