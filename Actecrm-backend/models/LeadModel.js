@@ -4728,6 +4728,7 @@ const LeadModel = {
           IFNULL(SUM(CASE WHEN (ls.name != 'Dormant' OR l.lead_status_id IS NULL) AND (cm1.name IS NULL OR cm1.name NOT IN ('Data Incorrect', 'Incorrect Data')) AND l.primary_course_id IS NOT NULL AND l.lead_type_id IS NOT NULL AND (cm.name = 'Not Communicated' OR cm.name IS NULL) AND cm1.name = 'Data Correct But No Response' THEN 1 ELSE 0 END), 0) as no_response_eligible_leads,
           IFNULL(SUM(CASE WHEN lh.id IS NOT NULL THEN 1 ELSE 0 END), 0) as interested_leads,
           IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Super Hot' THEN 1 ELSE 0 END), 0) as super_hot,
+          IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Only Enquiry' THEN 1 ELSE 0 END), 0) as only_enquiry,
           IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Hot' THEN 1 ELSE 0 END), 0) as hot,
           IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Warm' THEN 1 ELSE 0 END), 0) as warm,
           IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Cold' THEN 1 ELSE 0 END), 0) as cold,
@@ -4948,6 +4949,7 @@ const LeadModel = {
         interested_lead_actions: {
           all: parseInt(bucketCountResult[0]?.interested_leads || 0),
           super_hot: parseInt(bucketCountResult[0]?.super_hot || 0),
+          only_enquiry: parseInt(bucketCountResult[0]?.only_enquiry || 0),
           hot: parseInt(bucketCountResult[0]?.hot || 0),
           warm: parseInt(bucketCountResult[0]?.warm || 0),
           cold: parseInt(bucketCountResult[0]?.cold || 0),
