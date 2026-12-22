@@ -1,6 +1,30 @@
 const pool = require("../config/dbconfig");
 const { CONSTANT_STATUS } = require("../constants/constant");
 
+// Lightweight 5-minute cache for static region + branch metadata (~15 rows)
+const BRANCH_CATALOG_TTL_MS = 5 * 60 * 1000;
+let branchCatalogCache = { data: null, expiresAt: 0 };
+
+const getBranchCatalog = async () => {
+  const now = Date.now();
+  if (branchCatalogCache.data && now < branchCatalogCache.expiresAt) {
+    return branchCatalogCache.data;
+  }
+  const [rows] = await pool.query(
+    `SELECT
+       r.id AS region_id,
+       r.name AS region_name,
+       b.id AS branch_id,
+       b.name AS branch_name,
+       b.is_active
+     FROM branches AS b
+     INNER JOIN region AS r ON r.id = b.region_id
+     ORDER BY r.id ASC, b.id ASC`,
+  );
+  branchCatalogCache = { data: rows || [], expiresAt: now + BRANCH_CATALOG_TTL_MS };
+  return branchCatalogCache.data;
+};
+
 const AdmissionModel = {
   getAdmissions: async (
     from_date,
@@ -24,10 +48,10 @@ const AdmissionModel = {
         commonParams.push(...user_ids);
       }
 
-      // Add date range filter
+      // SARGable date range filter (logically identical to COALESCE(c.date_of_joining, c.created_date))
       if (from_date && to_date) {
-        commonWhere += ` AND COALESCE(c.date_of_joining, c.created_date) >= ? AND COALESCE(c.date_of_joining, c.created_date) < DATE_ADD(?, INTERVAL 1 DAY)`;
-        commonParams.push(from_date, to_date);
+        commonWhere += ` AND ((c.date_of_joining IS NOT NULL AND c.date_of_joining >= ? AND c.date_of_joining < DATE_ADD(?, INTERVAL 1 DAY)) OR (c.date_of_joining IS NULL AND c.created_date >= ? AND c.created_date < DATE_ADD(?, INTERVAL 1 DAY)))`;
+        commonParams.push(from_date, to_date, from_date, to_date);
       }
 
       if (region_id) {
@@ -58,6 +82,10 @@ const AdmissionModel = {
            LEFT JOIN branches AS b ON su.branch_id = b.id
            LEFT JOIN region AS r ON b.region_id = r.id`
         : "";
+      const summaryBranchJoins = needsBranchJoin
+        ? `LEFT JOIN branches AS b ON su.branch_id = b.id
+           LEFT JOIN region AS r ON b.region_id = r.id`
+        : "";
 
       const isOnlineBucket = bucket === "Online";
       const isClassroomBucket = bucket === "Classroom";
@@ -76,7 +104,7 @@ const AdmissionModel = {
       const limitNumber = parseInt(limit, 10) || 10;
       const offset = (pageNumber - 1) * limitNumber;
 
-      // Phase 1: Paginate customer IDs using minimal joins (no full-table GROUP BYs)
+      // Phase 1A: Paginate customer IDs using minimal joins (no full-table GROUP BYs)
       const idQuery = `SELECT c.id
                        FROM customers AS c
                        INNER JOIN technologies AS t ON t.id = c.enrolled_course
@@ -87,32 +115,45 @@ const AdmissionModel = {
                        ORDER BY COALESCE(c.date_of_joining, c.created_date) DESC, c.id DESC
                        LIMIT ? OFFSET ?`;
 
-      // Combined count + region/mode summary in a single pass
-      const cmCondition = bucket ? ` AND cm.name = '${bucket}'` : "";
-      const totalExpr = isOnlineBucket
-        ? `SUM(CASE WHEN cm.name = 'Online' THEN 1 ELSE 0 END)`
+      // Phase 1B: Single-pass combined count + mode + region + branch summary (replaces 2 separate scans)
+      const cmCondition = isOnlineBucket
+        ? ` AND cm.name = 'Online'`
         : isClassroomBucket
-          ? `SUM(CASE WHEN cm.name = 'Classroom' THEN 1 ELSE 0 END)`
-          : `COUNT(c.id)`;
+          ? ` AND cm.name = 'Classroom'`
+          : "";
 
-      const summaryQuery = `SELECT
-                              ${totalExpr} AS total,
-                              COUNT(c.id) AS total_count,
-                              SUM(CASE WHEN cm.name = 'Online' THEN 1 ELSE 0 END) AS online_mode,
-                              SUM(CASE WHEN cm.name = 'Classroom' THEN 1 ELSE 0 END) AS classroom_mode,
-                              SUM(CASE WHEN lm.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%' ${cmCondition} THEN 1 ELSE 0 END) AS chennai_region,
-                              SUM(CASE WHEN lm.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%' ${cmCondition} THEN 1 ELSE 0 END) AS bangalore_region,
-                              SUM(CASE WHEN lm.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%' ${cmCondition} THEN 1 ELSE 0 END) AS hub_region
-                            FROM customers AS c
-                            INNER JOIN technologies AS t ON t.id = c.enrolled_course
-                            INNER JOIN lead_master AS lm ON lm.id = c.lead_id
-                            ${branchJoins}
-                            LEFT JOIN class_mode AS cm ON c.mode_of_class = cm.id
-                            WHERE 1 = 1 ${commonWhere}`;
+      const combinedSummaryQuery = `SELECT
+                                      su.branch_id AS user_branch_id,
+                                      COUNT(c.id) AS total_count,
+                                      SUM(CASE WHEN cm.name = 'Online' THEN 1 ELSE 0 END) AS online_mode,
+                                      SUM(CASE WHEN cm.name = 'Classroom' THEN 1 ELSE 0 END) AS classroom_mode,
+                                      SUM(CASE WHEN lm.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%' ${cmCondition} THEN 1 ELSE 0 END) AS chennai_region,
+                                      SUM(CASE WHEN lm.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%' ${cmCondition} THEN 1 ELSE 0 END) AS bangalore_region,
+                                      SUM(CASE WHEN lm.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%' ${cmCondition} THEN 1 ELSE 0 END) AS hub_region,
+                                      SUM(
+                                        CASE
+                                          WHEN (
+                                            lm.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%'
+                                            OR lm.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%'
+                                            OR lm.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%'
+                                          ) ${cmCondition}
+                                          THEN 1
+                                          ELSE 0
+                                        END
+                                      ) AS region_branch_count
+                                    FROM customers AS c
+                                    INNER JOIN technologies AS t ON t.id = c.enrolled_course
+                                    INNER JOIN lead_master AS lm ON lm.id = c.lead_id
+                                    LEFT JOIN users AS su ON su.user_id = lm.assigned_to
+                                    ${summaryBranchJoins}
+                                    LEFT JOIN class_mode AS cm ON c.mode_of_class = cm.id
+                                    WHERE 1 = 1 ${commonWhere}
+                                    GROUP BY su.branch_id`;
 
-      const [[idRows], [summaryResult]] = await Promise.all([
+      const [[idRows], [summaryRows], branchCatalog] = await Promise.all([
         pool.query(idQuery, [...commonParams, limitNumber, offset]),
-        pool.query(summaryQuery, commonParams),
+        pool.query(combinedSummaryQuery, commonParams),
+        getBranchCatalog(),
       ]);
 
       let result = [];
@@ -120,9 +161,27 @@ const AdmissionModel = {
         const customerIds = idRows.map((r) => r.id);
         const idPlaceholders = customerIds.map(() => "?").join(", ");
 
-        // Phase 2: Hydrate full admission details strictly for the paginated IDs
-        const detailQuery = `SELECT
-                              (? + ROW_NUMBER() OVER (ORDER BY FIELD(c.id, ${idPlaceholders}))) AS row_num,
+        // Phase 2: Hydrate full admission details strictly for the paginated IDs (no correlated EXISTS)
+        const detailQuery = `WITH latest_map AS (
+                              SELECT MAX(id) AS trainer_map_id, customer_id
+                              FROM trainer_mapping
+                              WHERE customer_id IN (${idPlaceholders})
+                              GROUP BY customer_id
+                            ),
+                            tpt_exists AS (
+                              SELECT DISTINCT tpt.trainer_mapping_id
+                              FROM trainer_payment_trans AS tpt
+                              INNER JOIN latest_map AS lm_ref
+                                ON lm_ref.trainer_map_id = tpt.trainer_mapping_id
+                            ),
+                            latest_tickets AS (
+                              SELECT MAX(ticket_id) AS max_ticket_id, raised_by_id
+                              FROM tickets
+                              WHERE raised_by_role IN ('Student', 'Customer')
+                                AND raised_by_id IN (${idPlaceholders})
+                              GROUP BY raised_by_id
+                            )
+                            SELECT
                               c.id AS customer_id,
                               COALESCE(c.date_of_joining, c.created_date) AS date_of_joining,
                               c.student_id,
@@ -166,14 +225,7 @@ const AdmissionModel = {
                                 AND c.status IN ('Passedout process', 'Completed'),
                                 0
                               ) AS class_completion_confirmation,
-                              IFNULL(
-                                EXISTS (
-                                  SELECT 1
-                                  FROM trainer_payment_trans AS tpt
-                                  WHERE tpt.trainer_mapping_id = latest_map.trainer_map_id
-                                ),
-                                0
-                              ) AS trainer_completion_report,
+                              IFNULL(tpt_exists.trainer_mapping_id IS NOT NULL, 0) AS trainer_completion_report,
                               c.is_acknowledged AS student_completion_report,
                               IFNULL(c.google_review IS NOT NULL, 0) AS google_review_collection,
                               IFNULL(c.linkedin_review IS NOT NULL, 0) AS linkedin_review_collection,
@@ -197,44 +249,86 @@ const AdmissionModel = {
                             LEFT JOIN users AS su ON su.user_id = lm.assigned_to
                             LEFT JOIN branches AS b ON su.branch_id = b.id
                             LEFT JOIN region AS r ON b.region_id = r.id
-                            LEFT JOIN (
-                              SELECT MAX(id) AS trainer_map_id, customer_id
-                              FROM trainer_mapping
-                              WHERE customer_id IN (${idPlaceholders})
-                              GROUP BY customer_id
-                            ) AS latest_map ON latest_map.customer_id = c.id
+                            LEFT JOIN latest_map ON latest_map.customer_id = c.id
                             LEFT JOIN trainer_mapping AS map ON map.id = latest_map.trainer_map_id
-                            LEFT JOIN (
-                              SELECT MAX(ticket_id) AS max_ticket_id, raised_by_id
-                              FROM tickets
-                              WHERE raised_by_role IN ('Student', 'Customer')
-                                AND raised_by_id IN (${idPlaceholders})
-                              GROUP BY raised_by_id
-                            ) AS latest_tickets ON latest_tickets.raised_by_id = c.id
+                            LEFT JOIN tpt_exists ON tpt_exists.trainer_mapping_id = latest_map.trainer_map_id
+                            LEFT JOIN latest_tickets ON latest_tickets.raised_by_id = c.id
                             LEFT JOIN tickets AS ti ON ti.ticket_id = latest_tickets.max_ticket_id
                             WHERE c.id IN (${idPlaceholders})
                             ORDER BY FIELD(c.id, ${idPlaceholders})`;
 
         const [detailRows] = await pool.query(detailQuery, [
-          offset,
-          ...customerIds,
           ...customerIds,
           ...customerIds,
           ...customerIds,
           ...customerIds,
         ]);
-        result = detailRows;
+        result = detailRows.map((row, idx) => ({
+          row_num: offset + idx + 1,
+          ...row,
+        }));
       }
 
-      // Get total count & mode/region summary
-      const summaryRow = summaryResult[0] || {};
-      const total = summaryRow.total || 0;
-      const onlineMode = summaryRow.online_mode || 0;
-      const classroomMode = summaryRow.classroom_mode || 0;
-      const chennai = summaryRow.chennai_region || 0;
-      const bangalore = summaryRow.bangalore_region || 0;
-      const hub = summaryRow.hub_region || 0;
-      const total_count = summaryRow.total_count || 0;
+      // Roll up mode, region & per-branch counts from the single summary pass
+      let total_count = 0;
+      let onlineMode = 0;
+      let classroomMode = 0;
+      let chennai = 0;
+      let bangalore = 0;
+      let hub = 0;
+      const branchCountMap = new Map();
+
+      (summaryRows || []).forEach((row) => {
+        total_count += Number(row.total_count || 0);
+        onlineMode += Number(row.online_mode || 0);
+        classroomMode += Number(row.classroom_mode || 0);
+        chennai += Number(row.chennai_region || 0);
+        bangalore += Number(row.bangalore_region || 0);
+        hub += Number(row.hub_region || 0);
+        if (row.user_branch_id != null) {
+          branchCountMap.set(
+            Number(row.user_branch_id),
+            Number(row.region_branch_count || 0),
+          );
+        }
+      });
+
+      const total = isOnlineBucket
+        ? onlineMode
+        : isClassroomBucket
+          ? classroomMode
+          : total_count;
+
+      // Group branch-wise counts under each region using cached catalog
+      const regionBranchMap = {};
+      const filterRegionId = region_id ? Number(region_id) : null;
+      const filterBranchId = branch_id ? Number(branch_id) : null;
+
+      branchCatalog.forEach((b) => {
+        const bId = Number(b.branch_id);
+        const rId = Number(b.region_id);
+        const branchCount = branchCountMap.get(bId) || 0;
+
+        if (Number(b.is_active) !== 1 && branchCount === 0) return;
+        if (filterRegionId !== null && rId !== filterRegionId) return;
+        if (filterBranchId !== null && bId !== filterBranchId) return;
+
+        if (!regionBranchMap[rId]) {
+          regionBranchMap[rId] = {
+            region_id: b.region_id,
+            region_name: b.region_name,
+            total_count: 0,
+            branches: [],
+          };
+        }
+        regionBranchMap[rId].total_count += branchCount;
+        regionBranchMap[rId].branches.push({
+          branch_id: b.branch_id,
+          branch_name: b.branch_name,
+          count: branchCount,
+        });
+      });
+      const region_branch_counts = Object.values(regionBranchMap);
 
       // Return customer result
       return {
@@ -251,6 +345,7 @@ const AdmissionModel = {
         bangalore_region: parseInt(bangalore),
         hub_region: parseInt(hub),
         total_count: parseInt(total_count),
+        branch_counts: region_branch_counts,
       };
     } catch (error) {
       throw new Error(error.message);
