@@ -7298,6 +7298,12 @@ WHERE 1 = 1
 
       const existing = existingRows[0];
 
+      if (existing.assigned_to === null && existing.user_id === acknowledged_by) {
+        throw new Error(
+          "Unable to pick because you marked this lead as Open",
+        );
+      }
+
       if (
         existing.is_acknowledged === 1 ||
         (existing.assigned_to !== null &&
@@ -7307,12 +7313,13 @@ WHERE 1 = 1
       }
 
       const [result] = await conn.query(
-        `UPDATE lead_master SET is_acknowledged = 1, acknowledged_by = ?, acknowledged_date = ?, assigned_to = COALESCE(assigned_to, ?), is_self_assigned = 0 WHERE id = ? AND is_acknowledged = 0 AND (assigned_to IS NULL OR assigned_to = ?)`,
+        `UPDATE lead_master SET is_acknowledged = 1, acknowledged_by = ?, acknowledged_date = ?, assigned_to = COALESCE(assigned_to, ?), is_self_assigned = 0 WHERE id = ? AND is_acknowledged = 0 AND ((assigned_to IS NULL AND user_id <> ?) OR assigned_to = ?)`,
         [
           acknowledged_by,
           acknowledged_date,
           acknowledged_by,
           lead_id,
+          acknowledged_by,
           acknowledged_by,
         ],
       );

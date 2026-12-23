@@ -2621,7 +2621,7 @@ export default function Leads({
                           <CommonMultiSelectField
                             height="33px"
                             label="Select User"
-                            labelMarginTop="1px"
+                            labelMarginTop="0px"
                             labelFontSize="11px"
                             width="100%"
                             options={subUsers}

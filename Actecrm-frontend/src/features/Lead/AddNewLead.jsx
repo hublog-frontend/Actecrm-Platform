@@ -3071,7 +3071,7 @@ const AddNewLead = forwardRef(
             style={{
               display: "flex",
               flexDirection: "column",
-              gap: "20px",
+              gap: "24px",
               marginTop: "16px",
               marginBottom: "8px",
             }}
@@ -3119,6 +3119,7 @@ const AddNewLead = forwardRef(
                 loadShareUsers(shareRegionId, val);
                 loadShareBranchManagers(val);
               }}
+              errorFontSize={"9px"}
             />
 
             <CommonSelectField

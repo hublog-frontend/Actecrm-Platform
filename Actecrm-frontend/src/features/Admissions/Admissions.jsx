@@ -17,6 +17,7 @@ import { IoFilter } from "react-icons/io5";
 import CommonOutlinedInput from "../Common/CommonOutlinedInput";
 import CommonTable from "../Common/CommonTable";
 import "./styles.css";
+import "../Customers/styles.css";
 import {
   getAllDownlineUsers,
   getCustomerById,
@@ -58,7 +59,13 @@ import {
   FaPhoneSlash,
   FaHandshake,
 } from "react-icons/fa";
-import { FiBookOpen } from "react-icons/fi";
+import {
+  FiBookOpen,
+  FiHome,
+  FiMonitor,
+  FiTrendingUp,
+  FiUsers,
+} from "react-icons/fi";
 import { FcGoogle } from "react-icons/fc";
 import { LuFileClock } from "react-icons/lu";
 import { PiSealCheckFill } from "react-icons/pi";
@@ -101,6 +108,7 @@ export default function Admissions() {
     useState(null);
   const [customerId, setCustomerId] = useState(null);
   const [modeStatus, setModeStatus] = useState("");
+  const [activeStage, setActiveStage] = useState("General Info");
   const [isOpenCustomerDetailsModal, setIsOpenCustomerDetailsModal] =
     useState(false);
   const [isOpenCustomerHistoryDrawer, setIsOpenCustomerHistoryDrawer] =
@@ -116,6 +124,9 @@ export default function Admissions() {
   const [selectedRegionId, setSelectedRegionId] = useState(null);
   const [selectedBranchId, setSelectedBranchId] = useState(null);
   const [branchOptions, setBranchOptions] = useState([]);
+  const [regionAndBranchWiseCounts, setRegionAndBranchWiseCounts] = useState(
+    [],
+  );
   //pagination
   const [pagination, setPagination] = useState({
     page: 1,
@@ -258,7 +269,7 @@ export default function Admissions() {
       title: "Candidate Name / ID",
       key: "customer_name",
       dataIndex: "customer_name",
-      width: 170,
+      width: 140,
       group: "General Info",
       render: (text, record) => {
         const isLoading =
@@ -267,7 +278,7 @@ export default function Admissions() {
         return (
           <div
             className="customers_candidatename_container"
-            style={{ justifyContent: "center" }}
+            style={{ justifyContent: "flex-start" }}
           >
             <EllipsisTooltip text={text} />
             {record.student_id && (
@@ -296,6 +307,7 @@ export default function Admissions() {
       key: "course_name",
       dataIndex: "course_name",
       width: 140,
+      align: "center",
       group: "General Info",
       render: (text) => {
         return (
@@ -310,6 +322,7 @@ export default function Admissions() {
       key: "sale_executive",
       dataIndex: "sale_executive",
       width: 120,
+      align: "center",
       group: "General Info",
       render: (text, record) => {
         const lead_executive = `${record.assigned_to_view_user_id} - ${text}`;
@@ -327,7 +340,7 @@ export default function Admissions() {
       title: "RA",
       key: "ra_user_name",
       dataIndex: "ra_user_name",
-      width: 100,
+      width: 90,
       group: "General Info",
       align: "center",
       render: (text, record) => {
@@ -347,7 +360,7 @@ export default function Admissions() {
       title: "HR",
       key: "hr_user_name",
       dataIndex: "hr_user_name",
-      width: 100,
+      width: 90,
       align: "center",
       group: "General Info",
       render: (text, record) => {
@@ -713,6 +726,7 @@ export default function Admissions() {
       key: "action",
       dataIndex: "action",
       width: 75,
+      align: "center",
       fixed: "right",
       group: "Action",
       render: (text, record) => {
@@ -751,6 +765,7 @@ export default function Admissions() {
       key: "history",
       dataIndex: "history",
       width: 75,
+      align: "center",
       fixed: "right",
       group: "Action",
       render: (text, record) => {
@@ -816,12 +831,12 @@ export default function Admissions() {
   }, [permissions]);
 
   useEffect(() => {
-    if (childUsers.length > 0 && !mounted.current) {
+    if (childUsers.length > 0 && permissions.length > 0 && !mounted.current) {
       mounted.current = true;
       setSubUsers(downlineUsers);
       getAllDownlineUsersData(null);
     }
-  }, [childUsers]);
+  }, [childUsers, permissions]);
 
   useEffect(() => {
     const handler = async (e) => {
@@ -915,12 +930,25 @@ export default function Admissions() {
     limit,
   ) => {
     setLoading(true);
+    const getLoginUserDetails = localStorage.getItem("loginUserDetails");
+    const convertAsJson = JSON.parse(getLoginUserDetails);
+    const login_user_id = convertAsJson.user_id;
+
     const payload = {
       ...(searchvalue && { search_filter: searchvalue }),
       from_date: startDate,
       to_date: endDate,
       ...(bucket && { bucket: bucket }),
-      ...(regionId && { region_id: regionId }),
+      ...(permissions.length > 0 &&
+      !permissions.includes("View Datas Across All Regions")
+        ? {
+            region_id: login_user_id.startsWith("CHN")
+              ? 1
+              : login_user_id.startsWith("BNG")
+                ? 2
+                : 3,
+          }
+        : regionId && { region_id: regionId }),
       ...(branchId && { branch_id: branchId }),
       user_ids: downliners,
       page: pageNumber,
@@ -948,6 +976,7 @@ export default function Admissions() {
         online_mode: response?.data?.data?.online_mode || 0,
         classroom_mode: response?.data?.data?.classroom_mode || 0,
       });
+      setRegionAndBranchWiseCounts(response?.data?.data?.branch_counts || []);
     } catch (error) {
       setCustomersData([]);
       console.log("get customers error", error);
@@ -996,8 +1025,10 @@ export default function Admissions() {
               ...col,
               title: original.title,
               width: original.width,
+              align: original.align,
               fixed: original.fixed,
               hidden: original.hidden,
+              sorter: original.sorter,
               render: original.render,
               group: original.group,
             };
@@ -1227,37 +1258,158 @@ export default function Admissions() {
 
   return (
     <div>
-      <div className="admissions_overall_header">
-        <div className="admissions_overall_indicator"></div>
-
-        <div className="admissions_overall_content">
-          <span className="admissions_overall_label">OverAll</span>
-
-          <span className="admissions_overall_count">
-            {allAdmissionsRegionCounts?.total_count ?? 0}
-          </span>
+      {/* Admissions Overview Header */}
+      <div className="adm_overview_header">
+        <div>
+          <h2 className="adm_overview_title">Admissions overview</h2>
+          <p className="adm_overview_subtitle">
+            Track each student from enrollment to certification.
+          </p>
         </div>
       </div>
+
+      {/* 4 Overview KPI Cards */}
+      {(() => {
+        const onlineCount = Number(allAdmissionsRegionCounts?.online_mode ?? 0);
+        const classroomCount = Number(
+          allAdmissionsRegionCounts?.classroom_mode ?? 0,
+        );
+        const totalAdmissionsCount =
+          Number(allAdmissionsRegionCounts?.total_count ?? 0) ||
+          onlineCount + classroomCount;
+
+        return (
+          <div className="adm_kpi_grid_4">
+            <div
+              className={`adm_dash_card clickable ${modeStatus === "" ? "active" : ""}`}
+              style={{
+                "--adm-accent": "#4f46e5",
+                "--adm-accent-soft": "#eef2ff",
+              }}
+              onClick={() => {
+                if (modeStatus === "") return;
+                setModeStatus("");
+                setPagination({ page: 1 });
+                fetchAdmissionsData({ bucket: "", pageNumber: 1 });
+              }}
+            >
+              <div className="adm_dash_top">
+                <div>
+                  <div className="adm_dash_label">Total admissions</div>
+                  <div className="adm_dash_value">
+                    {totalAdmissionsCount.toLocaleString("en-IN")}
+                  </div>
+                </div>
+                <div className="adm_dash_icon_box">
+                  <FiUsers />
+                </div>
+              </div>
+              <div className="adm_dash_footer">
+                <span className="adm_dash_badge">All Modes</span>
+                <span>In current results</span>
+              </div>
+            </div>
+
+            <div
+              className={`adm_dash_card clickable ${modeStatus === "Online" ? "active" : ""}`}
+              style={{
+                "--adm-accent": "#2563eb",
+                "--adm-accent-soft": "#eff6ff",
+              }}
+              onClick={() => {
+                if (modeStatus === "Online") return;
+                setModeStatus("Online");
+                setPagination({ page: 1 });
+                fetchAdmissionsData({ bucket: "Online", pageNumber: 1 });
+              }}
+            >
+              <div className="adm_dash_top">
+                <div>
+                  <div className="adm_dash_label">Online</div>
+                  <div className="adm_dash_value">
+                    {onlineCount.toLocaleString("en-IN")}
+                  </div>
+                </div>
+                <div className="adm_dash_icon_box">
+                  <FiMonitor />
+                </div>
+              </div>
+              <div className="adm_dash_footer">
+                <span className="adm_dash_badge">Remote training</span>
+                <span>Click to filter</span>
+              </div>
+            </div>
+
+            <div
+              className={`adm_dash_card clickable ${modeStatus === "Classroom" ? "active" : ""}`}
+              style={{
+                "--adm-accent": "#059669",
+                "--adm-accent-soft": "#d1fae5",
+              }}
+              onClick={() => {
+                if (modeStatus === "Classroom") return;
+                setModeStatus("Classroom");
+                setPagination({ page: 1 });
+                fetchAdmissionsData({ bucket: "Classroom", pageNumber: 1 });
+              }}
+            >
+              <div className="adm_dash_top">
+                <div>
+                  <div className="adm_dash_label">Class Room</div>
+                  <div className="adm_dash_value">
+                    {classroomCount.toLocaleString("en-IN")}
+                  </div>
+                </div>
+                <div className="adm_dash_icon_box">
+                  <FiHome />
+                </div>
+              </div>
+              <div className="adm_dash_footer">
+                <span className="adm_dash_badge">In-person training</span>
+                <span>Click to filter</span>
+              </div>
+            </div>
+
+            <div
+              className="adm_dash_card"
+              style={{
+                "--adm-accent": "#7c3aed",
+                "--adm-accent-soft": "#f3e8ff",
+              }}
+            >
+              <div className="adm_dash_top">
+                <div>
+                  <div className="adm_dash_label">Overall progress</div>
+                  <div className="adm_dash_value">65%</div>
+                </div>
+                <div className="adm_dash_icon_box">
+                  <FiTrendingUp />
+                </div>
+              </div>
+              <div className="adm_dash_footer">
+                <div style={{ flex: 1, minWidth: "70px" }}>
+                  <Progress
+                    percent={65}
+                    showInfo={false}
+                    strokeWidth={6}
+                    strokeColor={{ "0%": "#8a9bf8", "100%": "#5b69ca" }}
+                    trailColor="#f1f5f9"
+                  />
+                </div>
+                <span style={{ whiteSpace: "nowrap" }}>Checkpoints</span>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       <Row align="middle">
         <Col
           xs={24}
           sm={24}
           md={24}
-          lg={
-            { 3: 22, 2: 20, 1: 18, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-          xxl={
-            { 3: 18, 2: 20, 1: 16, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
+          lg={permissions.includes("User-Wise Filtering") ? 16 : 12}
+          xxl={permissions.includes("User-Wise Filtering") ? 16 : 12}
         >
           <Row gutter={12} align="middle" wrap={false}>
             <Col flex="1 1 0%">
@@ -1303,77 +1455,13 @@ export default function Admissions() {
                 />
               </div>
             </Col>
-            {permissions.includes("Region-Wise Filtering") && (
-              <Col flex="0.8 1 0%">
-                <CommonSelectField
-                  height="33px"
-                  label="Select Region"
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={regionOptions}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setSelectedRegionId(value);
-                    setSelectedBranchId(null);
-                    setSelectedUserId([]);
-                    setPagination({
-                      page: 1,
-                    });
-                    fetchAdmissionsData({
-                      regionId: value,
-                      branchId: null,
-                      downliners: defaultAllDownliners,
-                      pageNumber: 1,
-                    });
-                    if (value) {
-                      getUsersData(value, null);
-                      getBranchesData(value);
-                    } else {
-                      setBranchOptions([]);
-                      setSubUsers(downlineUsers);
-                    }
-                  }}
-                  value={selectedRegionId}
-                  disableClearable={false}
-                />
-              </Col>
-            )}
-
-            {permissions.includes("Branch-Wise Filtering") && (
-              <Col flex="0.8 1 0%">
-                <CommonSelectField
-                  height="33px"
-                  label="Select Branch"
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={branchOptions}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setSelectedBranchId(value);
-                    setSelectedUserId([]);
-                    getUsersData(selectedRegionId, value);
-                    setPagination({
-                      page: 1,
-                    });
-                    fetchAdmissionsData({
-                      branchId: value,
-                      downliners: defaultAllDownliners,
-                      pageNumber: 1,
-                    });
-                  }}
-                  value={selectedBranchId}
-                  disableClearable={false}
-                  disabled={selectedRegionId == 3 ? true : false}
-                />
-              </Col>
-            )}
 
             {permissions.includes("User-Wise Filtering") && (
               <Col flex="1 1 0%">
                 <CommonMultiSelectField
-                  height="34px"
+                  height="33px"
                   label="Select User"
-                  labelMarginTop="1px"
+                  labelMarginTop="0px"
                   labelFontSize="11px"
                   options={subUsers}
                   onChange={handleSelectUser}
@@ -1383,43 +1471,24 @@ export default function Admissions() {
               </Col>
             )}
 
-            <Col flex="1.5 1 0%">
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "6px",
+            <Col flex="1.3 1 0%">
+              <CommonMuiCustomDatePicker
+                label={"Filter by Joining Date"}
+                width="100%"
+                dateFontSize="12.5px"
+                value={selectedDates}
+                onDateChange={(dates) => {
+                  setSelectedDates(dates);
+                  setPagination({
+                    page: 1,
+                  });
+                  fetchAdmissionsData({
+                    startDate: dates[0],
+                    endDate: dates[1],
+                    pageNumber: 1,
+                  });
                 }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "8px",
-                    flexWrap: "nowrap",
-                  }}
-                >
-                  <div style={{ flex: "0 0 120px" }}>
-                    <CommonMuiCustomDatePicker
-                      label={"Filter by Joining Date"}
-                      width="280px"
-                      dateFontSize="12.5px"
-                      value={selectedDates}
-                      onDateChange={(dates) => {
-                        setSelectedDates(dates);
-                        setPagination({
-                          page: 1,
-                        });
-                        fetchAdmissionsData({
-                          startDate: dates[0],
-                          endDate: dates[1],
-                          pageNumber: 1,
-                        });
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
+              />
             </Col>
           </Row>
         </Col>
@@ -1427,20 +1496,8 @@ export default function Admissions() {
           xs={24}
           sm={24}
           md={24}
-          lg={
-            { 3: 2, 2: 4, 1: 6, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-          xxl={
-            { 3: 6, 2: 4, 1: 8, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
+          lg={permissions.includes("User-Wise Filtering") ? 8 : 12}
+          xxl={permissions.includes("User-Wise Filtering") ? 8 : 12}
           style={{
             display: "flex",
             justifyContent: "flex-end",
@@ -1522,300 +1579,205 @@ export default function Admissions() {
         </Col>
       </Row>
 
-      {permissions.includes("Show Region Summary") ? (
-        <>
-          <div
-            className="customers_scroll_wrapper"
-            style={{ marginTop: "12px", marginBottom: "0px" }}
-          >
-            <div
-              className="customers_status_mainContainer"
-              style={{
-                marginTop: "0px",
-                marginBottom: "0px",
-                display: "flex",
-                gap: "12px",
-              }}
-            >
-              <div
-                className={
-                  modeStatus === "Online"
-                    ? "customers_active_completed_container"
-                    : "customers_completed_container"
-                }
-                onClick={() => {
-                  if (modeStatus == "Online") {
-                    return;
-                  }
-                  setModeStatus("Online");
-                  setPagination({
-                    page: 1,
-                  });
-                  fetchAdmissionsData({
-                    bucket: "Online",
-                    pageNumber: 1,
-                  });
-                }}
-              >
-                <p>
-                  Online {`( ${allAdmissionsRegionCounts?.online_mode ?? 0} )`}
-                </p>
+      {(permissions.includes("Region-Wise Filtering") ||
+        permissions.includes("Branch-Wise Filtering")) && (
+        <div className="adm_region_branch_card">
+          {(permissions.includes("Region-Wise Filtering") ||
+            permissions.includes("Show Region Summary")) && (
+            <div className="adm_summary_row">
+              <div className="adm_summary_left">
+                <span className="adm_summary_label">REGION SUMMARY</span>
+                {[...regionAndBranchWiseCounts]
+                  .sort((a, b) => {
+                    const order = { 3: 1, 1: 2, 2: 3 };
+                    return order[a.region_id] - order[b.region_id];
+                  })
+                  .map((reg) => {
+                    const isActive = selectedRegionId === reg.region_id;
+                    const color =
+                      reg.region_id == 3
+                        ? "#16a34a"
+                        : reg.region_id == 1
+                          ? "#2563eb"
+                          : reg.region_id == 2
+                            ? "#b45309"
+                            : "#4f46e5";
+                    return (
+                      <button
+                        key={reg.region_id}
+                        type="button"
+                        className={`adm_filter_pill ${isActive ? "active" : ""}`}
+                        style={{ "--pill-color": color }}
+                        onClick={() => {
+                          if (!permissions.includes("Region-Wise Filtering")) {
+                            return;
+                          }
+                          const nextRegion = isActive ? null : reg.region_id;
+                          setSelectedRegionId(nextRegion);
+                          setSelectedBranchId(null);
+                          setSelectedUserId([]);
+                          setPagination({ page: 1 });
+                          if (nextRegion) {
+                            getUsersData(nextRegion, null);
+                          } else {
+                            setSubUsers(downlineUsers);
+                          }
+                          fetchAdmissionsData({
+                            regionId: nextRegion,
+                            branchId: null,
+                            downliners: defaultAllDownliners,
+                            pageNumber: 1,
+                          });
+                        }}
+                      >
+                        <span className="adm_filter_pill_dot" />
+                        <span>{reg.region_name}</span>
+                        <span className="adm_filter_pill_count">
+                          {reg.total_count ?? 0}
+                        </span>
+                      </button>
+                    );
+                  })}
               </div>
-
               <div
-                className={
-                  modeStatus === "Classroom"
-                    ? "customers_active_verifytrainers_container"
-                    : "customers_verifytrainers_container"
-                }
-                onClick={() => {
-                  if (modeStatus == "Classroom") {
-                    return;
-                  }
-                  setModeStatus("Classroom");
-                  setPagination({
-                    page: 1,
-                  });
-                  fetchAdmissionsData({
-                    bucket: "Classroom",
-                    pageNumber: 1,
-                  });
-                }}
-              >
-                <p>
-                  Classroom{" "}
-                  {`( ${allAdmissionsRegionCounts?.classroom_mode ?? 0} )`}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <Row>
-            <Col span={12}>
-              <div
-                className="livelead_today_summary_container"
-                style={{ marginTop: "12px" }}
-              >
-                <p className="livelead_today_label">REGION SUMMARY</p>
-
-                <div className="livelead_badge_item online">
-                  <div
-                    className="livelead_badge_dot"
-                    style={{ backgroundColor: "#3c9111" }}
-                  />
-                  <p className="livelead_badge_text">
-                    Hub{" "}
-                    <span className="livelead_badge_count">
-                      {allAdmissionsRegionCounts?.hub_region ?? 0}
-                    </span>
-                  </p>
-                </div>
-
-                <div className="livelead_badge_item classroom">
-                  <div
-                    className="livelead_badge_dot"
-                    style={{ backgroundColor: "#1e90ff" }}
-                  />
-                  <p className="livelead_badge_text">
-                    Chennai{" "}
-                    <span className="livelead_badge_count">
-                      {allAdmissionsRegionCounts?.chennai_region ?? 0}
-                    </span>
-                  </p>
-                </div>
-
-                <div className="livelead_badge_item classroom">
-                  <div
-                    className="livelead_badge_dot"
-                    style={{ backgroundColor: "#5b69ca" }}
-                  />
-                  <p className="livelead_badge_text">
-                    Bangalore{" "}
-                    <span className="livelead_badge_count">
-                      {allAdmissionsRegionCounts?.bangalore_region ?? 0}
-                    </span>
-                  </p>
-                </div>
-
-                <div className="livelead_badge_item total">
-                  <div
-                    className="livelead_badge_dot"
-                    style={{ backgroundColor: "#5b69ca" }}
-                  />
-                  <p className="livelead_badge_text">
-                    Total{" "}
-                    <span className="livelead_badge_count">
-                      {(allAdmissionsRegionCounts?.hub_region ?? 0) +
-                        (allAdmissionsRegionCounts?.chennai_region ?? 0) +
-                        (allAdmissionsRegionCounts?.bangalore_region ?? 0)}
-                    </span>
-                  </p>
-                </div>
-              </div>
-            </Col>
-            <Col
-              span={12}
-              style={{
-                marginTop: "12px",
-                display: "flex",
-                justifyContent: "flex-end",
-              }}
-            >
-              <div className="admissions_progress_container">
-                <span className="admissions_progress_label">
-                  Overall Progress:
-                </span>
-                <Progress
-                  percent={65}
-                  showInfo={false}
-                  strokeWidth={6}
-                  strokeColor={{
-                    "0%": "#8a9bf8",
-                    "100%": "#5b69ca",
-                  }}
-                  trailColor="#f1f5f9"
-                  className="admissions_progress_bar"
-                />
-                <span className="admissions_progress_text">65%</span>
-              </div>
-            </Col>
-          </Row>
-        </>
-      ) : (
-        <Row style={{ marginTop: "12px" }}>
-          <Col span={12}>
-            <div
-              className="customers_scroll_wrapper"
-              style={{ marginTop: "12px", marginBottom: "0px" }}
-            >
-              <div
-                className="customers_status_mainContainer"
                 style={{
-                  marginTop: "0px",
-                  marginBottom: "0px",
                   display: "flex",
-                  gap: "12px",
+                  alignItems: "center",
+                  gap: "8px",
                 }}
               >
-                <div
-                  className={
-                    modeStatus === "Online"
-                      ? "customers_active_completed_container"
-                      : "customers_completed_container"
-                  }
-                  onClick={() => {
-                    if (modeStatus == "Online") {
-                      return;
-                    }
-                    setModeStatus("Online");
-                    setPagination({
-                      page: 1,
-                    });
-                    fetchAdmissionsData({
-                      bucket: "Online",
-                      pageNumber: 1,
-                    });
-                  }}
-                >
-                  <p>
-                    Online{" "}
-                    {`( ${allAdmissionsRegionCounts?.online_mode ?? 0} )`}
-                  </p>
-                </div>
-
-                <div
-                  className={
-                    modeStatus === "Classroom"
-                      ? "customers_active_verifytrainers_container"
-                      : "customers_verifytrainers_container"
-                  }
-                  onClick={() => {
-                    if (modeStatus == "Classroom") {
-                      return;
-                    }
-                    setModeStatus("Classroom");
-                    setPagination({
-                      page: 1,
-                    });
-                    fetchAdmissionsData({
-                      bucket: "Classroom",
-                      pageNumber: 1,
-                    });
-                  }}
-                >
-                  <p>
-                    Classroom{" "}
-                    {`( ${allAdmissionsRegionCounts?.classroom_mode ?? 0} )`}
-                  </p>
-                </div>
+                {(selectedRegionId || selectedBranchId) && (
+                  <button
+                    type="button"
+                    className="adm_summary_clear_btn"
+                    onClick={() => {
+                      setSelectedRegionId(null);
+                      setSelectedBranchId(null);
+                      setSelectedUserId([]);
+                      setSubUsers(downlineUsers);
+                      setPagination({ page: 1 });
+                      fetchAdmissionsData({
+                        regionId: null,
+                        branchId: null,
+                        downliners: defaultAllDownliners,
+                        pageNumber: 1,
+                      });
+                    }}
+                  >
+                    Clear filter
+                  </button>
+                )}
+                <span className="adm_summary_hint">
+                  Click any pill to filter
+                </span>
               </div>
             </div>
-          </Col>
+          )}
 
-          <Col
-            span={12}
-            style={{
-              marginTop: "12px",
-              display: "flex",
-              justifyContent: "flex-end",
-              alignItems: "center",
-            }}
-          >
-            <div className="admissions_progress_container">
-              <span className="admissions_progress_label">
-                Overall Progress:
-              </span>
-              <Progress
-                percent={65}
-                showInfo={false}
-                strokeWidth={6}
-                strokeColor={{
-                  "0%": "#8a9bf8",
-                  "100%": "#5b69ca",
-                }}
-                trailColor="#f1f5f9"
-                className="admissions_progress_bar"
-              />
-              <span className="admissions_progress_text">65%</span>
-            </div>
-          </Col>
-        </Row>
+          {permissions.includes("Branch-Wise Filtering") &&
+            regionAndBranchWiseCounts.length > 0 && (
+              <div className="adm_summary_row">
+                <div className="adm_summary_left">
+                  <span className="adm_summary_label">BRANCHES</span>
+                  {regionAndBranchWiseCounts.map((reg) =>
+                    (reg.branches || []).map((br) => {
+                      const isActive = selectedBranchId === br.branch_id;
+                      return (
+                        <button
+                          key={br.branch_id}
+                          type="button"
+                          className={`adm_filter_pill ${isActive ? "active" : ""}`}
+                          style={{ "--pill-color": "#4f46e5" }}
+                          onClick={() => {
+                            const nextBranch = isActive ? null : br.branch_id;
+                            setSelectedBranchId(nextBranch);
+                            setSelectedUserId([]);
+                            setPagination({ page: 1 });
+                            getUsersData(selectedRegionId, nextBranch);
+                            fetchAdmissionsData({
+                              branchId: nextBranch,
+                              downliners: defaultAllDownliners,
+                              pageNumber: 1,
+                            });
+                          }}
+                        >
+                          <span>{br.branch_name}</span>
+                          <span className="adm_filter_pill_count">
+                            ({br.count ?? 0})
+                          </span>
+                        </button>
+                      );
+                    }),
+                  )}
+                </div>
+              </div>
+            )}
+        </div>
       )}
 
-      <div style={{ marginTop: "22px" }}>
-        {(() => {
-          const colorPalette = {
-            "General Info": {
-              groupHeaderClass: "group-header-violet",
-              headerClass: "header-violet",
-            },
-            "Student Onboarding": {
-              groupHeaderClass: "group-header-blue",
-              headerClass: "header-blue",
-            },
-            "Trainer Coordination": {
-              groupHeaderClass: "group-header-green",
-              headerClass: "header-green",
-            },
-            "Progress Monitoring": {
-              groupHeaderClass: "group-header-yellow",
-              headerClass: "header-yellow",
-            },
-            "Course Completion": {
-              groupHeaderClass: "group-header-orange",
-              headerClass: "header-orange",
-            },
-            "Review & Certifications": {
-              groupHeaderClass: "group-header-purple",
-              headerClass: "header-purple",
-            },
-            Action: {
-              groupHeaderClass: "group-header-violet",
-              headerClass: "header-violet",
-            },
-          };
+      {/* Student records card with 6 Stage Buckets */}
+      <div className="adm_records_card">
+        <div className="adm_records_header">
+          <div className="adm_records_title_row">
+            <h3 className="adm_records_title">Student records</h3>
+            <span className="adm_records_count_pill">
+              {pagination.total ?? customersData.length ?? 0}
+            </span>
+          </div>
+          <p className="adm_records_subtitle">
+            Choose a stage to see its checkpoints. View or open history from any
+            stage.
+          </p>
+        </div>
 
-          const groupedTableColumns = [];
+        <div className="adm_stage_tabs_row">
+          {[
+            {
+              label: "General Info",
+              activeClass: "addlead_tab_activebutton",
+              inactiveClass: "addlead_tab_inactivebutton",
+            },
+            {
+              label: "Student Onboarding",
+              activeClass: "customers_active_student_onboarding_container",
+              inactiveClass: "customers_student_onboarding_container",
+            },
+            {
+              label: "Trainer Coordination",
+              activeClass: "customers_active_trainer_coordination_container",
+              inactiveClass: "customers_trainer_coordination_container",
+            },
+            {
+              label: "Progress Monitoring",
+              activeClass: "customers_active_progress_monitoring_container",
+              inactiveClass: "customers_progress_monitoring_container",
+            },
+            {
+              label: "Course Completion",
+              activeClass: "customers_active_course_completion_container",
+              inactiveClass: "customers_course_completion_container",
+            },
+            {
+              label: "Review & Certifications",
+              activeClass: "customers_active_review_and_cert_container",
+              inactiveClass: "customers_review_and_cert_container",
+            },
+          ].map((stage) => (
+            <div
+              key={stage.label}
+              className={
+                activeStage === stage.label
+                  ? stage.activeClass
+                  : stage.inactiveClass
+              }
+              onClick={() => setActiveStage(stage.label)}
+            >
+              <p style={{ margin: 0 }}>{stage.label}</p>
+            </div>
+          ))}
+        </div>
+
+        {(() => {
           let currentTableColumns = [...tableColumns];
 
           if (modeStatus === "Online") {
@@ -1842,69 +1804,49 @@ export default function Admissions() {
             }
           }
 
-          currentTableColumns.forEach((col) => {
-            if (col.group) {
-              const palette = colorPalette[col.group];
-              let group = groupedTableColumns.find((g) => g.key === col.group);
-              if (!group) {
-                group = {
-                  title: (
-                    <div
-                      style={{
-                        minHeight: "24px",
-                        lineHeight: "24px",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      {col.group}
-                    </div>
-                  ),
-                  key: col.group,
-                  children: [],
-                  className: palette?.groupHeaderClass,
-                  onHeaderCell: () => ({
-                    className: palette?.groupHeaderClass,
-                  }),
-                };
-                groupedTableColumns.push(group);
-              }
-              group.children.push({
-                ...col,
-                onHeaderCell: () => ({
-                  className: palette?.headerClass,
-                }),
-                onCell: () => ({
-                  className: palette?.cellClass,
-                }),
-              });
-            } else {
-              groupedTableColumns.push(col);
-            }
-          });
+          const defaultIdentityKeys = new Set([
+            "customer_name",
+            "sale_executive",
+            "ra_user_name",
+            "hr_user_name",
+          ]);
+
+          const stageFilteredColumns =
+            activeStage === "General Info"
+              ? currentTableColumns.filter(
+                  (col) =>
+                    col.group === "General Info" || col.group === "Action",
+                )
+              : currentTableColumns.filter(
+                  (col) =>
+                    defaultIdentityKeys.has(col.key) ||
+                    col.group === activeStage ||
+                    col.group === "Action",
+                );
 
           return (
             <CommonTable
-              // scroll={{ x: 2350 }}
-              key={tableColumns.map((col) => col.key).join("-")}
+              key={`${activeStage}-${stageFilteredColumns.map((col) => col.key).join("-")}`}
+              // scroll={{ x: "max-content" }}
               scroll={{
-                x: tableColumns.reduce(
-                  (total, col) => total + (col.width || 150),
-                  0,
-                ),
+                x:
+                  activeStage === "General Info" ||
+                  activeStage === "Student Onboarding" ||
+                  activeStage === "Course Completion"
+                    ? 900
+                    : 1400,
               }}
-              columns={groupedTableColumns}
+              columns={stageFilteredColumns}
               dataSource={customersData}
               dataPerPage={10}
               loading={loading}
               checkBox="false"
               size="small"
-              className="admissions_table"
-              onPaginationChange={handlePaginationChange} // callback to fetch new data
-              limit={pagination.limit} // page size
-              page_number={pagination.page} // current page
-              totalPageNumber={pagination.total} // total rows
+              className="questionupload_table admissions_table"
+              onPaginationChange={handlePaginationChange}
+              limit={pagination.limit}
+              page_number={pagination.page}
+              totalPageNumber={pagination.total}
             />
           );
         })()}

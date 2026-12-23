@@ -193,6 +193,7 @@ export default function Settings() {
       //filter common module
       const commonModule = allPermissions.filter((f) => f.section === "Common");
       const commonCustomOrder = [
+        "View Datas Across All Regions",
         "Show Region Summary",
         "Region-Wise Filtering",
         "Branch-Wise Filtering",

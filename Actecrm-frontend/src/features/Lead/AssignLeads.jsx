@@ -13,7 +13,7 @@ import {
 import { IoIosClose } from "react-icons/io";
 import { CiSearch } from "react-icons/ci";
 import { FiFilter } from "react-icons/fi";
-import { FaRegEye } from "react-icons/fa";
+import { FaRegEye, FaUserCheck } from "react-icons/fa";
 import { LoadingOutlined } from "@ant-design/icons";
 import { DownloadOutlined } from "@ant-design/icons";
 import CommonOutlinedInput from "../Common/CommonOutlinedInput";
@@ -94,7 +94,9 @@ export default function AssignLeads({
     lead_master: 0,
   });
   const [leadData, setLeadData] = useState([]);
-  const [selectedDates, setSelectedDates] = useState([]);
+  const [selectedDates, setSelectedDates] = useState(() =>
+    getCurrentandPreviousweekDate(),
+  );
   const [saleUsers, setSaleUsers] = useState([]);
   const [downloadButtonLoader, setDownloadButtonLoader] = useState(false);
   //pick lead drawer
@@ -512,7 +514,20 @@ export default function AssignLeads({
                       : "Taken / Acknowledged"
                   }
                 >
-                  <MdOutlineCheckCircle size={18} color="#15803d" />
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      width: "26px",
+                      height: "26px",
+                      borderRadius: "50%",
+                      backgroundColor: "#dcfce7",
+                      border: "1px solid #bbf7d0",
+                    }}
+                  >
+                    <FaUserCheck size={13} color="#15803d" />
+                  </span>
                 </Tooltip>
                 {record?.converted ? (
                   <Tooltip placement="bottom" title="View Customer Track">
@@ -530,17 +545,34 @@ export default function AssignLeads({
               </>
             ) : record.assigned_to == null ? (
               <>
-                <Tooltip placement="bottom" title="Pick Lead">
-                  <GiCardPickup
-                    size={21}
-                    color="#059669"
-                    className="trainers_action_icons"
-                    onClick={() => {
-                      setAcknowledgeLeadItem(record);
-                      setIsOpenAcknowledgeModal(true);
-                    }}
-                  />
-                </Tooltip>
+                {record.assigned_by == convertAsJson?.user_id ? (
+                  <Tooltip
+                    placement="bottom"
+                    title="Unable to pick because you marked this lead as Open"
+                  >
+                    <span
+                      style={{ display: "inline-flex", cursor: "not-allowed" }}
+                    >
+                      <GiCardPickup
+                        size={21}
+                        color="#94a3b8"
+                        style={{ opacity: 0.55, pointerEvents: "none" }}
+                      />
+                    </span>
+                  </Tooltip>
+                ) : (
+                  <Tooltip placement="bottom" title="Pick Lead">
+                    <GiCardPickup
+                      size={21}
+                      color="#059669"
+                      className="trainers_action_icons"
+                      onClick={() => {
+                        setAcknowledgeLeadItem(record);
+                        setIsOpenAcknowledgeModal(true);
+                      }}
+                    />
+                  </Tooltip>
+                )}
                 {permissions.includes("Assign Lead") && (
                   <Tooltip placement="bottom" title="Assign to Executive">
                     <PiShareFatBold
@@ -795,9 +827,10 @@ export default function AssignLeads({
 
   useEffect(() => {
     if (permissions.length >= 1) {
+      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
       setSelectedDates([
-        filterValuesFromRedux.start_date,
-        filterValuesFromRedux.end_date,
+        filterValuesFromRedux.start_date || PreviousAndCurrentDate[0],
+        filterValuesFromRedux.end_date || PreviousAndCurrentDate[1],
       ]);
       setSearchValue(filterValuesFromRedux.searchValue);
       setPagination({
@@ -1028,10 +1061,22 @@ export default function AssignLeads({
 
   const handleAcknowledgeLead = async () => {
     if (!acknowledgeLeadItem) return;
+    const getLoginUserDetails = localStorage.getItem("loginUserDetails");
+    const convertAsJson = JSON.parse(getLoginUserDetails);
+    if (
+      acknowledgeLeadItem.assigned_to == null &&
+      acknowledgeLeadItem.assigned_by == convertAsJson?.user_id
+    ) {
+      CommonMessage(
+        "error",
+        "Unable to pick because you marked this lead as Open",
+      );
+      setIsOpenAcknowledgeModal(false);
+      setAcknowledgeLeadItem(null);
+      return;
+    }
     setButtonLoading(true);
     try {
-      const getLoginUserDetails = localStorage.getItem("loginUserDetails");
-      const convertAsJson = JSON.parse(getLoginUserDetails);
       const payload = {
         lead_id: acknowledgeLeadItem.id,
         acknowledged_by: convertAsJson?.user_id,
