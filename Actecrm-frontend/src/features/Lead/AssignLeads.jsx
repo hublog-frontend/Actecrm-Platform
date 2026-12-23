@@ -514,6 +514,7 @@ export default function AssignLeads({
                       : "Taken / Acknowledged"
                   }
                 >
+                  <MdOutlineCheckCircle size={18} color="#15803d" />
                   <span
                     style={{
                       display: "inline-flex",
