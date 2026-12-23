@@ -2,6 +2,33 @@ const pool = require("../config/dbconfig");
 const CommonModel = require("../models/CommonModel");
 const { CONSTANT_STATUS } = require("../constants/constant");
 
+// Lightweight 5-minute cache for static region + branch metadata (~15 rows)
+const BRANCH_CATALOG_TTL_MS = 5 * 60 * 1000;
+let branchCatalogCache = { data: null, expiresAt: 0 };
+
+const getBranchCatalog = async () => {
+  const now = Date.now();
+  if (branchCatalogCache.data && now < branchCatalogCache.expiresAt) {
+    return branchCatalogCache.data;
+  }
+  const [rows] = await pool.query(
+    `SELECT
+       r.id AS region_id,
+       r.name AS region_name,
+       b.id AS branch_id,
+       b.name AS branch_name,
+       b.is_active
+     FROM branches AS b
+     INNER JOIN region AS r ON r.id = b.region_id
+     ORDER BY r.id ASC, b.id ASC`,
+  );
+  branchCatalogCache = {
+    data: rows || [],
+    expiresAt: now + BRANCH_CATALOG_TTL_MS,
+  };
+  return branchCatalogCache.data;
+};
+
 const CustomerModel = {
   updateCustomer: async (
     name,
@@ -2259,15 +2286,45 @@ WHERE c.id = ?`;
     logged_in_user_id,
   ) => {
     try {
-      const baseParams = [];
-      let baseWhere = "";
+      const baseParamsNoRegionBranch = [];
+      let baseWhereNoRegionBranch = "";
 
       const hasUsers = Array.isArray(user_ids) && user_ids.length > 0;
       if (hasUsers) {
         const placeholders = user_ids.map(() => "?").join(", ");
-        baseWhere += ` AND (l.assigned_to IN (${placeholders}) OR l.ra_id IN (${placeholders}) OR l.hr_id IN (${placeholders}))`;
-        baseParams.push(...user_ids, ...user_ids, ...user_ids);
+        baseWhereNoRegionBranch += ` AND (l.assigned_to IN (${placeholders}) OR l.ra_id IN (${placeholders}) OR l.hr_id IN (${placeholders}))`;
+        baseParamsNoRegionBranch.push(...user_ids, ...user_ids, ...user_ids);
       }
+
+      if (bucket === "Online") {
+        baseWhereNoRegionBranch += ` AND cm.name = 'Online'`;
+      } else if (bucket === "Classroom") {
+        baseWhereNoRegionBranch += ` AND cm.name = 'Classroom'`;
+      }
+
+      if (region === "Classroom") {
+        baseWhereNoRegionBranch += ` AND r.name IN ('Chennai', 'Bangalore')`;
+      } else if (region === "Online") {
+        baseWhereNoRegionBranch += ` AND r.name IN ('Hub')`;
+      }
+
+      if (domain) {
+        baseWhereNoRegionBranch += ` AND l.domain_origin LIKE ?`;
+        baseParamsNoRegionBranch.push(`%${domain}%`);
+      }
+
+      const hasDateRange = Boolean(from_date && to_date);
+      const isUpdatedDate = hasDateRange && date_type === "Updated";
+      if (hasDateRange) {
+        const dateCol = isUpdatedDate
+          ? "csh.updated_at"
+          : "COALESCE(c.date_of_joining, c.created_date)";
+        baseWhereNoRegionBranch += ` AND ${dateCol} >= ? AND ${dateCol} < DATE_ADD(?, INTERVAL 1 DAY)`;
+        baseParamsNoRegionBranch.push(from_date, to_date);
+      }
+
+      const baseParams = [...baseParamsNoRegionBranch];
+      let baseWhere = baseWhereNoRegionBranch;
 
       if (region_id) {
         baseWhere += ` AND re.id = ?`;
@@ -2277,33 +2334,6 @@ WHERE c.id = ?`;
       if (branch_id) {
         baseWhere += ` AND b.id = ?`;
         baseParams.push(branch_id);
-      }
-
-      if (bucket === "Online") {
-        baseWhere += ` AND cm.name = 'Online'`;
-      } else if (bucket === "Classroom") {
-        baseWhere += ` AND cm.name = 'Classroom'`;
-      }
-
-      if (region === "Classroom") {
-        baseWhere += ` AND r.name IN ('Chennai', 'Bangalore')`;
-      } else if (region === "Online") {
-        baseWhere += ` AND r.name IN ('Hub')`;
-      }
-
-      if (domain) {
-        baseWhere += ` AND l.domain_origin LIKE ?`;
-        baseParams.push(`%${domain}%`);
-      }
-
-      const hasDateRange = Boolean(from_date && to_date);
-      const isUpdatedDate = hasDateRange && date_type === "Updated";
-      if (hasDateRange) {
-        const dateCol = isUpdatedDate
-          ? "csh.updated_at"
-          : "COALESCE(c.date_of_joining, c.created_date)";
-        baseWhere += ` AND ${dateCol} >= ? AND ${dateCol} < DATE_ADD(?, INTERVAL 1 DAY)`;
-        baseParams.push(from_date, to_date);
       }
 
       // Status + bucket_status + Class Going sub-bucket filters (only for idQuery, countQuery, getCountQuery)
@@ -2388,6 +2418,7 @@ WHERE c.id = ?`;
 
       const buildMinimalJoins = ({
         forceLead = false,
+        forceBranch = false,
         forceCm = false,
       } = {}) => {
         let j = "";
@@ -2400,10 +2431,10 @@ WHERE c.id = ?`;
         if (needsCustomerRegionJoin) {
           j += ` LEFT JOIN region AS r ON r.id = c.region_id`;
         }
-        if (forceLead || needsLeadJoin) {
+        if (forceLead || forceBranch || needsLeadJoin) {
           j += ` LEFT JOIN lead_master AS l ON l.id = c.lead_id`;
         }
-        if (needsBranchJoin) {
+        if (forceBranch || needsBranchJoin) {
           j += ` LEFT JOIN users AS au ON au.user_id = l.assigned_to
                  LEFT JOIN branches AS b ON au.branch_id = b.id
                  LEFT JOIN region AS re ON b.region_id = re.id`;
@@ -2426,12 +2457,31 @@ WHERE c.id = ?`;
 
       const cmCondition = bucket ? ` AND cm.name = '${bucket}'` : "";
       const getCountQuery = `SELECT
+                               au.branch_id AS user_branch_id,
+                               b.region_id AS user_region_id,
                                SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%' ${cmCondition} THEN 1 ELSE 0 END) AS chennai_region,
                                SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%' ${cmCondition} THEN 1 ELSE 0 END) AS bangalore_region,
-                               SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%' ${cmCondition} THEN 1 ELSE 0 END) AS hub_region
+                               SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%' ${cmCondition} THEN 1 ELSE 0 END) AS hub_region,
+                               SUM(
+                                 CASE
+                                   WHEN (
+                                     l.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%'
+                                     OR l.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%'
+                                     OR l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%'
+                                   ) ${cmCondition}
+                                   THEN 1
+                                   ELSE 0
+                                 END
+                               ) AS region_branch_count
                              FROM customers AS c
-                             ${buildMinimalJoins({ forceLead: true, forceCm: Boolean(bucket) })}
-                             WHERE 1 = 1 ${baseWhere} ${statusWhere} ${searchWhere}`;
+                             ${buildMinimalJoins({ forceLead: true, forceBranch: true, forceCm: Boolean(bucket) })}
+                             WHERE 1 = 1 ${baseWhereNoRegionBranch} ${statusWhere} ${searchWhere}
+                             GROUP BY au.branch_id, b.region_id`;
+      const getCountQueryParams = [
+        ...baseParamsNoRegionBranch,
+        ...statusParams,
+        ...searchParams,
+      ];
 
       const bucketsCountQuery = `SELECT
                                    COUNT(c.id) AS total_count,
@@ -2619,6 +2669,7 @@ WHERE c.id = ?`;
       let getStatus;
       let classGoingSubBucketResult;
       let bucketsCountResult;
+      let branchCatalog = [];
 
       if (usePagination) {
         const idQuery = `SELECT c.id
@@ -2628,17 +2679,20 @@ WHERE c.id = ?`;
                          ORDER BY COALESCE(c.date_of_joining, c.created_date) DESC, c.id DESC
                          LIMIT ? OFFSET ?`;
 
-        const [[idRows], [cRes], [sRes], [subRes], [bRes]] = await Promise.all([
-          pool.query(idQuery, [...countQueryParams, limitNumber, offset]),
-          pool.query(countQuery, countQueryParams),
-          pool.query(getCountQuery, countQueryParams),
-          pool.query(classGoingSubBucketQuery, baseParams),
-          pool.query(bucketsCountQuery, bucketsCountQueryParams),
-        ]);
+        const [[idRows], [cRes], [sRes], [subRes], [bRes], catalog] =
+          await Promise.all([
+            pool.query(idQuery, [...countQueryParams, limitNumber, offset]),
+            pool.query(countQuery, countQueryParams),
+            pool.query(getCountQuery, getCountQueryParams),
+            pool.query(classGoingSubBucketQuery, baseParams),
+            pool.query(bucketsCountQuery, bucketsCountQueryParams),
+            getBranchCatalog(),
+          ]);
         countResult = cRes;
         getStatus = sRes;
         classGoingSubBucketResult = subRes;
         bucketsCountResult = bRes;
+        branchCatalog = catalog;
 
         if (idRows.length > 0) {
           const customerIds = idRows.map((r) => r.id);
@@ -2665,19 +2719,21 @@ WHERE c.id = ?`;
         const fullQuery = `${buildDetailSelectSql(null)}
                            WHERE 1 = 1 ${baseWhere} ${statusWhere} ${searchWhere}
                            ORDER BY COALESCE(c.date_of_joining, c.created_date) DESC, c.id DESC`;
-        const [[fullRows], [cRes], [sRes], [subRes], [bRes]] =
+        const [[fullRows], [cRes], [sRes], [subRes], [bRes], catalog] =
           await Promise.all([
             pool.query(fullQuery, countQueryParams),
             pool.query(countQuery, countQueryParams),
-            pool.query(getCountQuery, countQueryParams),
+            pool.query(getCountQuery, getCountQueryParams),
             pool.query(classGoingSubBucketQuery, baseParams),
             pool.query(bucketsCountQuery, bucketsCountQueryParams),
+            getBranchCatalog(),
           ]);
         result = fullRows;
         countResult = cRes;
         getStatus = sRes;
         classGoingSubBucketResult = subRes;
         bucketsCountResult = bRes;
+        branchCatalog = catalog;
         trainerMapData = await fetchTrainerMap(result.map((item) => item.id));
       }
 
@@ -2738,11 +2794,75 @@ WHERE c.id = ?`;
         awaiting_finance: bucketsCountResult[0].awaiting_finance ?? 0,
         payment_rejected: bucketsCountResult[0].payment_rejected ?? 0,
       };
+
+      // Roll up filtered regoin_count + unfiltered per-branch counts from single pass
+      let chennaiRegion = 0;
+      let bangaloreRegion = 0;
+      let hubRegion = 0;
+      const branchCountMap = new Map();
+      const filterRegionId = region_id ? Number(region_id) : null;
+      const filterBranchId = branch_id ? Number(branch_id) : null;
+
+      (getStatus || []).forEach((row) => {
+        const rowBranchId =
+          row.user_branch_id != null ? Number(row.user_branch_id) : null;
+        const rowRegionId =
+          row.user_region_id != null ? Number(row.user_region_id) : null;
+
+        if (rowBranchId !== null) {
+          branchCountMap.set(
+            rowBranchId,
+            (branchCountMap.get(rowBranchId) || 0) +
+              Number(row.region_branch_count || 0),
+          );
+        }
+
+        const matchesRegion =
+          filterRegionId === null || rowRegionId === filterRegionId;
+        const matchesBranch =
+          filterBranchId === null || rowBranchId === filterBranchId;
+
+        if (matchesRegion && matchesBranch) {
+          chennaiRegion += Number(row.chennai_region || 0);
+          bangaloreRegion += Number(row.bangalore_region || 0);
+          hubRegion += Number(row.hub_region || 0);
+        }
+      });
+
       const regoinstatuscount = {
-        chennai_region: getStatus[0].chennai_region ?? 0,
-        bangalore_region: getStatus[0].bangalore_region ?? 0,
-        hub_region: getStatus[0].hub_region ?? 0,
+        chennai_region: chennaiRegion,
+        bangalore_region: bangaloreRegion,
+        hub_region: hubRegion,
       };
+
+      // Always show all regions with their real total_count;
+      // when region_id is passed, populate branches only for that region (others get branches: []).
+      const regionBranchMap = {};
+      branchCatalog.forEach((b) => {
+        const bId = Number(b.branch_id);
+        const rId = Number(b.region_id);
+        const branchCount = branchCountMap.get(bId) || 0;
+
+        if (Number(b.is_active) !== 1 && branchCount === 0) return;
+
+        if (!regionBranchMap[rId]) {
+          regionBranchMap[rId] = {
+            region_id: b.region_id,
+            region_name: b.region_name,
+            total_count: 0,
+            branches: [],
+          };
+        }
+        regionBranchMap[rId].total_count += branchCount;
+        if (filterRegionId === null || rId === filterRegionId) {
+          regionBranchMap[rId].branches.push({
+            branch_id: b.branch_id,
+            branch_name: b.branch_name,
+            count: branchCount,
+          });
+        }
+      });
+      const region_branch_counts = Object.values(regionBranchMap);
 
       const buketStatusCount = {
         student_onboarding_count:
@@ -2762,6 +2882,7 @@ WHERE c.id = ?`;
         customer_status_count: cusStatusCount,
         bucket_status_count: buketStatusCount,
         regoin_count: regoinstatuscount,
+        branch_counts: region_branch_counts,
         class_going_sub_bucket_count: classGoingSubBucketCount,
         pagination: {
           total: parseInt(total),
