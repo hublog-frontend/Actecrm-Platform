@@ -53,6 +53,7 @@ import {
   leadSelfAssign,
   getBranchManagers,
   getBranches,
+  getUsersByTheirRole,
 } from "../ApiService/action";
 import moment from "moment";
 import { CommonMessage } from "../Common/CommonMessage";
@@ -179,6 +180,22 @@ export default function Leads({
   const [assignId, setAssignId] = useState(null);
   const [assignIdError, setAssignIdError] = useState("");
   const [reEntryNxtFollowUpDate, setReEntryNxtFollowUpDate] = useState(null);
+  const [reassignTargetLead, setReassignTargetLead] = useState(null);
+  const [reassignRegionId, setReassignRegionId] = useState(null);
+  const [reassignRegionError, setReassignRegionError] = useState("");
+  const [reassignBranchId, setReassignBranchId] = useState(null);
+  const [reassignBranchError, setReassignBranchError] = useState("");
+  const [reassignBranchOptions, setReassignBranchOptions] = useState([]);
+  const [reassignUserOptions, setReassignUserOptions] = useState([
+    { id: "OPEN", name: "Open" },
+  ]);
+  const [reassignUsersLoading, setReassignUsersLoading] = useState(false);
+  const [reassignRegionManager, setReassignRegionManager] = useState({
+    id: null,
+  });
+  const [reassignBranchManager, setReassignBranchManager] = useState({
+    id: null,
+  });
   //permissions
   const permissions = useSelector((state) => state.userpermissions);
   const childUsers = useSelector((state) => state.childusers);
@@ -713,8 +730,13 @@ export default function Leads({
 
             {(permissions.includes("Assign Lead") ||
               leadBucketNameRef.current === "Open Leads") &&
-              (leadBucketNameRef.current === "All" ||
-                leadBucketNameRef.current === "Open Leads") && (
+              [
+                "All",
+                "Valid Leads",
+                "Eligible Leads",
+                "Interested Leads",
+                "Open Leads",
+              ].includes(leadBucketNameRef.current) && (
                 <Tooltip placement="bottom" title="Re-Assign">
                   <PiShareFatBold
                     className="leadmanager_action_icon"
@@ -730,8 +752,8 @@ export default function Leads({
                         setCurrentLeadExecutive(
                           `${record?.lead_assigned_to_view_user_id} - ${record?.lead_assigned_to_name}`,
                         );
-                      } else if (onEditLead) {
-                        onEditLead(record, true);
+                      } else {
+                        openReAssignModal(record);
                       }
                     }}
                   />
@@ -1382,8 +1404,13 @@ export default function Leads({
 
                       {(permissions.includes("Assign Lead") ||
                         leadBucketNameRef.current === "Open Leads") &&
-                        (leadBucketNameRef.current === "All" ||
-                          leadBucketNameRef.current === "Open Leads") && (
+                        [
+                          "All",
+                          "Valid Leads",
+                          "Eligible Leads",
+                          "Interested Leads",
+                          "Open Leads",
+                        ].includes(leadBucketNameRef.current) && (
                           <Tooltip placement="bottom" title="Re-Assign">
                             <PiShareFatBold
                               className="leadmanager_action_icon"
@@ -1403,8 +1430,8 @@ export default function Leads({
                                   setCurrentLeadExecutive(
                                     `${record?.lead_assigned_to_view_user_id} - ${record?.lead_assigned_to_name}`,
                                   );
-                                } else if (onEditLead) {
-                                  onEditLead(record, true);
+                                } else {
+                                  openReAssignModal(record);
                                 }
                               }}
                             />
@@ -1898,52 +1925,217 @@ export default function Leads({
     setAddCourseLoading(false);
     setAssignId(null);
     setAssignIdError("");
+    setReassignTargetLead(null);
+    setReassignRegionError("");
+    setReassignBranchError("");
     setReEntryNxtFollowUpDate(null);
-    setAddCourseLoading(false);
+  };
+
+  const loadReassignBranchManagers = async (brId) => {
+    if (!brId) {
+      setReassignRegionManager({ id: null });
+      setReassignBranchManager({ id: null });
+      return;
+    }
+    try {
+      const res = await getBranchManagers({ branch_id: brId });
+      const branch_data = res?.data?.data?.[0];
+      if (branch_data) {
+        setReassignRegionManager({
+          id: branch_data?.regional_manager_id || null,
+        });
+        if (branch_data?.regional_manager_id?.startsWith("HUB")) {
+          setReassignBranchManager({ id: null });
+        } else {
+          setReassignBranchManager({
+            id: branch_data?.branch_manager_id || null,
+          });
+        }
+      }
+    } catch (err) {
+      console.log("loadReassignBranchManagers error", err);
+    }
+  };
+
+  const loadReassignUsers = async (regId, brId) => {
+    if (!regId || !brId) {
+      setReassignUserOptions([{ id: "OPEN", name: "Open" }]);
+      return;
+    }
+    setReassignUsersLoading(true);
+    try {
+      const response = await getUsersByTheirRole({
+        region_id: regId,
+        branch_id: brId,
+        roles: [2],
+      });
+      const loginUser = JSON.parse(
+        localStorage.getItem("loginUserDetails") || "{}",
+      );
+      const users = (response?.data?.data || []).filter(
+        (u) => u.user_id !== loginUser?.user_id,
+      );
+      const formatted = users.map((u) => ({
+        id: u.user_id,
+        name: `${u.view_user_id ? `${u.view_user_id} - ` : ""}${u.user_name}`,
+      }));
+      setReassignUserOptions([{ id: "OPEN", name: "Open" }, ...formatted]);
+    } catch (err) {
+      console.log("loadReassignUsers error", err);
+      setReassignUserOptions([{ id: "OPEN", name: "Open" }]);
+    } finally {
+      setReassignUsersLoading(false);
+    }
+  };
+
+  const loadReassignBranches = async (regId, autoSelectVirtual = true) => {
+    if (!regId) {
+      setReassignBranchOptions([]);
+      return;
+    }
+    try {
+      const res = await getBranches({ region_id: regId });
+      const branch_data = res?.data?.result || res?.data?.data || [];
+      if (branch_data.length >= 1) {
+        if (regId == 1 || regId == 2) {
+          const reordered = [
+            ...branch_data.filter((item) => item.name !== "Online"),
+            ...branch_data.filter((item) => item.name === "Online"),
+          ];
+          setReassignBranchOptions(reordered);
+        } else {
+          setReassignBranchOptions(branch_data);
+          if (regId == 3 && autoSelectVirtual) {
+            const virtualBranchId = branch_data[0]?.id || null;
+            setReassignBranchId(virtualBranchId);
+            setReassignBranchError("");
+            if (virtualBranchId) {
+              loadReassignUsers(regId, virtualBranchId);
+              loadReassignBranchManagers(virtualBranchId);
+            }
+          }
+        }
+      } else {
+        setReassignBranchOptions([]);
+      }
+    } catch (err) {
+      console.log("loadReassignBranches error", err);
+      setReassignBranchOptions([]);
+    }
+  };
+
+  const openReAssignModal = async (record = null) => {
+    if (!permissions.includes("Assign Lead")) {
+      CommonMessage("error", "Access Denied");
+      return;
+    }
+    setReassignTargetLead(record);
+    setAssignId("OPEN");
+    setAssignIdError("");
+    setReassignRegionError("");
+    setReassignBranchError("");
+    setIsOpenAssignModal(true);
+
+    let defaultReg = record?.lead_assigned_to_id.startsWith("CHN")
+      ? 1
+      : record?.lead_assigned_to_id.startsWith("BNG")
+        ? 2
+        : 3 || null;
+    let defaultBr = record?.assigned_branch_id || null;
+
+    if (!defaultReg || !defaultBr) {
+      try {
+        const loginUser = JSON.parse(
+          localStorage.getItem("loginUserDetails") || "{}",
+        );
+        if (loginUser?.view_user_id) {
+          const res = await getUsers({ keyword: loginUser.view_user_id });
+          const fullUser = res?.data?.data?.data?.[0];
+          if (fullUser) {
+            defaultReg = defaultReg || fullUser.region_id;
+            defaultBr = defaultBr || fullUser.branch_id;
+          }
+        }
+      } catch (err) {
+        console.log("openReAssignModal user lookup error", err);
+      }
+    }
+
+    setReassignRegionId(defaultReg || null);
+    setReassignBranchId(defaultBr || null);
+    if (defaultReg) {
+      await loadReassignBranches(defaultReg, !defaultBr);
+    }
+    if (defaultReg && defaultBr) {
+      loadReassignUsers(defaultReg, defaultBr);
+      loadReassignBranchManagers(defaultBr);
+    }
   };
 
   const handleAssignLead = async () => {
-    console.log(selectedRows);
+    const regErr = selectValidator(reassignRegionId);
+    const brErr = selectValidator(reassignBranchId);
     const assignIdValidate = selectValidator(assignId);
 
+    setReassignRegionError(regErr);
+    setReassignBranchError(brErr);
     setAssignIdError(assignIdValidate);
 
-    if (assignIdValidate) return;
+    if (regErr || brErr || assignIdValidate) return;
+
+    const leadIds = reassignTargetLead
+      ? [reassignTargetLead.id]
+      : selectedRows.map((item) => item.id);
+
+    if (leadIds.length === 0) return;
 
     const today = new Date();
+    const isBranchChanged = reassignTargetLead
+      ? reassignTargetLead.assigned_branch_id != reassignBranchId
+        ? 1
+        : 0
+      : 1;
 
-    if (selectedRows.length >= 1) {
-      //multi assign
-      const updateSelectedRows = selectedRows.map((item) => {
-        return item.id;
-      });
-      setAddCourseLoading(true);
-      const payload = {
-        lead_ids: updateSelectedRows,
-        assign_date: formatToBackendIST(today),
-        next_follow_up_date: formatToBackendIST(reEntryNxtFollowUpDate),
-        assigned_to: assignId,
-        updated_by: loginUserId,
-      };
-      console.log("payload", payload);
+    setAddCourseLoading(true);
+    const payload = {
+      lead_ids: leadIds,
+      assign_date: formatToBackendIST(today),
+      next_follow_up_date: null,
+      next_followup_time: null,
+      today_followup_date: null,
+      assigned_to: assignId === "OPEN" ? null : assignId,
+      updated_by: loginUserId,
+      is_branch_changed: isBranchChanged,
+      assigned_manager: isBranchChanged ? reassignRegionManager.id : null,
+      branch_manager_id: isBranchChanged ? reassignBranchManager.id : null,
+      assigned_branch_id: reassignBranchId,
+    };
 
-      try {
-        await leadReEntry(payload);
-        setTimeout(() => {
-          fetchAllLeadsData();
-          handleAssignLeadCancel();
-          setIsShowEdit(true);
-          setSelectedRowKeys([]);
-          setSelectedRows([]);
-        }, 300);
-      } catch (error) {
-        setAddCourseLoading(false);
-        CommonMessage(
-          "error",
-          error?.response?.data?.details ||
-            "Something went wrong. Try again later",
-        );
-      }
+    try {
+      await leadReEntry(payload);
+      CommonMessage(
+        "success",
+        leadIds.length > 1
+          ? `${leadIds.length} leads re-assigned successfully`
+          : "Lead re-assigned successfully",
+      );
+      setTimeout(() => {
+        fetchAllLeadsData();
+        handleAssignLeadCancel();
+        setIsShowEdit(true);
+        setSelectedRowKeys([]);
+        setSelectedRows([]);
+        if (setRefreshToggle) {
+          setRefreshToggle((prev) => !prev);
+        }
+      }, 300);
+    } catch (error) {
+      setAddCourseLoading(false);
+      CommonMessage(
+        "error",
+        error?.response?.data?.details ||
+          "Something went wrong. Try again later",
+      );
     }
   };
 
@@ -2278,13 +2470,15 @@ export default function Leads({
 
   return (
     <div>
-      <Row>
+      <Row align="middle">
         <Col
           xs={24}
           sm={24}
           md={24}
           lg={
-            { 3: 22, 2: 20, 1: 18, 0: 12 }[
+            (isShowEdit === false
+              ? { 3: 20, 2: 19, 1: 18, 0: 12 }
+              : { 3: 22, 2: 20, 1: 18, 0: 12 })[
               (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
                 (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
                 (permissions.includes("User-Wise Filtering") ? 1 : 0)
@@ -2856,7 +3050,9 @@ export default function Leads({
           sm={24}
           md={24}
           lg={
-            { 3: 2, 2: 4, 1: 6, 0: 12 }[
+            (isShowEdit === false
+              ? { 3: 4, 2: 5, 1: 6, 0: 12 }
+              : { 3: 2, 2: 4, 1: 6, 0: 12 })[
               (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
                 (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
                 (permissions.includes("User-Wise Filtering") ? 1 : 0)
@@ -2909,6 +3105,15 @@ export default function Leads({
             {permissions.includes("Assign Lead") && isShowEdit === false && (
               <button
                 className="leadmanager_addleadbutton"
+                style={{
+                  whiteSpace: "nowrap",
+                  height: "33px",
+                  padding: "0 12px",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  fontSize: "12px",
+                  flexShrink: 0,
+                }}
                 onClick={() => {
                   const findJunks = selectedRows.find(
                     (f) => f.lead_status_id == 4 || f.lead_status_id == 5,
@@ -2917,18 +3122,17 @@ export default function Leads({
                     CommonMessage("error", "Unable to assign junk leads");
                     return;
                   }
-                  setIsOpenAssignModal(true);
-                  setReEntryNxtFollowUpDate(new Date());
+                  openReAssignModal(null);
                 }}
               >
-                Assign Lead
+                {`Re-Assign (${selectedRows.length})`}
               </button>
             )}
 
             <FiFilter
               size={20}
               color="#5b69ca"
-              style={{ cursor: "pointer" }}
+              style={{ cursor: "pointer", flexShrink: 0 }}
               onClick={() => {
                 setIsOpenFilterDrawer(true);
                 getTableColumnsData(loginUserId);
@@ -3459,8 +3663,13 @@ export default function Leads({
 
                         {(permissions.includes("Assign Lead") ||
                           leadBucketName === "Open Leads") &&
-                          (leadBucketName === "All" ||
-                            leadBucketName === "Open Leads") && (
+                          [
+                            "All",
+                            "Valid Leads",
+                            "Eligible Leads",
+                            "Interested Leads",
+                            "Open Leads",
+                          ].includes(leadBucketName) && (
                             <Tooltip placement="bottom" title="Re-Assign">
                               <PiShareFatBold
                                 className="leadmanager_action_icon"
@@ -3478,8 +3687,8 @@ export default function Leads({
                                     setCurrentLeadExecutive(
                                       `${record?.lead_assigned_to_view_user_id} - ${record?.lead_assigned_to_name}`,
                                     );
-                                  } else if (onEditLead) {
-                                    onEditLead(record, true);
+                                  } else {
+                                    openReAssignModal(record);
                                   }
                                 }}
                               />
@@ -3505,7 +3714,17 @@ export default function Leads({
               dataSource={leadData}
               dataPerPage={10}
               loading={loading}
-              checkBox={"false"}
+              checkBox={
+                permissions.includes("Assign Lead") &&
+                [
+                  "All",
+                  "Valid Leads",
+                  "Eligible Leads",
+                  "Interested Leads",
+                ].includes(leadBucketName)
+                  ? "true"
+                  : "false"
+              }
               size="small"
               className="questionupload_table"
               selectedDatas={handleSelectedRow}
@@ -3644,7 +3863,11 @@ export default function Leads({
 
       {/* assign lead modal */}
       <Modal
-        title="Assign Leads"
+        title={
+          reassignTargetLead
+            ? "Re-Assign Lead"
+            : `Bulk Re-Assign (${selectedRows.length} Leads)`
+        }
         open={isOpenAssignModal}
         onCancel={handleAssignLeadCancel}
         footer={[
@@ -3671,35 +3894,82 @@ export default function Leads({
               onClick={handleAssignLead}
               className="leads_coursemodal_createbutton"
             >
-              Assign
+              Re-Assign
             </Button>
           ),
         ]}
-        width="35%"
+        width={440}
       >
-        <div style={{ marginTop: "20px", marginBottom: "20px" }}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "20px",
+            marginTop: "18px",
+            marginBottom: "10px",
+          }}
+        >
           <CommonSelectField
-            label="Lead Executive"
+            label="Region"
             required={true}
-            options={[]}
+            value={reassignRegionId}
+            options={regionOptions}
+            error={reassignRegionError}
+            height="36px"
+            labelFontSize="12px"
+            labelMarginTop="0px"
+            onChange={(e) => {
+              const val = e.target.value;
+              setReassignRegionId(val);
+              setReassignBranchId(null);
+              setAssignId("OPEN");
+              setReassignRegionError(selectValidator(val));
+              setReassignBranchError("");
+              setAssignIdError("");
+              setReassignUserOptions([{ id: "OPEN", name: "Open" }]);
+              setReassignRegionManager({ id: null });
+              setReassignBranchManager({ id: null });
+              loadReassignBranches(val);
+            }}
+          />
+
+          <CommonSelectField
+            label="Branch"
+            required={true}
+            value={reassignBranchId}
+            options={reassignBranchOptions}
+            error={reassignBranchError}
+            height="36px"
+            labelFontSize="12px"
+            labelMarginTop="0px"
+            disabled={!reassignRegionId || reassignRegionId == 3}
+            onChange={(e) => {
+              const val = e.target.value;
+              setReassignBranchId(val);
+              setAssignId("OPEN");
+              setReassignBranchError(selectValidator(val));
+              setAssignIdError("");
+              loadReassignUsers(reassignRegionId, val);
+              loadReassignBranchManagers(val);
+            }}
+          />
+
+          <CommonSelectField
+            label={
+              reassignUsersLoading ? "Assign To (Loading...)" : "Assign To"
+            }
+            required={true}
+            options={reassignUserOptions}
+            disabled={!reassignBranchId || reassignUsersLoading}
+            height="36px"
+            labelFontSize="12px"
+            labelMarginTop="0px"
             onChange={(e) => {
               setAssignId(e.target.value);
               setAssignIdError(selectValidator(e.target.value));
             }}
             value={assignId}
             error={assignIdError}
-          />
-        </div>
-        <div style={{ marginTop: "30px", marginBottom: "20px" }}>
-          <CommonNxtFollowupDatePicker
-            label="Next Follow-Up Date"
-            required={true}
-            onChange={(value) => {
-              setReEntryNxtFollowUpDate(value);
-            }}
-            value={reEntryNxtFollowUpDate}
-            disablePreviousDates={true}
-            error={""}
           />
         </div>
       </Modal>

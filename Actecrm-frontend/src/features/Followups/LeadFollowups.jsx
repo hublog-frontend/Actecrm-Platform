@@ -1,10 +1,4 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import "./LeadFollowups.css";
 import "../Lead/styles.css";
 import {
@@ -15,6 +9,7 @@ import {
   Drawer,
   Popover,
   Row,
+  Skeleton,
   Tooltip,
   message,
 } from "antd";
@@ -114,14 +109,13 @@ export default function LeadFollowups() {
 
   // Filters & Pagination State
   const [searchInput, setSearchInput] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const searchTimeoutRef = useRef(null);
   const [regionId, setRegionId] = useState(null);
   const [branchId, setBranchId] = useState(null);
   const [selectedUserIds, setSelectedUserIds] = useState([]);
   const [allDownliners, setAllDownliners] = useState([]);
   const [defaultAllDownliners, setDefaultAllDownliners] = useState([]);
   const prevSelectedUserIdsRef = useRef(JSON.stringify([]));
-  const isSearchMountedRef = useRef(false);
   const [selectedDates, setSelectedDates] = useState([
     moment().format("YYYY-MM-DD"),
     moment().format("YYYY-MM-DD"),
@@ -176,73 +170,27 @@ export default function LeadFollowups() {
   const [updateTableId, setUpdateTableId] = useState(null);
   const [checkAll, setCheckAll] = useState(true);
 
-  // Debounce search (skip initial mount to avoid duplicate API call)
-  useEffect(() => {
-    if (!isSearchMountedRef.current) {
-      isSearchMountedRef.current = true;
-      return;
-    }
-    const timer = setTimeout(() => {
-      setDebouncedSearch(searchInput.trim());
-      setPagination((prev) => ({ ...prev, page: 1 }));
-    }, 450);
-    const leadTempSelect = (
-      <CommonSelectField
-        height="33px"
-        label="Lead Temp."
-        labelMarginTop="0px"
-        labelFontSize="11px"
-        options={[
-          { id: 5, name: "Super Hot", color: "#dc2626" },
-          { id: 1, name: "Hot", color: "#f97316" },
-          { id: 2, name: "Warm", color: "#eab308" },
-          { id: 3, name: "Cold", color: "#3b82f6" },
-          { id: 6, name: "Not Interested", color: "#991b1b" },
-          { id: 4, name: "Dormant", color: "#6b7280" },
-        ]}
-        value={leadStatusId}
-        disableClearable={false}
-        onChange={(e) => {
-          setLeadStatusId(e.target.value || null);
-          setPagination((prev) => ({ ...prev, page: 1 }));
-        }}
-        renderOption={(props, option) => (
-          <li {...props}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <span
-                style={{
-                  width: "8px",
-                  height: "8px",
-                  borderRadius: "50%",
-                  backgroundColor: option.color || "#94a3b8",
-                  display: "inline-block",
-                }}
-              />
-              <span>{option.name}</span>
-            </div>
-          </li>
-        )}
-      />
-    );
-
-    return () => clearTimeout(timer);
-  }, [searchInput]);
-
   // Fetch initial downliners via /api/getMultiUsers (Admissions.jsx pattern)
   useEffect(() => {
     const initDownliners = async () => {
-      if (!loginUser?.user_id) return;
+      if (!loginUser?.user_id) {
+        fetchFollowups({ pageNumber: 1 });
+        return;
+      }
       try {
         const response = await getAllDownlineUsers(loginUser.user_id);
         const downliners = response?.data?.data || [];
         const downlinersIds = downliners.map((u) => u.user_id);
         setAllDownliners(downlinersIds);
         setDefaultAllDownliners(downlinersIds);
+        fetchFollowups({ downliners: downlinersIds, pageNumber: 1 });
       } catch (error) {
         console.error("all downlines error:", error);
+        fetchFollowups({ pageNumber: 1 });
       }
     };
     initDownliners();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loginUser?.user_id]);
 
   // Sync initial subUsers from downlineUsers
@@ -265,7 +213,16 @@ export default function LeadFollowups() {
           setBranchOptions(reordered);
         } else {
           setBranchOptions(branch_data);
-          setBranchId(branch_data[0]?.id || null);
+          const virtualId = branch_data[0]?.id || null;
+          setBranchId(virtualId);
+          if (regionid == 3) {
+            fetchFollowups({
+              regionId: regionid,
+              branchId: virtualId,
+              downliners: defaultAllDownliners,
+              pageNumber: 1,
+            });
+          }
         }
       } else {
         setBranchOptions([]);
@@ -313,25 +270,62 @@ export default function LeadFollowups() {
       const downlinersIds = downliners.map((u) => u.user_id);
       setAllDownliners(downlinersIds);
       setPagination((prev) => ({ ...prev, page: 1 }));
+      fetchFollowups({ downliners: downlinersIds, pageNumber: 1 });
     } catch (error) {
       console.error("all downlines error:", error);
     }
   };
 
-  const fetchFollowups = useCallback(async () => {
+  const fetchFollowups = (overrides = {}) => {
+    getFollowupsData(
+      overrides.downliners !== undefined ? overrides.downliners : allDownliners,
+      overrides.regionId !== undefined ? overrides.regionId : regionId,
+      overrides.branchId !== undefined ? overrides.branchId : branchId,
+      overrides.fromDate !== undefined
+        ? overrides.fromDate
+        : selectedDates?.[0] || "",
+      overrides.toDate !== undefined
+        ? overrides.toDate
+        : selectedDates?.[1] || "",
+      overrides.leadStatusId !== undefined
+        ? overrides.leadStatusId
+        : leadStatusId,
+      overrides.actionFilter !== undefined
+        ? overrides.actionFilter
+        : actionFilter,
+      overrides.search !== undefined ? overrides.search : searchInput.trim(),
+      overrides.pageNumber !== undefined
+        ? overrides.pageNumber
+        : pagination.page,
+      overrides.limit !== undefined ? overrides.limit : pagination.limit,
+    );
+  };
+
+  const getFollowupsData = async (
+    downlinersParam,
+    regionParam,
+    branchParam,
+    fromDateParam,
+    toDateParam,
+    leadStatusParam,
+    actionFilterParam,
+    searchParam,
+    pageParam,
+    limitParam,
+  ) => {
     setLoading(true);
     try {
       const res = await getFollowupsDashboardData({
-        user_ids: allDownliners,
-        region_id: regionId || "",
-        branch_id: branchId || "",
-        from_date: selectedDates?.[0] || "",
-        to_date: selectedDates?.[1] || "",
-        lead_status_id: leadStatusId || "",
-        action_filter: actionFilter,
-        search: debouncedSearch,
-        page: pagination.page,
-        limit: pagination.limit,
+        user_ids: downlinersParam,
+        region_id: regionParam || "",
+        branch_id: branchParam || "",
+        from_date: fromDateParam || "",
+        to_date: toDateParam || "",
+        lead_status_id: leadStatusParam || "",
+        action_filter: actionFilterParam,
+        search: searchParam || "",
+        page: pageParam,
+        limit: limitParam,
       });
 
       const payload = res?.data?.data || {};
@@ -345,21 +339,7 @@ export default function LeadFollowups() {
     } finally {
       setLoading(false);
     }
-  }, [
-    allDownliners,
-    regionId,
-    branchId,
-    selectedDates,
-    leadStatusId,
-    actionFilter,
-    debouncedSearch,
-    pagination.page,
-    pagination.limit,
-  ]);
-
-  useEffect(() => {
-    fetchFollowups();
-  }, [fetchFollowups]);
+  };
 
   const getRaUsers = async () => {
     try {
@@ -534,21 +514,11 @@ export default function LeadFollowups() {
 
   const handleResetFilters = () => {
     const today = moment().format("YYYY-MM-DD");
-    const alreadyDefault =
-      !searchInput &&
-      !debouncedSearch &&
-      !regionId &&
-      !branchId &&
-      selectedUserIds.length === 0 &&
-      !leadStatusId &&
-      actionFilter === "all" &&
-      selectedDates?.[0] === today &&
-      selectedDates?.[1] === today &&
-      pagination.page === 1 &&
-      pagination.limit === 10;
 
     setSearchInput("");
-    setDebouncedSearch("");
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
+    }
     setRegionId(null);
     setBranchId(null);
     setBranchOptions([]);
@@ -561,9 +531,18 @@ export default function LeadFollowups() {
     setActionFilter("all");
     setPagination({ page: 1, limit: 10 });
 
-    if (alreadyDefault) {
-      fetchFollowups();
-    }
+    fetchFollowups({
+      search: "",
+      regionId: null,
+      branchId: null,
+      downliners: defaultAllDownliners,
+      fromDate: today,
+      toDate: today,
+      leadStatusId: null,
+      actionFilter: "all",
+      pageNumber: 1,
+      limit: 10,
+    });
   };
 
   const baseColumns = useMemo(
@@ -821,7 +800,7 @@ export default function LeadFollowups() {
       isChecked: Boolean(col.isChecked),
     }));
 
-  const getTableColumnsData = useCallback(async (uid) => {
+  const getTableColumnsData = async (uid) => {
     if (!uid) return;
     const currentBase = baseColumnsRef.current;
     try {
@@ -872,13 +851,14 @@ export default function LeadFollowups() {
     } catch (err) {
       console.error("getTableColumns error:", err);
     }
-  }, []);
+  };
 
   useEffect(() => {
     if (loginUser?.user_id) {
       getTableColumnsData(loginUser.user_id);
     }
-  }, [loginUser?.user_id, getTableColumnsData]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loginUser?.user_id]);
 
   const exportRows = useMemo(
     () =>
@@ -907,8 +887,10 @@ export default function LeadFollowups() {
       value={leadStatusId}
       disableClearable={false}
       onChange={(e) => {
-        setLeadStatusId(e.target.value || null);
+        const val = e.target.value || null;
+        setLeadStatusId(val);
         setPagination((prev) => ({ ...prev, page: 1 }));
+        fetchFollowups({ leadStatusId: val, pageNumber: 1 });
       }}
     />
   );
@@ -959,130 +941,179 @@ export default function LeadFollowups() {
           </div>
 
           {/* 4 KPI Summary Cards (Dashboard style, date-filtered) */}
-          {(() => {
-            const total = Number(summary.total_followups || 0);
-            const overdue = Number(summary.overdue_count || 0);
-            const handled = Number(summary.handled_count || 0);
-            const unhandled = Number(summary.unhandled_count || 0);
-            const days =
-              selectedDates?.[0] && selectedDates?.[1]
-                ? Math.max(
-                    1,
-                    moment(selectedDates[1]).diff(
-                      moment(selectedDates[0]),
-                      "days",
-                    ) + 1,
-                  )
-                : 1;
-            const pct = (n) =>
-              total > 0 ? ((n / total) * 100).toFixed(1) : "0.0";
-
-            return (
-              <div className="fu_kpi_grid_4">
+          {loading ? (
+            <div className="fu_kpi_grid_4">
+              {[0, 1, 2, 3].map((idx) => (
                 <div
+                  key={idx}
                   className="fu_dash_card"
                   style={{
-                    "--fu-accent": "#4f46e5",
-                    "--fu-accent-soft": "#eef2ff",
+                    "--fu-accent": "#cbd5e1",
+                    "--fu-accent-soft": "#f1f5f9",
                   }}
                 >
                   <div className="fu_dash_top">
-                    <div>
-                      <div className="fu_dash_label">Total Followups</div>
-                      <div className="fu_dash_value">
-                        {total.toLocaleString("en-IN")}
-                      </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "8px",
+                      }}
+                    >
+                      <Skeleton.Input
+                        active
+                        size="small"
+                        style={{ width: 100, height: 14 }}
+                      />
+                      <Skeleton.Input
+                        active
+                        size="small"
+                        style={{ width: 70, height: 26 }}
+                      />
                     </div>
-                    <div className="fu_dash_icon_box">
-                      <FiCalendar />
-                    </div>
+                    <Skeleton.Avatar active size={38} shape="square" />
                   </div>
                   <div className="fu_dash_footer">
-                    <span className="fu_dash_badge">
-                      {days} {days === 1 ? "Day" : "Days"}
-                    </span>
-                    <span>{(total / days).toFixed(1)}/day</span>
+                    <Skeleton.Input
+                      active
+                      size="small"
+                      style={{ width: 80, height: 16 }}
+                    />
+                    <Skeleton.Input
+                      active
+                      size="small"
+                      style={{ width: 50, height: 14 }}
+                    />
                   </div>
                 </div>
+              ))}
+            </div>
+          ) : (
+            (() => {
+              const total = Number(summary.total_followups || 0);
+              const overdue = Number(summary.overdue_count || 0);
+              const handled = Number(summary.handled_count || 0);
+              const unhandled = Number(summary.unhandled_count || 0);
+              const days =
+                selectedDates?.[0] && selectedDates?.[1]
+                  ? Math.max(
+                      1,
+                      moment(selectedDates[1]).diff(
+                        moment(selectedDates[0]),
+                        "days",
+                      ) + 1,
+                    )
+                  : 1;
+              const pct = (n) =>
+                total > 0 ? ((n / total) * 100).toFixed(1) : "0.0";
 
-                <div
-                  className="fu_dash_card"
-                  style={{
-                    "--fu-accent": "#10b981",
-                    "--fu-accent-soft": "#d1fae5",
-                  }}
-                >
-                  <div className="fu_dash_top">
-                    <div>
-                      <div className="fu_dash_label">Handled</div>
-                      <div className="fu_dash_value">
-                        {handled.toLocaleString("en-IN")}
+              return (
+                <div className="fu_kpi_grid_4">
+                  <div
+                    className="fu_dash_card"
+                    style={{
+                      "--fu-accent": "#4f46e5",
+                      "--fu-accent-soft": "#eef2ff",
+                    }}
+                  >
+                    <div className="fu_dash_top">
+                      <div>
+                        <div className="fu_dash_label">Total Followups</div>
+                        <div className="fu_dash_value">
+                          {total.toLocaleString("en-IN")}
+                        </div>
+                      </div>
+                      <div className="fu_dash_icon_box">
+                        <FiCalendar />
                       </div>
                     </div>
-                    <div className="fu_dash_icon_box">
-                      <FiCheckCircle />
+                    <div className="fu_dash_footer">
+                      <span className="fu_dash_badge">
+                        {days} {days === 1 ? "Day" : "Days"}
+                      </span>
+                      <span>{(total / days).toFixed(1)}/day</span>
                     </div>
                   </div>
-                  <div className="fu_dash_footer">
-                    <span className="fu_dash_badge">
-                      {pct(handled)}% Handled
-                    </span>
-                    <span>{(handled / days).toFixed(1)}/day</span>
-                  </div>
-                </div>
 
-                <div
-                  className="fu_dash_card"
-                  style={{
-                    "--fu-accent": "#f59e0b",
-                    "--fu-accent-soft": "#fef3c7",
-                  }}
-                >
-                  <div className="fu_dash_top">
-                    <div>
-                      <div className="fu_dash_label">Un-Handled</div>
-                      <div className="fu_dash_value">
-                        {unhandled.toLocaleString("en-IN")}
+                  <div
+                    className="fu_dash_card"
+                    style={{
+                      "--fu-accent": "#10b981",
+                      "--fu-accent-soft": "#d1fae5",
+                    }}
+                  >
+                    <div className="fu_dash_top">
+                      <div>
+                        <div className="fu_dash_label">Handled</div>
+                        <div className="fu_dash_value">
+                          {handled.toLocaleString("en-IN")}
+                        </div>
+                      </div>
+                      <div className="fu_dash_icon_box">
+                        <FiCheckCircle />
                       </div>
                     </div>
-                    <div className="fu_dash_icon_box">
-                      <FiAlertCircle />
+                    <div className="fu_dash_footer">
+                      <span className="fu_dash_badge">
+                        {pct(handled)}% Handled
+                      </span>
+                      <span>{(handled / days).toFixed(1)}/day</span>
                     </div>
                   </div>
-                  <div className="fu_dash_footer">
-                    <span className="fu_dash_badge">
-                      {pct(unhandled)}% Pending
-                    </span>
-                    <span>{(unhandled / days).toFixed(1)}/day</span>
-                  </div>
-                </div>
 
-                <div
-                  className="fu_dash_card"
-                  style={{
-                    "--fu-accent": "#e11d48",
-                    "--fu-accent-soft": "#ffe4e6",
-                  }}
-                >
-                  <div className="fu_dash_top">
-                    <div>
-                      <div className="fu_dash_label">Overdue</div>
-                      <div className="fu_dash_value">
-                        {overdue.toLocaleString("en-IN")}
+                  <div
+                    className="fu_dash_card"
+                    style={{
+                      "--fu-accent": "#f59e0b",
+                      "--fu-accent-soft": "#fef3c7",
+                    }}
+                  >
+                    <div className="fu_dash_top">
+                      <div>
+                        <div className="fu_dash_label">Un-Handled</div>
+                        <div className="fu_dash_value">
+                          {unhandled.toLocaleString("en-IN")}
+                        </div>
+                      </div>
+                      <div className="fu_dash_icon_box">
+                        <FiAlertCircle />
                       </div>
                     </div>
-                    <div className="fu_dash_icon_box">
-                      <FiClock />
+                    <div className="fu_dash_footer">
+                      <span className="fu_dash_badge">
+                        {pct(unhandled)}% Pending
+                      </span>
+                      <span>{(unhandled / days).toFixed(1)}/day</span>
                     </div>
                   </div>
-                  <div className="fu_dash_footer">
-                    <span className="fu_dash_badge">Before Today</span>
-                    <span>Needs Action</span>
+
+                  <div
+                    className="fu_dash_card"
+                    style={{
+                      "--fu-accent": "#e11d48",
+                      "--fu-accent-soft": "#ffe4e6",
+                    }}
+                  >
+                    <div className="fu_dash_top">
+                      <div>
+                        <div className="fu_dash_label">Overdue</div>
+                        <div className="fu_dash_value">
+                          {overdue.toLocaleString("en-IN")}
+                        </div>
+                      </div>
+                      <div className="fu_dash_icon_box">
+                        <FiClock />
+                      </div>
+                    </div>
+                    <div className="fu_dash_footer">
+                      <span className="fu_dash_badge">Before Today</span>
+                      <span>Needs Action</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })()}
+              );
+            })()
+          )}
 
           {/* Filter Row matching Leads.jsx Row/Col split */}
           <Row style={{ marginBottom: "14px" }} align="middle">
@@ -1119,8 +1150,11 @@ export default function LeadFollowups() {
                             className="users_filter_closeIconContainer"
                             onClick={() => {
                               setSearchInput("");
-                              setDebouncedSearch("");
+                              if (searchTimeoutRef.current) {
+                                clearTimeout(searchTimeoutRef.current);
+                              }
                               setPagination((prev) => ({ ...prev, page: 1 }));
+                              fetchFollowups({ search: "", pageNumber: 1 });
                             }}
                           >
                             <IoIosClose size={11} />
@@ -1137,7 +1171,20 @@ export default function LeadFollowups() {
                           : "0px 8px 0px 0px",
                       }}
                       value={searchInput}
-                      onChange={(e) => setSearchInput(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSearchInput(val);
+                        if (searchTimeoutRef.current) {
+                          clearTimeout(searchTimeoutRef.current);
+                        }
+                        searchTimeoutRef.current = setTimeout(() => {
+                          setPagination((prev) => ({ ...prev, page: 1 }));
+                          fetchFollowups({
+                            search: val.trim(),
+                            pageNumber: 1,
+                          });
+                        }, 450);
+                      }}
                     />
                   </div>
                 </Col>
@@ -1163,9 +1210,23 @@ export default function LeadFollowups() {
                         if (value) {
                           getUsersData(value, null);
                           getBranchesData(value);
+                          if (value != 3) {
+                            fetchFollowups({
+                              regionId: value,
+                              branchId: null,
+                              downliners: defaultAllDownliners,
+                              pageNumber: 1,
+                            });
+                          }
                         } else {
                           setBranchOptions([]);
                           setSubUsers(downlineUsers);
+                          fetchFollowups({
+                            regionId: null,
+                            branchId: null,
+                            downliners: defaultAllDownliners,
+                            pageNumber: 1,
+                          });
                         }
                       }}
                     />
@@ -1191,6 +1252,11 @@ export default function LeadFollowups() {
                         prevSelectedUserIdsRef.current = JSON.stringify([]);
                         getUsersData(regionId, value);
                         setPagination((prev) => ({ ...prev, page: 1 }));
+                        fetchFollowups({
+                          branchId: value || null,
+                          downliners: defaultAllDownliners,
+                          pageNumber: 1,
+                        });
                       }}
                     />
                   </Col>
@@ -1240,6 +1306,11 @@ export default function LeadFollowups() {
                     onDateChange={(dates) => {
                       setSelectedDates(dates);
                       setPagination((prev) => ({ ...prev, page: 1 }));
+                      fetchFollowups({
+                        fromDate: dates?.[0] || "",
+                        toDate: dates?.[1] || "",
+                        pageNumber: 1,
+                      });
                     }}
                   />
                 </Col>
@@ -1365,50 +1436,6 @@ export default function LeadFollowups() {
             {STATUS_PILLS.map((pill) => {
               const isActive = actionFilter === pill.key;
               const count = statusCounts[pill.key] ?? 0;
-              const leadTempSelect = (
-                <CommonSelectField
-                  height="33px"
-                  label="Lead Temp."
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={[
-                    { id: 5, name: "Super Hot", color: "#dc2626" },
-                    { id: 1, name: "Hot", color: "#f97316" },
-                    { id: 2, name: "Warm", color: "#eab308" },
-                    { id: 3, name: "Cold", color: "#3b82f6" },
-                    { id: 6, name: "Not Interested", color: "#991b1b" },
-                    { id: 4, name: "Dormant", color: "#6b7280" },
-                  ]}
-                  value={leadStatusId}
-                  disableClearable={false}
-                  onChange={(e) => {
-                    setLeadStatusId(e.target.value || null);
-                    setPagination((prev) => ({ ...prev, page: 1 }));
-                  }}
-                  renderOption={(props, option) => (
-                    <li {...props}>
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "8px",
-                        }}
-                      >
-                        <span
-                          style={{
-                            width: "8px",
-                            height: "8px",
-                            borderRadius: "50%",
-                            backgroundColor: option.color || "#94a3b8",
-                            display: "inline-block",
-                          }}
-                        />
-                        <span>{option.name}</span>
-                      </div>
-                    </li>
-                  )}
-                />
-              );
 
               return (
                 <div
@@ -1418,6 +1445,7 @@ export default function LeadFollowups() {
                     if (actionFilter === pill.key) return;
                     setActionFilter(pill.key);
                     setPagination((prev) => ({ ...prev, page: 1 }));
+                    fetchFollowups({ actionFilter: pill.key, pageNumber: 1 });
                   }}
                 >
                   {pill.label} {`( ${count} )`}
@@ -1436,9 +1464,10 @@ export default function LeadFollowups() {
             checkBox="false"
             size="small"
             className="questionupload_table"
-            onPaginationChange={({ page, limit }) =>
-              setPagination({ page, limit })
-            }
+            onPaginationChange={({ page, limit }) => {
+              setPagination({ page, limit });
+              fetchFollowups({ pageNumber: page, limit });
+            }}
             limit={pagination.limit}
             page_number={pagination.page}
             totalPageNumber={totalRows}

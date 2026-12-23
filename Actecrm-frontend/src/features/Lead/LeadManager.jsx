@@ -108,6 +108,7 @@ export default function LeadManager() {
   });
   const [liveLeadCount, setLiveLeadCount] = useState(0);
   const [assignLeadCount, setAssignLeadCount] = useState(0);
+  const [assignedPendingCount, setAssignedPendingCount] = useState(0);
   const [leadCountLoading, setLeadCountLoading] = useState(true);
 
   const [leadTypeOptions, setLeadTypeOptions] = useState([]);
@@ -623,16 +624,31 @@ export default function LeadManager() {
             </div>
           )}
 
-          <div
-            className={
-              activePage === "assign_leads"
-                ? "assignleads_tab_activebutton"
-                : "assignleads_tab_inactivebutton"
+          <Tooltip
+            placement="top"
+            title={
+              assignedPendingCount > 0
+                ? `${assignedPendingCount} Open & Assigned ${assignedPendingCount === 1 ? "lead" : "leads"} pending action`
+                : ""
             }
-            onClick={() => handleTabClick("assign_leads")}
           >
-            <p style={{ margin: 0 }}>{`Assign Leads (${assignLeadCount})`}</p>
-          </div>
+            <div
+              className={
+                activePage === "assign_leads"
+                  ? "assignleads_tab_activebutton"
+                  : "assignleads_tab_inactivebutton"
+              }
+              onClick={() => handleTabClick("assign_leads")}
+              style={{ position: "relative" }}
+            >
+              <p style={{ margin: 0 }}>{`Assign Leads (${assignLeadCount})`}</p>
+              {assignedPendingCount > 0 && (
+                <span className="assignleads_corner_badge">
+                  {assignedPendingCount}
+                </span>
+              )}
+            </div>
+          </Tooltip>
 
           <div
             className={
@@ -776,6 +792,7 @@ export default function LeadManager() {
             leadTypeOptions={leadTypeOptions}
             refreshJunkLeads={refreshJunkLeads}
             setAssignLeadCount={setAssignLeadCount}
+            setAssignedPendingCount={setAssignedPendingCount}
             onPickLead={(itemData) => {
               setPickLeadItem(itemData);
               handleTabClick("add_lead");

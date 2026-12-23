@@ -3347,7 +3347,7 @@ export default function TrainerPayment() {
           setIsOpenDeleteModal(false);
           setSelectedPaymentDetails(null);
         }}
-        title="Delete Lead"
+        title="Delete Payment"
         content={`Are you sure you want to delete the payment for ${selectedPaymentDetails?.trainer_name} raised on ${moment(selectedPaymentDetails?.bill_raisedate).format("DD/MM/YYYY")}?`}
         onClick={handleDeletePayment}
         loading={buttonLoading}

@@ -45,6 +45,7 @@ import {
   getTechnologies,
   getUsers,
   getUsersByRole,
+  getUsersByTheirRole,
   leadEmailAndMobileValidator,
   leadReEntry,
   updateLead,
@@ -188,6 +189,29 @@ const AddNewLead = forwardRef(
       useState(false);
     const [assignedBranchId, setAssignedBranchId] = useState("");
     const [branchError, setBranchError] = useState("");
+    //share and save modal usestates
+    const [isOpenShareModal, setIsOpenShareModal] = useState(false);
+    const [shareRegionId, setShareRegionId] = useState(null);
+    const [shareRegionError, setShareRegionError] = useState("");
+    const [shareBranchId, setShareBranchId] = useState(null);
+    const [shareBranchError, setShareBranchError] = useState("");
+    const [shareBranchOptions, setShareBranchOptions] = useState([]);
+    const [shareAssignTo, setShareAssignTo] = useState("OPEN");
+    const [shareAssignToError, setShareAssignToError] = useState("");
+    const [shareUserOptions, setShareUserOptions] = useState([
+      { id: "OPEN", name: "Open" },
+    ]);
+    const [shareUsersLoading, setShareUsersLoading] = useState(false);
+    const [shareRegionManager, setShareRegionManager] = useState({
+      id: null,
+      view_id: null,
+      name: "",
+    });
+    const [shareBranchManager, setShareBranchManager] = useState({
+      id: null,
+      view_id: null,
+      name: "",
+    });
     //response status usestates
     const communicationStatusOptions = [
       { id: 1, name: "Communicated" },
@@ -618,6 +642,139 @@ const AddNewLead = forwardRef(
       }
     };
 
+    const loadShareBranches = async (regId, autoSelectVirtual = true) => {
+      if (!regId) {
+        setShareBranchOptions([]);
+        return;
+      }
+      try {
+        const res = await getBranches({ region_id: regId });
+        const branch_data = res?.data?.result || res?.data?.data || [];
+        if (branch_data.length >= 1) {
+          if (regId == 1 || regId == 2) {
+            const reordered = [
+              ...branch_data.filter((item) => item.name !== "Online"),
+              ...branch_data.filter((item) => item.name === "Online"),
+            ];
+            setShareBranchOptions(reordered);
+          } else {
+            setShareBranchOptions(branch_data);
+            if (regId == 3 && autoSelectVirtual) {
+              const virtualBranchId = branch_data[0]?.id || null;
+              setShareBranchId(virtualBranchId);
+              setShareBranchError("");
+              if (virtualBranchId) {
+                loadShareUsers(regId, virtualBranchId);
+                loadShareBranchManagers(virtualBranchId);
+              }
+            }
+          }
+        } else {
+          setShareBranchOptions([]);
+        }
+      } catch (err) {
+        console.log("loadShareBranches error", err);
+        setShareBranchOptions([]);
+      }
+    };
+
+    const loadShareUsers = async (regId, brId) => {
+      if (!regId || !brId) {
+        setShareUserOptions([{ id: "OPEN", name: "Open" }]);
+        return;
+      }
+      setShareUsersLoading(true);
+      try {
+        const res = await getUsersByTheirRole({
+          region_id: regId,
+          branch_id: brId,
+          roles: [2],
+        });
+        const loginUser = JSON.parse(
+          localStorage.getItem("loginUserDetails") || "{}",
+        );
+        const users = (res?.data?.data || []).filter(
+          (u) => u.user_id !== loginUser?.user_id,
+        );
+        const formatted = users.map((u) => ({
+          id: u.user_id,
+          name: `${u.view_user_id ? `${u.view_user_id} - ` : ""}${u.user_name}`,
+        }));
+        setShareUserOptions([{ id: "OPEN", name: "Open" }, ...formatted]);
+      } catch (err) {
+        console.log("loadShareUsers error", err);
+        setShareUserOptions([{ id: "OPEN", name: "Open" }]);
+      } finally {
+        setShareUsersLoading(false);
+      }
+    };
+
+    const loadShareBranchManagers = async (brId) => {
+      if (!brId) {
+        setShareRegionManager({ id: null, view_id: null, name: "" });
+        setShareBranchManager({ id: null, view_id: null, name: "" });
+        return;
+      }
+      try {
+        const res = await getBranchManagers({ branch_id: brId });
+        const branch_data = res?.data?.data?.[0];
+        if (branch_data) {
+          setShareRegionManager({
+            id: branch_data?.regional_manager_id || null,
+            view_id: branch_data?.regional_manager_view_user_id || null,
+            name: branch_data?.regional_manager_name || "",
+          });
+          if (branch_data?.regional_manager_id?.startsWith("HUB")) {
+            setShareBranchManager({ id: null, view_id: null, name: "" });
+          } else {
+            setShareBranchManager({
+              id: branch_data?.branch_manager_id || null,
+              view_id: branch_data?.branch_manager_view_user_id || null,
+              name: branch_data?.branch_manager_name || "",
+            });
+          }
+        }
+      } catch (err) {
+        console.log("loadShareBranchManagers error", err);
+      }
+    };
+
+    const openShareModal = async () => {
+      let defaultReg = regionId;
+      let defaultBr = leadOwnerBranch || defaultBranch || assignedBranchId;
+      if (!defaultReg || !defaultBr) {
+        try {
+          const loginUser = JSON.parse(
+            localStorage.getItem("loginUserDetails") || "{}",
+          );
+          if (loginUser?.view_user_id) {
+            const res = await getUsers({ keyword: loginUser.view_user_id });
+            const fullUser = res?.data?.data?.data?.[0];
+            if (fullUser) {
+              defaultReg = defaultReg || fullUser.region_id;
+              defaultBr = defaultBr || fullUser.branch_id;
+            }
+          }
+        } catch (err) {
+          console.log("openShareModal user lookup error", err);
+        }
+      }
+      setShareRegionId(defaultReg || null);
+      setShareBranchId(defaultBr || null);
+      setShareAssignTo("OPEN");
+      setShareRegionError("");
+      setShareBranchError("");
+      setShareAssignToError("");
+      setIsOpenShareModal(true);
+      if (defaultReg) {
+        loadShareBranches(defaultReg);
+      }
+      if (defaultReg && defaultBr) {
+        loadShareUsers(defaultReg, defaultBr);
+        loadShareBranchManagers(defaultBr);
+      }
+    };
+
     const liveLeadEmailValidator = async (liveLeadEmail, liveLeadPhone) => {
       const payload = {
         email: liveLeadEmail,
@@ -1034,9 +1191,7 @@ const AddNewLead = forwardRef(
         primaryCourse || communicationStatus
           ? selectValidator(Number(primaryFees))
           : "";
-      const branchValidate = updateLeadItem
-        ? ""
-        : selectValidator(assignedBranchId);
+      const branchValidate = "";
       const contactModeValidate = communicationStatus
         ? selectValidator(contactMode)
         : "";
@@ -1184,6 +1339,23 @@ const AddNewLead = forwardRef(
         return;
       }
 
+      if (saveType === "ShareModal") {
+        openShareModal();
+        return;
+      }
+
+      if (saveType === "ShareConfirm") {
+        const regErr = selectValidator(shareRegionId);
+        const brErr = selectValidator(shareBranchId);
+        const assignErr = selectValidator(shareAssignTo);
+        setShareRegionError(regErr);
+        setShareBranchError(brErr);
+        setShareAssignToError(assignErr);
+        if (regErr || brErr || assignErr) {
+          return;
+        }
+      }
+
       console.log("success");
       // return;
       //-----------------
@@ -1260,13 +1432,27 @@ const AddNewLead = forwardRef(
         is_manager: permissions.includes("Add Lead With Existing Mobile Number")
           ? true
           : false,
-        assigned_manager_id: regionManager.id,
-        branch_manager_id: branchManager.id,
+        assigned_manager_id:
+          saveType === "ShareConfirm"
+            ? shareRegionManager.id
+            : regionManager.id,
+        branch_manager_id:
+          saveType === "ShareConfirm"
+            ? shareBranchManager.id
+            : branchManager.id,
         consigned_id:
-          defaultBranch == assignedBranchId ? null : convertAsJson?.user_id,
+          saveType === "ShareConfirm" ? convertAsJson?.user_id : null,
         assigned_to:
-          defaultBranch == assignedBranchId ? convertAsJson?.user_id : null,
-        assigned_branch_id: assignedBranchId,
+          saveType === "ShareConfirm"
+            ? shareAssignTo === "OPEN"
+              ? null
+              : shareAssignTo
+            : convertAsJson?.user_id,
+        assigned_branch_id:
+          saveType === "ShareConfirm"
+            ? shareBranchId
+            : leadOwnerBranch || defaultBranch || assignedBranchId,
+        is_shared: saveType === "ShareConfirm",
       };
 
       console.log("add leadd payload", payload);
@@ -1334,9 +1520,17 @@ const AddNewLead = forwardRef(
         // }
         try {
           await createLead(payload);
-          CommonMessage("success", "Lead created");
+          CommonMessage(
+            "success",
+            saveType === "ShareConfirm"
+              ? "Lead shared successfully"
+              : "Lead created",
+          );
+          if (saveType === "ShareConfirm") {
+            setIsOpenShareModal(false);
+          }
           setTimeout(() => {
-            formReset(true, defaultBranch == assignedBranchId ? false : true);
+            formReset(true, saveType === "ShareConfirm");
             if (liveLeadItem) {
               handleAssignLiveLead();
             }
@@ -1455,6 +1649,17 @@ const AddNewLead = forwardRef(
       setDefaultBranch("");
       setBranchError("");
       setHasSetAssignmentDefaults(false);
+      setIsOpenShareModal(false);
+      setShareRegionId(null);
+      setShareRegionError("");
+      setShareBranchId(null);
+      setShareBranchError("");
+      setShareBranchOptions([]);
+      setShareAssignTo("OPEN");
+      setShareAssignToError("");
+      setShareUserOptions([{ id: "OPEN", name: "Open" }]);
+      setShareRegionManager({ id: null, view_id: null, name: "" });
+      setShareBranchManager({ id: null, view_id: null, name: "" });
       // getUserDetailsById();
       // setAssignExecutiveError("");
       setExpectDateJoin(null);
@@ -2450,116 +2655,6 @@ const AddNewLead = forwardRef(
               <div
                 style={{
                   ...cardStyle,
-                  ...(updateLeadItem && isReAssign == false
-                    ? {
-                        background: "#eff6ff",
-                        pointerEvents: "none",
-                        opacity: 0.8,
-                      }
-                    : {}),
-                  flex: 1,
-                }}
-              >
-                <SectionHeader title="5. Assignment" />
-                <div style={{ marginBottom: "24px" }}>
-                  <CommonSelectField
-                    label="Assigned Branch"
-                    required={false}
-                    value={assignedBranchId}
-                    onChange={(e) => {
-                      setAssignedBranchId(e.target.value);
-                      setAssignExecutiveId("");
-                      setRegionManager({ id: "", view_id: null, name: "" });
-                      setBranchManager({ id: "", view_id: null, name: "" });
-                      getBranchManagersData(e.target.value);
-                      if (validationTrigger) {
-                        setBranchError(selectValidator(e.target.value));
-                      }
-                    }}
-                    options={allBranchesData}
-                    error={branchError}
-                    height={"35px"}
-                    labelFontSize={"11.5px"}
-                    errorFontSize={"9px"}
-                    labelMarginTop={"0px"}
-                    // disabled={true}
-                  />
-                </div>
-                {!regionManager.id?.startsWith("HUB") && (
-                  <div style={{ marginBottom: "24px" }}>
-                    <CommonInputField
-                      label="Branch Manager"
-                      required={false}
-                      value={
-                        branchManager.view_id
-                          ? `${branchManager.id} - ${branchManager.name}`
-                          : ""
-                      }
-                      error={""}
-                      height={"35px"}
-                      labelFontSize={"11.5px"}
-                      disabled={true}
-                    />
-                  </div>
-                )}
-                <div style={{ marginBottom: "24px" }}>
-                  <CommonInputField
-                    label="Region Manager"
-                    required={false}
-                    value={
-                      regionManager.id
-                        ? `${regionManager.view_id} - ${regionManager.name}`
-                        : ""
-                    }
-                    error={""}
-                    height={"35px"}
-                    labelFontSize={"11.5px"}
-                    disabled={true}
-                  />
-                </div>
-
-                {isReAssign && defaultBranch == assignedBranchId && (
-                  <div style={{ marginBottom: "20px" }}>
-                    <CommonSelectField
-                      label="Assigned Executive"
-                      required={false}
-                      value={assignExecutiveId}
-                      onChange={(e) => {
-                        setAssignExecutiveId(e.target.value);
-                        // getSaleManagers(e.target.value);
-                      }}
-                      options={saleUsers}
-                      error={""}
-                      height={"35px"}
-                      labelFontSize={"11.5px"}
-                      // disabled={
-                      //   !permissions.includes("Assign Lead") ||
-                      //   (isReAssign == false && updateLeadItem)
-                      // }
-                    />
-                  </div>
-                )}
-
-                <div style={{ marginBottom: "0px" }}>
-                  <CommonInputField
-                    label="Lead Owner"
-                    required={false}
-                    value={
-                      leadOwner.id
-                        ? `${leadOwner?.view_id || leadOwner.id} - ${leadOwner.name}`
-                        : ""
-                    }
-                    error={""}
-                    height={"35px"}
-                    labelFontSize={"11.5px"}
-                    disabled={true}
-                  />
-                </div>
-              </div>
-
-              <div
-                style={{
-                  ...cardStyle,
                   ...(contactMode == 6 ||
                   leadTemperature == 6 ||
                   (updateLeadItem?.completed_followup_count != null &&
@@ -2570,10 +2665,10 @@ const AddNewLead = forwardRef(
                         opacity: 0.8,
                       }
                     : {}),
-                  // flex: 1,
+                  flex: 1,
                 }}
               >
-                <SectionHeader title="6. Follow-Up Planning" />
+                <SectionHeader title="5. Follow-Up Planning" />
                 <div style={{ marginBottom: "24px" }}>
                   <CommonSelectField
                     label="Follow-up Type"
@@ -2736,7 +2831,7 @@ const AddNewLead = forwardRef(
                   flexDirection: "column",
                 }}
               >
-                <SectionHeader title="7. Remarks" />
+                <SectionHeader title="6. Remarks" />
                 <div
                   style={{
                     marginBottom: "8px",
@@ -2899,6 +2994,24 @@ const AddNewLead = forwardRef(
           >
             Cancel
           </Button>
+          {!updateLeadItem && !isReAssign && (
+            <Button
+              type="primary"
+              onClick={() => handleSubmit("ShareModal")}
+              loading={buttonLoading}
+              style={{
+                borderRadius: "6px",
+                fontWeight: 500,
+                backgroundColor: "#5b69ca",
+                borderColor: "#5b69ca",
+                color: "#ffffff",
+                height: "33px",
+                fontSize: "13px",
+              }}
+            >
+              Share and Save
+            </Button>
+          )}
           <Button
             className="animated-save-btn"
             onClick={() => handleSubmit("Save Only")}
@@ -2919,6 +3032,113 @@ const AddNewLead = forwardRef(
                 : "Save & Add Another"}
           </Button>
         </div>
+
+        {/* Share and Save Assignment Modal */}
+        <Modal
+          title="Share and Assign Lead"
+          open={isOpenShareModal}
+          onCancel={() => {
+            if (!buttonLoading) {
+              setIsOpenShareModal(false);
+            }
+          }}
+          footer={[
+            <Button
+              key="cancel"
+              onClick={() => setIsOpenShareModal(false)}
+              disabled={buttonLoading}
+              className="leads_coursemodal_cancelbutton"
+            >
+              Cancel
+            </Button>,
+            <Button
+              key="share"
+              type="primary"
+              loading={buttonLoading}
+              onClick={() => handleSubmit("ShareConfirm")}
+              style={{
+                backgroundColor: "#5b69ca",
+                borderColor: "#5b69ca",
+              }}
+            >
+              Share and Save
+            </Button>,
+          ]}
+          width={440}
+          destroyOnClose={false}
+        >
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "20px",
+              marginTop: "16px",
+              marginBottom: "8px",
+            }}
+          >
+            <CommonSelectField
+              label="Region"
+              required={true}
+              value={shareRegionId}
+              options={regionOptions}
+              error={shareRegionError}
+              height="36px"
+              labelFontSize="12px"
+              labelMarginTop="0px"
+              onChange={(e) => {
+                const val = e.target.value;
+                setShareRegionId(val);
+                setShareBranchId(null);
+                setShareAssignTo("OPEN");
+                setShareRegionError(selectValidator(val));
+                setShareBranchError("");
+                setShareAssignToError("");
+                setShareUserOptions([{ id: "OPEN", name: "Open" }]);
+                setShareRegionManager({ id: null, view_id: null, name: "" });
+                setShareBranchManager({ id: null, view_id: null, name: "" });
+                loadShareBranches(val);
+              }}
+            />
+
+            <CommonSelectField
+              label="Branch"
+              required={true}
+              value={shareBranchId}
+              options={shareBranchOptions}
+              error={shareBranchError}
+              height="36px"
+              labelFontSize="12px"
+              labelMarginTop="0px"
+              disabled={!shareRegionId || shareRegionId == 3}
+              onChange={(e) => {
+                const val = e.target.value;
+                setShareBranchId(val);
+                setShareAssignTo("OPEN");
+                setShareBranchError(selectValidator(val));
+                setShareAssignToError("");
+                loadShareUsers(shareRegionId, val);
+                loadShareBranchManagers(val);
+              }}
+            />
+
+            <CommonSelectField
+              label={shareUsersLoading ? "Assign To (Loading...)" : "Assign To"}
+              required={true}
+              value={shareAssignTo}
+              options={shareUserOptions}
+              error={shareAssignToError}
+              height="36px"
+              labelFontSize="12px"
+              labelMarginTop="0px"
+              disabled={!shareBranchId || shareUsersLoading}
+              onChange={(e) => {
+                const val = e.target.value;
+                setShareAssignTo(val);
+                setShareAssignToError(selectValidator(val));
+              }}
+            />
+          </div>
+        </Modal>
 
         {/* add course modal */}
         <Modal

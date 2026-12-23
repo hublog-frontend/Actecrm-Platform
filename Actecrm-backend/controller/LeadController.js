@@ -140,6 +140,7 @@ const insertLead = async (request, response) => {
     consigned_id,
     assigned_to,
     assigned_branch_id,
+    is_shared,
   } = request.body;
   try {
     const result = await LeadModel.insertLead(
@@ -188,6 +189,7 @@ const insertLead = async (request, response) => {
       consigned_id,
       assigned_to,
       assigned_branch_id,
+      is_shared,
     );
     return response.status(201).send({
       message: "Lead added successfully",
@@ -1070,6 +1072,8 @@ const getAssignedLeads = async (request, response) => {
     end_date,
     search_filter,
     source_type,
+    region,
+    branch,
   } = request.body;
   try {
     const result = await LeadModel.getAssignedLeads(
@@ -1081,6 +1085,8 @@ const getAssignedLeads = async (request, response) => {
       end_date,
       search_filter,
       source_type,
+      region,
+      branch,
     );
     return response.status(200).send({
       message: "Assigned leads fetched successfully",
@@ -1107,6 +1113,7 @@ const leadReEntry = async (request, response) => {
     assigned_manager,
     branch_manager_id,
     assigned_branch_id,
+    only_if_open,
   } = request.body;
   try {
     const result = await LeadModel.leadReEntry(
@@ -1121,6 +1128,7 @@ const leadReEntry = async (request, response) => {
       assigned_manager,
       branch_manager_id,
       assigned_branch_id,
+      only_if_open,
     );
     return response.status(200).send({
       message: "Lead updated successfully",

@@ -28,8 +28,11 @@ import CommonMuiCustomDatePicker from "../Common/CommonMuiCustomDatePicker";
 import {
   getAllDownlineUsers,
   acknowledgeLead,
+  getBranches,
+  getBranchManagers,
   getManualAssignLeads,
   getUsers,
+  getUsersByTheirRole,
   liveLeadManualAssign,
   moveLiveLeadToJunk,
   getUsersByRole,
@@ -61,6 +64,7 @@ export default function AssignLeads({
   refreshLeads,
   refreshJunkLeads,
   setAssignLeadCount,
+  setAssignedPendingCount,
   onPickLead,
   refreshToggle,
 }) {
@@ -72,17 +76,22 @@ export default function AssignLeads({
     (state) => state.assignleadfiltervalues,
   );
   const tabName = useSelector((state) => state.leadmanageractivepage);
+  const regionOptions = useSelector((state) => state.globalregionslist || []);
   const [searchValue, setSearchValue] = useState("");
-  const [selectedBucket, setSelectedBucket] = useState("Assigned");
+  const [selectedBucket, setSelectedBucket] = useState("All Shared");
   const [freshSourceFilter, setFreshSourceFilter] = useState("all");
+  const [selectedRegion, setSelectedRegion] = useState(null);
+  const [selectedBranchId, setSelectedBranchId] = useState(null);
+  const [branchFilterOptions, setBranchFilterOptions] = useState([]);
   const searchTimeoutRef = useRef(null);
   const [bucketCounts, setBucketCounts] = useState({
+    all_shared: 0,
+    open: 0,
     assigned: 0,
+    taken: 0,
+    consigned: 0,
     website_leads: 0,
     lead_master: 0,
-    consigned: 0,
-    awaiting: 0,
-    reassigned: 0,
   });
   const [leadData, setLeadData] = useState([]);
   const [selectedDates, setSelectedDates] = useState([]);
@@ -106,6 +115,18 @@ export default function AssignLeads({
   const [allUsersList, setAllUsersList] = useState([]);
   const [assignId, setAssignId] = useState(null);
   const [assignIdError, setAssignIdError] = useState("");
+  const [modalAssignRegionId, setModalAssignRegionId] = useState(null);
+  const [modalAssignRegionError, setModalAssignRegionError] = useState("");
+  const [modalAssignBranchId, setModalAssignBranchId] = useState(null);
+  const [modalAssignBranchError, setModalAssignBranchError] = useState("");
+  const [modalAssignBranchOptions, setModalAssignBranchOptions] = useState([]);
+  const [modalAssignUsersLoading, setModalAssignUsersLoading] = useState(false);
+  const [modalAssignRegionManager, setModalAssignRegionManager] = useState({
+    id: null,
+  });
+  const [modalAssignBranchManager, setModalAssignBranchManager] = useState({
+    id: null,
+  });
   //junk usestates
   const [isOpenJunkModal, setIsOpenJunkModal] = useState(false);
   const [junkComments, setJunkComments] = useState("");
@@ -232,19 +253,15 @@ export default function AssignLeads({
         );
       },
     },
-    ...(selectedBucket === "Assigned" || selectedBucket === "Reassigned"
-      ? [
-          {
-            title: "Assigned Branch",
-            key: "assigned_branch_name",
-            dataIndex: "assigned_branch_name",
-            width: 130,
-            render: (text, record) => {
-              return <EllipsisTooltip text={text} />;
-            },
-          },
-        ]
-      : []),
+    {
+      title: "Assigned Branch",
+      key: "assigned_branch_name",
+      dataIndex: "assigned_branch_name",
+      width: 130,
+      render: (text) => {
+        return <EllipsisTooltip text={text || "-"} />;
+      },
+    },
     {
       title: "Assign To",
       key: "assigned_to_user",
@@ -266,7 +283,7 @@ export default function AssignLeads({
       title: "Candidate Name",
       key: "name",
       dataIndex: "name",
-      width: 200,
+      width: 160,
       render: (text, record) => {
         return (
           <>
@@ -324,22 +341,22 @@ export default function AssignLeads({
       title: "Course",
       key: "course",
       dataIndex: "course",
-      width: 200,
+      width: 140,
       render: (text) => {
         return <EllipsisTooltip text={text} />;
       },
     },
-    { title: "Mobile", key: "phone", dataIndex: "phone", width: 160 },
+    { title: "Mobile", key: "phone", dataIndex: "phone", width: 100 },
     {
       title: "Email",
       key: "email",
       dataIndex: "email",
-      width: 200,
+      width: 140,
       render: (text) => {
         return <EllipsisTooltip text={text} />;
       },
     },
-    ...(selectedBucket === "Assigned"
+    ...(selectedBucket === "All Shared" || selectedBucket === "Assigned"
       ? [
           {
             title: "Location",
@@ -403,102 +420,192 @@ export default function AssignLeads({
       key: "comments",
       dataIndex: "comments",
       fixed: "right",
-      width: 200,
+      width: 140,
       render: (text) => {
         return <EllipsisTooltip text={text} />;
       },
     },
-    ...(selectedBucket === "Assigned" ||
-    selectedBucket === "Reassigned" ||
-    selectedBucket === "Awaiting"
-      ? [
-          {
-            title: "Action",
-            key: "action",
-            dataIndex: "action",
-            fixed: "right",
-            width: 90,
-            render: (text, record) => {
-              const getLoginUserDetails =
-                localStorage.getItem("loginUserDetails");
-              const convertAsJson = JSON.parse(getLoginUserDetails);
-              return (
-                <div className="trainers_actionbuttonContainer">
-                  {record?.lead_entry_type == 1 ? (
-                    <Tooltip placement="bottom" title="Pick">
-                      <GiCardPickup
-                        size={21}
-                        color="#5b69ca"
-                        className="trainers_action_icons"
-                        onClick={() => {
-                          handlePick(record);
-                        }}
-                      />
-                    </Tooltip>
-                  ) : (
-                    <>
-                      {record.assigned_to == null ? (
-                        <Tooltip placement="bottom" title="Assign to Executive">
-                          <PiShareFatBold
-                            size={19}
-                            color="#f67f07"
-                            className="trainers_action_icons"
-                            onClick={() => {
-                              setActualLeadItem(record);
-                              setIsActualLead(true);
-                              setIsOpenAssignModal(true);
-                              getUsersData(record?.assigned_branch_id);
-                            }}
-                          />
-                        </Tooltip>
-                      ) : (
-                        <>
-                          {record.assigned_to == convertAsJson?.user_id ? (
-                            <Tooltip placement="bottom" title="Acknowledge">
-                              <MdOutlineCheckCircle
-                                size={19}
-                                color="#3c9111"
-                                className="trainers_action_icons"
-                                onClick={() => {
-                                  setAcknowledgeLeadItem(record);
-                                  setIsOpenAcknowledgeModal(true);
-                                }}
-                              />
-                            </Tooltip>
-                          ) : (
-                            <Tooltip
-                              placement="bottom"
-                              title="Waiting for Acknowledgement"
-                            >
-                              <LiaUserClockSolid size={19} color="gray" />
-                            </Tooltip>
-                          )}
-                        </>
-                      )}
-                    </>
-                  )}
+    {
+      title: "Assignment Status",
+      key: "assignment_status",
+      dataIndex: "assignment_status",
+      width: 140,
+      fixed: "right",
+      align: "center",
+      render: (text, record) => {
+        const status =
+          text ||
+          (record?.is_acknowledged == 1
+            ? "Taken"
+            : record?.assigned_to
+              ? "Assigned"
+              : "Open");
+        const badgeStyle =
+          status === "Open"
+            ? {
+                bg: "#fef3c7",
+                color: "#b45309",
+                border: "#fde68a",
+              }
+            : status === "Taken"
+              ? {
+                  bg: "#dcfce7",
+                  color: "#15803d",
+                  border: "#bbf7d0",
+                }
+              : {
+                  bg: "#e0f2fe",
+                  color: "#0369a1",
+                  border: "#bae6fd",
+                };
+        return (
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: "2px 10px",
+              borderRadius: "999px",
+              fontSize: "11px",
+              fontWeight: 600,
+              backgroundColor: badgeStyle.bg,
+              color: badgeStyle.color,
+              border: `1px solid ${badgeStyle.border}`,
+            }}
+          >
+            {status}
+          </span>
+        );
+      },
+    },
+    {
+      title: "Action",
+      key: "action",
+      dataIndex: "action",
+      fixed: "right",
+      width: 100,
+      render: (text, record) => {
+        const getLoginUserDetails = localStorage.getItem("loginUserDetails");
+        const convertAsJson = JSON.parse(getLoginUserDetails);
+        const isTaken =
+          record?.is_acknowledged == 1 || record?.assignment_status === "Taken";
+        return (
+          <div className="trainers_actionbuttonContainer">
+            {record?.lead_entry_type == 1 ? (
+              <Tooltip placement="bottom" title="Pick">
+                <GiCardPickup
+                  size={21}
+                  color="#5b69ca"
+                  className="trainers_action_icons"
+                  onClick={() => {
+                    handlePick(record);
+                  }}
+                />
+              </Tooltip>
+            ) : isTaken ? (
+              <>
+                <Tooltip
+                  placement="bottom"
+                  title={
+                    record?.acknowledged_date
+                      ? `Taken on ${moment(record.acknowledged_date).format("DD/MM/YYYY HH:mm")}`
+                      : "Taken / Acknowledged"
+                  }
+                >
+                  <MdOutlineCheckCircle size={18} color="#15803d" />
+                </Tooltip>
+                {record?.converted ? (
+                  <Tooltip placement="bottom" title="View Customer Track">
+                    <FaRegEye
+                      color="#333"
+                      size={14}
+                      className="trainers_action_icons"
+                      onClick={() => {
+                        setSelectedCustomerId(record?.customer_id ?? null);
+                        setIsOpenCustomerHistoryDrawer(true);
+                      }}
+                    />
+                  </Tooltip>
+                ) : null}
+              </>
+            ) : record.assigned_to == null ? (
+              <>
+                <Tooltip placement="bottom" title="Pick Lead">
+                  <GiCardPickup
+                    size={21}
+                    color="#059669"
+                    className="trainers_action_icons"
+                    onClick={() => {
+                      setAcknowledgeLeadItem(record);
+                      setIsOpenAcknowledgeModal(true);
+                    }}
+                  />
+                </Tooltip>
+                {permissions.includes("Assign Lead") && (
+                  <Tooltip placement="bottom" title="Assign to Executive">
+                    <PiShareFatBold
+                      size={19}
+                      color="#f67f07"
+                      className="trainers_action_icons"
+                      onClick={() => openReAssignModal(record)}
+                    />
+                  </Tooltip>
+                )}
+              </>
+            ) : (
+              <>
+                {record.assigned_to == convertAsJson?.user_id ? (
+                  <Tooltip placement="bottom" title="Acknowledge">
+                    <MdOutlineCheckCircle
+                      size={19}
+                      color="#3c9111"
+                      className="trainers_action_icons"
+                      onClick={() => {
+                        setAcknowledgeLeadItem(record);
+                        setIsOpenAcknowledgeModal(true);
+                      }}
+                    />
+                  </Tooltip>
+                ) : (
+                  <Tooltip
+                    placement="bottom"
+                    title="Waiting for Acknowledgement"
+                  >
+                    <LiaUserClockSolid size={19} color="gray" />
+                  </Tooltip>
+                )}
+                {permissions.includes("Assign Lead") && (
+                  <Tooltip placement="bottom" title="Re-Assign">
+                    <PiShareFatBold
+                      size={18}
+                      color="#5b69ca"
+                      className="trainers_action_icons"
+                      onClick={() => openReAssignModal(record)}
+                    />
+                  </Tooltip>
+                )}
+              </>
+            )}
 
-                  {record?.lead_entry_type == 1 && (
-                    <Tooltip placement="bottom" title="Move to Trash">
-                      <MdOutlinePlaylistRemove
-                        color="#d32f2f"
-                        size={20}
-                        className="trainers_action_icons"
-                        onClick={() => {
-                          setLiveLeadId(record.id);
-                          setIsOpenJunkModal(true);
-                        }}
-                      />
-                    </Tooltip>
-                  )}
-                </div>
-              );
-            },
-          },
-        ]
-      : []),
+            {record?.lead_entry_type == 1 && (
+              <Tooltip placement="bottom" title="Move to Trash">
+                <MdOutlinePlaylistRemove
+                  color="#d32f2f"
+                  size={20}
+                  className="trainers_action_icons"
+                  onClick={() => {
+                    setLiveLeadId(record.id);
+                    setIsOpenJunkModal(true);
+                  }}
+                />
+              </Tooltip>
+            )}
+          </div>
+        );
+      },
+    },
 
-    ...(selectedBucket === "Consigned"
+    ...(selectedBucket === "Taken" || selectedBucket === "Consigned"
       ? [
           {
             title: "Is Customer",
@@ -770,7 +877,49 @@ export default function AssignLeads({
       overrides.sourceType !== undefined
         ? overrides.sourceType
         : freshSourceFilter,
+      overrides.regionParam !== undefined
+        ? overrides.regionParam
+        : selectedRegion,
+      overrides.branchParam !== undefined
+        ? overrides.branchParam
+        : selectedBranchId,
     );
+  };
+
+  const getBranchesFilterData = async (regionid) => {
+    if (!regionid) {
+      setBranchFilterOptions([]);
+      return;
+    }
+    try {
+      const response = await getBranches({ region_id: regionid });
+      const branch_data = response?.data?.result || response?.data?.data || [];
+      if (branch_data.length >= 1) {
+        if (regionid == 1 || regionid == 2) {
+          const reordered = [
+            ...branch_data.filter((item) => item.name !== "Online"),
+            ...branch_data.filter((item) => item.name === "Online"),
+          ];
+          setBranchFilterOptions(reordered);
+        } else {
+          setBranchFilterOptions(branch_data);
+          if (regionid == 3) {
+            const virtualId = branch_data[0]?.id || null;
+            setSelectedBranchId(virtualId);
+            fetchAllManualAssignLeadsData({
+              pageNumber: 1,
+              regionParam: regionid,
+              branchParam: virtualId,
+            });
+          }
+        }
+      } else {
+        setBranchFilterOptions([]);
+      }
+    } catch (error) {
+      console.log("get branches error", error);
+      setBranchFilterOptions([]);
+    }
   };
 
   const getManualAssignLeadsData = async (
@@ -782,10 +931,10 @@ export default function AssignLeads({
     limit,
     bucketName = selectedBucket,
     sourceType = freshSourceFilter,
+    regionParam = selectedRegion,
+    branchParam = selectedBranchId,
   ) => {
     setLoading(true);
-    const getLoginUserDetails = localStorage.getItem("loginUserDetails");
-    const convertAsJson = JSON.parse(getLoginUserDetails);
 
     const payload = {
       ...(searchvalue && { search_filter: searchvalue }),
@@ -794,8 +943,12 @@ export default function AssignLeads({
       ...(!permissions.includes("View All Assigned Leads")
         ? { user_ids: downliners }
         : {}),
+      ...(regionParam ? { region: regionParam } : {}),
+      ...(branchParam ? { branch: branchParam } : {}),
       ...(bucketName ? { bucket: bucketName } : {}),
-      ...(bucketName === "Assigned" && sourceType && sourceType !== "all"
+      ...((bucketName === "All Shared" || bucketName === "Assigned") &&
+      sourceType &&
+      sourceType !== "all"
         ? { source_type: sourceType }
         : {}),
       page: pageNumber,
@@ -807,22 +960,29 @@ export default function AssignLeads({
       const data = response?.data?.data?.data || [];
       const pagination = response?.data?.data?.pagination;
 
+      const all_shared = response?.data?.data?.all_shared || 0;
+      const open = response?.data?.data?.open || 0;
       const assigned = response?.data?.data?.assigned || 0;
+      const taken = response?.data?.data?.taken || 0;
+      const consigned = response?.data?.data?.consigned || 0;
       const website_leads = response?.data?.data?.website_leads_count || 0;
       const lead_master = response?.data?.data?.lead_master_count || 0;
-      const consigned = response?.data?.data?.consigned || 0;
-      const awaiting = response?.data?.data?.awaiting || 0;
-      const reassigned = response?.data?.data?.reassigned || 0;
+      const overall_pending_count =
+        response?.data?.data?.overall_pending_count ?? open + assigned;
       setBucketCounts({
-        assigned: assigned,
-        website_leads: website_leads,
-        lead_master: lead_master,
-        consigned: consigned,
-        awaiting: awaiting,
-        reassigned: reassigned,
+        all_shared,
+        open,
+        assigned,
+        taken,
+        consigned,
+        website_leads,
+        lead_master,
       });
       setLeadData(data);
-      setAssignLeadCount(assigned);
+      setAssignLeadCount(all_shared);
+      if (setAssignedPendingCount) {
+        setAssignedPendingCount(overall_pending_count);
+      }
       setPagination({
         page: pagination.page,
         limit: pagination.limit,
@@ -897,8 +1057,11 @@ export default function AssignLeads({
     } catch (error) {
       CommonMessage(
         "error",
-        error?.response?.data?.details || "Failed to acknowledge lead",
+        error?.response?.data?.details || "The lead is already picked",
       );
+      setIsOpenAcknowledgeModal(false);
+      setAcknowledgeLeadItem(null);
+      fetchAllManualAssignLeadsData();
     } finally {
       setButtonLoading(false);
     }
@@ -978,19 +1141,148 @@ export default function AssignLeads({
     }, 350);
   };
 
-  const getUsersData = async (branch_id = null) => {
-    const payload = {
-      ...(branch_id && { branch_id: branch_id }),
-      page: 1,
-      limit: 1000,
-    };
+  const loadModalAssignBranchManagers = async (brId) => {
+    if (!brId) {
+      setModalAssignRegionManager({ id: null });
+      setModalAssignBranchManager({ id: null });
+      return;
+    }
     try {
-      const response = await getUsers(payload);
-      console.log("users response", response);
-      setAllUsersList(response?.data?.data?.data || []);
+      const res = await getBranchManagers({ branch_id: brId });
+      const branch_data = res?.data?.data?.[0];
+      if (branch_data) {
+        setModalAssignRegionManager({
+          id: branch_data?.regional_manager_id || null,
+        });
+        if (branch_data?.regional_manager_id?.startsWith("HUB")) {
+          setModalAssignBranchManager({ id: null });
+        } else {
+          setModalAssignBranchManager({
+            id: branch_data?.branch_manager_id || null,
+          });
+        }
+      }
+    } catch (err) {
+      console.log("loadModalAssignBranchManagers error", err);
+    }
+  };
+
+  const getUsersData = async (
+    regId = null,
+    brId = null,
+    includeOpen = false,
+  ) => {
+    setModalAssignUsersLoading(true);
+    try {
+      const response = await getUsersByTheirRole({
+        ...(regId ? { region_id: regId } : {}),
+        ...(brId ? { branch_id: brId } : {}),
+        roles: [2],
+      });
+      const loginUser = JSON.parse(
+        localStorage.getItem("loginUserDetails") || "{}",
+      );
+      const users = (response?.data?.data || []).filter(
+        (u) => u.user_id !== loginUser?.user_id,
+      );
+      const formatted = users.map((u) => ({
+        id: u.user_id,
+        name: `${u.view_user_id ? `${u.view_user_id} - ` : ""}${u.user_name}`,
+      }));
+      setAllUsersList(
+        includeOpen ? [{ id: "OPEN", name: "Open" }, ...formatted] : formatted,
+      );
     } catch (error) {
-      setAllUsersList([]);
+      setAllUsersList(includeOpen ? [{ id: "OPEN", name: "Open" }] : []);
       console.log("get all users error", error);
+    } finally {
+      setModalAssignUsersLoading(false);
+    }
+  };
+
+  const loadModalAssignBranches = async (
+    regId,
+    autoSelectVirtual = true,
+    includeOpen = false,
+  ) => {
+    if (!regId) {
+      setModalAssignBranchOptions([]);
+      return;
+    }
+    try {
+      const res = await getBranches({ region_id: regId });
+      const branch_data = res?.data?.result || res?.data?.data || [];
+      if (branch_data.length >= 1) {
+        if (regId == 1 || regId == 2) {
+          const reordered = [
+            ...branch_data.filter((item) => item.name !== "Online"),
+            ...branch_data.filter((item) => item.name === "Online"),
+          ];
+          setModalAssignBranchOptions(reordered);
+        } else {
+          setModalAssignBranchOptions(branch_data);
+          if (regId == 3 && autoSelectVirtual) {
+            const virtualBranchId = branch_data[0]?.id || null;
+            setModalAssignBranchId(virtualBranchId);
+            setModalAssignBranchError("");
+            if (virtualBranchId) {
+              getUsersData(regId, virtualBranchId, includeOpen);
+              loadModalAssignBranchManagers(virtualBranchId);
+            }
+          }
+        }
+      } else {
+        setModalAssignBranchOptions([]);
+      }
+    } catch (err) {
+      console.log("loadModalAssignBranches error", err);
+      setModalAssignBranchOptions([]);
+    }
+  };
+
+  const openReAssignModal = async (record = null) => {
+    const isLm = Boolean(record);
+    setActualLeadItem(record);
+    setIsActualLead(isLm);
+    setIsOpenAssignModal(true);
+    setAssignId(isLm && record?.assigned_to == null ? "OPEN" : null);
+    setAssignIdError("");
+    setModalAssignRegionError("");
+    setModalAssignBranchError("");
+
+    let defaultReg = record?.assigned_region_id || null;
+    let defaultBr = record?.assigned_branch_id || null;
+
+    if (!defaultReg || !defaultBr) {
+      try {
+        const loginUser = JSON.parse(
+          localStorage.getItem("loginUserDetails") || "{}",
+        );
+        if (loginUser?.view_user_id) {
+          const res = await getUsers({ keyword: loginUser.view_user_id });
+          const fullUser = res?.data?.data?.data?.[0];
+          if (fullUser) {
+            defaultReg = defaultReg || fullUser.region_id;
+            defaultBr = defaultBr || fullUser.branch_id;
+          }
+        }
+      } catch (err) {
+        console.log("openReAssignModal user lookup error", err);
+      }
+    }
+
+    setModalAssignRegionId(defaultReg || null);
+    setModalAssignBranchId(defaultBr || null);
+    if (defaultReg) {
+      await loadModalAssignBranches(defaultReg, !defaultBr, isLm);
+    } else {
+      setModalAssignBranchOptions([]);
+    }
+    if (defaultReg && defaultBr) {
+      getUsersData(defaultReg, defaultBr, isLm);
+      loadModalAssignBranchManagers(defaultBr);
+    } else {
+      getUsersData(defaultReg, defaultBr, isLm);
     }
   };
 
@@ -999,13 +1291,19 @@ export default function AssignLeads({
     const getLoginUserDetails = localStorage.getItem("loginUserDetails");
     const convertAsJson = JSON.parse(getLoginUserDetails);
     const today = new Date();
+    const regionValidate = selectValidator(modalAssignRegionId);
+    const branchValidate = selectValidator(modalAssignBranchId);
     const userValidate = selectValidator(assignId);
 
+    setModalAssignRegionError(regionValidate);
+    setModalAssignBranchError(branchValidate);
     setAssignIdError(userValidate);
 
-    if (userValidate) return;
+    if (regionValidate || branchValidate || userValidate) return;
 
     if (isActualLead) {
+      const isBranchChanged =
+        actualLeadItem?.assigned_branch_id != modalAssignBranchId ? 1 : 0;
       setButtonLoading(true);
       const reEntryPayload = {
         lead_ids: [actualLeadItem?.id],
@@ -1013,11 +1311,13 @@ export default function AssignLeads({
         next_follow_up_date: null,
         next_followup_time: null,
         today_followup_date: null,
-        assigned_to: assignId,
+        assigned_to: assignId === "OPEN" ? null : assignId,
         updated_by: convertAsJson?.user_id,
-        is_branch_changed: null,
-        assigned_manager: null,
-        branch_manager_id: null,
+        is_branch_changed: isBranchChanged,
+        assigned_manager: isBranchChanged ? modalAssignRegionManager.id : null,
+        branch_manager_id: isBranchChanged ? modalAssignBranchManager.id : null,
+        assigned_branch_id: modalAssignBranchId,
+        only_if_open: actualLeadItem?.assigned_to == null,
       };
 
       try {
@@ -1037,11 +1337,17 @@ export default function AssignLeads({
       } catch (error) {
         console.log("lead create error", error);
         setButtonLoading(false);
+        setIsOpenAssignModal(false);
+        setAssignId(null);
+        setAssignIdError("");
+        setActualLeadItem(null);
+        setIsActualLead(false);
         CommonMessage(
           "error",
           error?.response?.data?.details ||
             "Something went wrong. Try again later",
         );
+        fetchAllManualAssignLeadsData();
       }
     } else {
       setButtonLoading(true);
@@ -1127,10 +1433,17 @@ export default function AssignLeads({
       // start_date: startDate,
       // end_date: endDate,
       ...(!permissions.includes("View All Assigned Leads")
-        ? { user_ids: [convertAsJson?.user_id] }
+        ? {
+            user_ids:
+              allDownliners.length > 0
+                ? allDownliners
+                : [convertAsJson?.user_id],
+          }
         : {}),
+      ...(selectedRegion ? { region: selectedRegion } : {}),
+      ...(selectedBranchId ? { branch: selectedBranchId } : {}),
       ...(selectedBucket ? { bucket: selectedBucket } : {}),
-      ...(selectedBucket === "Assigned" &&
+      ...((selectedBucket === "All Shared" || selectedBucket === "Assigned") &&
       freshSourceFilter &&
       freshSourceFilter !== "all"
         ? { source_type: freshSourceFilter }
@@ -1186,10 +1499,22 @@ export default function AssignLeads({
 
   return (
     <div>
-      <Row>
-        <Col xs={24} sm={24} md={24} lg={17}>
-          <Row gutter={16}>
-            <Col span={7}>
+      <Row align="middle">
+        <Col
+          xs={24}
+          sm={24}
+          md={24}
+          lg={
+            permissions.includes("Region-Wise Filtering") &&
+            permissions.includes("Branch-Wise Filtering")
+              ? 18
+              : permissions.includes("Branch-Wise Filtering")
+                ? 15
+                : 11
+          }
+        >
+          <Row gutter={[12, 10]}>
+            <Col flex="1 1 0%">
               <div className="overallduecustomers_filterContainer">
                 <CommonOutlinedInput
                   label={"Search..."}
@@ -1234,8 +1559,61 @@ export default function AssignLeads({
                 />
               </div>
             </Col>
-            <Col span={12}>
+            {permissions.includes("Region-Wise Filtering") && (
+              <Col flex="0.8 1 0%">
+                <CommonSelectField
+                  height="33px"
+                  label="Select Region"
+                  labelMarginTop="0px"
+                  labelFontSize="11px"
+                  options={regionOptions}
+                  value={selectedRegion}
+                  disableClearable={false}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setSelectedRegion(value);
+                    setSelectedBranchId(null);
+                    setPagination((prev) => ({ ...prev, page: 1 }));
+                    if (value) {
+                      getBranchesFilterData(value);
+                    } else {
+                      setBranchFilterOptions([]);
+                    }
+                    fetchAllManualAssignLeadsData({
+                      pageNumber: 1,
+                      regionParam: value,
+                      branchParam: null,
+                    });
+                  }}
+                />
+              </Col>
+            )}
+            {permissions.includes("Branch-Wise Filtering") && (
+              <Col flex="0.8 1 0%">
+                <CommonSelectField
+                  height="33px"
+                  label="Select Branch"
+                  labelMarginTop="0px"
+                  labelFontSize="11px"
+                  options={branchFilterOptions}
+                  value={selectedBranchId}
+                  disableClearable={false}
+                  disabled={!selectedRegion || selectedRegion == 3}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setSelectedBranchId(value);
+                    setPagination((prev) => ({ ...prev, page: 1 }));
+                    fetchAllManualAssignLeadsData({
+                      pageNumber: 1,
+                      branchParam: value,
+                    });
+                  }}
+                />
+              </Col>
+            )}
+            <Col flex="1.4 1 0%">
               <CommonMuiCustomDatePicker
+                width={"100%"}
                 value={selectedDates}
                 onDateChange={(dates) => {
                   setSelectedDates(dates);
@@ -1259,17 +1637,29 @@ export default function AssignLeads({
             </Col>
           </Row>
         </Col>
-        <Col xs={24} sm={24} md={24} lg={7}>
-          <div className="livelead_junkbutton_container">
+        <Col
+          xs={24}
+          sm={24}
+          md={24}
+          lg={
+            permissions.includes("Region-Wise Filtering") &&
+            permissions.includes("Branch-Wise Filtering")
+              ? 6
+              : permissions.includes("Branch-Wise Filtering")
+                ? 9
+                : 13
+          }
+        >
+          <div
+            className="livelead_junkbutton_container"
+            style={{ gap: selectedRows.length >= 1 ? "12px" : "0px" }}
+          >
             {selectedRows.length >= 1 ? (
               <>
                 {permissions.includes("Assign Lead") && (
                   <button
                     className="leadmanager_addleadbutton"
-                    onClick={() => {
-                      setIsOpenAssignModal(true);
-                      getUsersData();
-                    }}
+                    onClick={() => openReAssignModal(null)}
                   >
                     Assign Lead
                   </button>
@@ -1346,137 +1736,75 @@ export default function AssignLeads({
             flexWrap: "wrap",
           }}
         >
-          <div
-            className={`leadmanager_bucket ${selectedBucket === "Assigned" ? "active" : ""}`}
-            onClick={() => {
-              if (selectedBucket == "Assigned") {
-                return;
-              }
-              setSelectedBucket("Assigned");
-              dispatch(
-                storeAssignLeadFilterValues({
-                  pageNumber: 1,
-                  pageLimit: pagination.limit,
-                }),
-              );
-              setPagination((prev) => ({
-                ...prev,
-                page: 1,
-              }));
-              fetchAllManualAssignLeadsData({
-                bucketName: "Assigned",
-                pageNumber: 1,
-              });
-            }}
-            style={{
-              border: `1px solid ${selectedBucket === "Assigned" ? "#1890ff" : "#1890ff66"}`,
-              backgroundColor:
-                selectedBucket === "Assigned" ? "#1890ff" : "#1890ff15",
-              color: selectedBucket === "Assigned" ? "#fff" : "#1890ff",
-              minWidth: "max-content",
-            }}
-          >
-            Fresh {`( ${bucketCounts.assigned || 0} )`}
-          </div>
-          <div
-            className={`leadmanager_bucket ${selectedBucket === "Reassigned" ? "active" : ""}`}
-            onClick={() => {
-              if (selectedBucket == "Reassigned") {
-                return;
-              }
-              setSelectedBucket("Reassigned");
-              dispatch(
-                storeAssignLeadFilterValues({
-                  pageNumber: 1,
-                  pageLimit: pagination.limit,
-                }),
-              );
-              setPagination((prev) => ({
-                ...prev,
-                page: 1,
-              }));
-              fetchAllManualAssignLeadsData({
-                bucketName: "Reassigned",
-                pageNumber: 1,
-              });
-            }}
-            style={{
-              border: `1px solid ${selectedBucket === "Reassigned" ? "#722ed1" : "#722ed166"}`,
-              backgroundColor:
-                selectedBucket === "Reassigned" ? "#722ed1" : "#722ed115",
-              color: selectedBucket === "Reassigned" ? "#fff" : "#722ed1",
-              minWidth: "max-content",
-            }}
-          >
-            Reassigned {`( ${bucketCounts.reassigned || 0} )`}
-          </div>
-          <div
-            className={`leadmanager_bucket ${selectedBucket === "Awaiting" ? "active" : ""}`}
-            onClick={() => {
-              if (selectedBucket == "Awaiting") {
-                return;
-              }
-              setSelectedBucket("Awaiting");
-              dispatch(
-                storeAssignLeadFilterValues({
-                  pageNumber: 1,
-                  pageLimit: pagination.limit,
-                }),
-              );
-              setPagination((prev) => ({
-                ...prev,
-                page: 1,
-              }));
-              fetchAllManualAssignLeadsData({
-                bucketName: "Awaiting",
-                pageNumber: 1,
-              });
-            }}
-            style={{
-              border: `1px solid ${selectedBucket === "Awaiting" ? "#faad14" : "#faad1466"}`,
-              backgroundColor:
-                selectedBucket === "Awaiting" ? "#faad14" : "#faad1415",
-              color: selectedBucket === "Awaiting" ? "#fff" : "#faad14",
-              minWidth: "max-content",
-            }}
-          >
-            Awaiting {`( ${bucketCounts.awaiting || 0} )`}
-          </div>
-          <div
-            className={`leadmanager_bucket ${selectedBucket === "Consigned" ? "active" : ""}`}
-            onClick={() => {
-              if (selectedBucket == "Consigned") {
-                return;
-              }
-              setSelectedBucket("Consigned");
-              dispatch(
-                storeAssignLeadFilterValues({
-                  pageNumber: 1,
-                  pageLimit: pagination.limit,
-                }),
-              );
-              setPagination((prev) => ({
-                ...prev,
-                page: 1,
-              }));
-              fetchAllManualAssignLeadsData({
-                bucketName: "Consigned",
-                pageNumber: 1,
-              });
-            }}
-            style={{
-              border: `1px solid ${selectedBucket === "Consigned" ? "#ff7a45" : "#ff7a4566"}`,
-              backgroundColor:
-                selectedBucket === "Consigned" ? "#ff7a45" : "#ff7a4515",
-              color: selectedBucket === "Consigned" ? "#fff" : "#ff7a45",
-              minWidth: "max-content",
-            }}
-          >
-            Consigned {`( ${bucketCounts.consigned || 0} )`}
-          </div>
+          {[
+            {
+              key: "All Shared",
+              label: "All Shared",
+              count: bucketCounts.all_shared || 0,
+              color: "#0f766e",
+            },
+            {
+              key: "Open",
+              label: "Open",
+              count: bucketCounts.open || 0,
+              color: "#d97706",
+            },
+            {
+              key: "Assigned",
+              label: "Assigned",
+              count: bucketCounts.assigned || 0,
+              color: "#1890ff",
+            },
+            {
+              key: "Taken",
+              label: "Taken",
+              count: bucketCounts.taken || 0,
+              color: "#15803d",
+            },
+            {
+              key: "Consigned",
+              label: "Consigned",
+              count: bucketCounts.consigned || 0,
+              color: "#ff7a45",
+            },
+          ].map((tab) => {
+            const isActive = selectedBucket === tab.key;
+            return (
+              <div
+                key={tab.key}
+                className={`leadmanager_bucket ${isActive ? "active" : ""}`}
+                onClick={() => {
+                  if (isActive) return;
+                  setSelectedBucket(tab.key);
+                  dispatch(
+                    storeAssignLeadFilterValues({
+                      pageNumber: 1,
+                      pageLimit: pagination.limit,
+                    }),
+                  );
+                  setPagination((prev) => ({
+                    ...prev,
+                    page: 1,
+                  }));
+                  fetchAllManualAssignLeadsData({
+                    bucketName: tab.key,
+                    pageNumber: 1,
+                  });
+                }}
+                style={{
+                  border: `1px solid ${isActive ? tab.color : `${tab.color}66`}`,
+                  backgroundColor: isActive ? tab.color : `${tab.color}15`,
+                  color: isActive ? "#fff" : tab.color,
+                  minWidth: "max-content",
+                }}
+              >
+                {tab.label} {`( ${tab.count} )`}
+              </div>
+            );
+          })}
         </div>
 
-        {selectedBucket === "Assigned" && (
+        {(selectedBucket === "All Shared" || selectedBucket === "Assigned") && (
           <div
             style={{
               display: "inline-flex",
@@ -1493,7 +1821,10 @@ export default function AssignLeads({
               {
                 key: "all",
                 label: "All",
-                count: bucketCounts.assigned || 0,
+                count:
+                  selectedBucket === "All Shared"
+                    ? bucketCounts.all_shared || 0
+                    : bucketCounts.assigned || 0,
                 color: "#2563eb",
                 gradient: "linear-gradient(135deg, #2563eb 0%, #3b82f6 100%)",
               },
@@ -1531,7 +1862,7 @@ export default function AssignLeads({
                       page: 1,
                     }));
                     fetchAllManualAssignLeadsData({
-                      bucketName: "Assigned",
+                      bucketName: selectedBucket,
                       sourceType: opt.key,
                       pageNumber: 1,
                     });
@@ -1550,9 +1881,7 @@ export default function AssignLeads({
                     cursor: "pointer",
                     background: isActive ? opt.gradient : `${opt.color}0d`,
                     color: isActive ? "#ffffff" : opt.color,
-                    boxShadow: isActive
-                      ? `0 2px 6px ${opt.color}38`
-                      : "none",
+                    boxShadow: isActive ? `0 2px 6px ${opt.color}38` : "none",
                     transition: "all 0.18s ease",
                     whiteSpace: "nowrap",
                   }}
@@ -1593,7 +1922,13 @@ export default function AssignLeads({
       <div style={{ marginTop: "20px" }}>
         <CommonTable
           scroll={{ x: 1500 }}
-          columns={tableColumns}
+          columns={tableColumns.filter(
+            (col) =>
+              !(
+                selectedBucket === "Consigned" &&
+                (col.key === "assignment_status" || col.key === "action")
+              ),
+          )}
           dataSource={leadData}
           dataPerPage={10}
           checkBox={permissions.includes("Assign Lead") ? "true" : "false"}
@@ -1676,65 +2011,149 @@ export default function AssignLeads({
         }}
         footer={false}
         closable={false}
-        width={420}
+        centered
+        width={410}
       >
-        <div className="junklead_movemodalContainer">
-          <div className="junklead_movemodal_iconContainer">
-            <MdOutlineCheckCircle size={24} color="#5b69ca" />
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            textAlign: "center",
+            padding: "12px 8px 6px",
+          }}
+        >
+          <div
+            style={{
+              width: "52px",
+              height: "52px",
+              borderRadius: "50%",
+              backgroundColor: "#eef2ff",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              marginBottom: "14px",
+              boxShadow: "0 4px 12px rgba(91, 105, 202, 0.16)",
+            }}
+          >
+            {acknowledgeLeadItem?.assigned_to == null ? (
+              <GiCardPickup size={25} color="#5b69ca" />
+            ) : (
+              <MdOutlineCheckCircle size={26} color="#5b69ca" />
+            )}
           </div>
 
-          <p className="common_deletemodal_confirmdeletetext">
-            Acknowledge Lead
+          <p
+            style={{
+              margin: 0,
+              fontSize: "17px",
+              fontWeight: 600,
+              color: "#0f172a",
+            }}
+          >
+            {acknowledgeLeadItem?.assigned_to == null
+              ? "Pick Open Lead"
+              : "Acknowledge Lead"}
           </p>
 
-          <p className="common_deletemodal_text">
-            Are you sure you want to acknowledge this lead?
+          <p
+            style={{
+              margin: "6px 0 0",
+              fontSize: "13px",
+              color: "#64748b",
+              lineHeight: 1.5,
+            }}
+          >
+            {acknowledgeLeadItem?.assigned_to == null
+              ? "Are you sure you want to pick this open lead?"
+              : "Are you sure you want to acknowledge this lead?"}
           </p>
 
-          <div className="common_deletemodal_footerContainer">
+          {acknowledgeLeadItem?.name && (
+            <div
+              style={{
+                marginTop: "12px",
+                padding: "6px 14px",
+                borderRadius: "8px",
+                backgroundColor: "#f8fafc",
+                border: "1px solid #e2e8f0",
+                fontSize: "12.5px",
+                fontWeight: 600,
+                color: "#334155",
+              }}
+            >
+              {acknowledgeLeadItem.name}
+              {acknowledgeLeadItem.course
+                ? ` • ${acknowledgeLeadItem.course}`
+                : ""}
+            </div>
+          )}
+
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "center",
+              gap: "10px",
+              marginTop: "22px",
+              width: "100%",
+            }}
+          >
             <Button
-              className="common_deletemodal_cancelbutton"
               onClick={() => {
                 setIsOpenAcknowledgeModal(false);
                 setAcknowledgeLeadItem(null);
               }}
+              disabled={buttonLoading}
+              style={{
+                height: "36px",
+                minWidth: "96px",
+                borderRadius: "8px",
+                borderColor: "#cbd5e1",
+                color: "#475569",
+                fontWeight: 500,
+              }}
             >
-              No
+              Cancel
             </Button>
-            {buttonLoading ? (
-              <Button
-                className="common_deletemodal_loading_deletebutton"
-                style={{ backgroundColor: "#5b69ca", borderColor: "#5b69ca" }}
-                type="primary"
-              >
-                <CommonSpinner />
-              </Button>
-            ) : (
-              <Button
-                className="common_deletemodal_deletebutton"
-                style={{
-                  backgroundColor: "#5b69ca",
-                  borderColor: "#5b69ca",
-                  color: "#fff",
-                }}
-                onClick={handleAcknowledgeLead}
-                type="primary"
-              >
-                Yes
-              </Button>
-            )}
+            <Button
+              type="primary"
+              loading={buttonLoading}
+              onClick={handleAcknowledgeLead}
+              style={{
+                height: "36px",
+                minWidth: "120px",
+                borderRadius: "8px",
+                backgroundColor: "#5b69ca",
+                borderColor: "#5b69ca",
+                color: "#ffffff",
+                fontWeight: 600,
+                boxShadow: "0 2px 8px rgba(91, 105, 202, 0.28)",
+              }}
+            >
+              {acknowledgeLeadItem?.assigned_to == null
+                ? "Yes, Pick Lead"
+                : "Yes, Acknowledge"}
+            </Button>
           </div>
         </div>
       </Modal>
 
       {/* assign lead modal */}
       <Modal
-        title="Assign Leads"
+        title={
+          isActualLead
+            ? actualLeadItem?.assigned_to == null
+              ? "Assign Open Lead"
+              : "Re-Assign Lead"
+            : "Assign Leads"
+        }
         open={isOpenAssignModal}
         onCancel={() => {
           setIsOpenAssignModal(false);
           setAssignId(null);
           setAssignIdError("");
+          setModalAssignRegionError("");
+          setModalAssignBranchError("");
           setActualLeadItem(null);
           setIsActualLead(false);
         }}
@@ -1745,6 +2164,10 @@ export default function AssignLeads({
               setIsOpenAssignModal(false);
               setAssignId(null);
               setAssignIdError("");
+              setModalAssignRegionError("");
+              setModalAssignBranchError("");
+              setActualLeadItem(null);
+              setIsActualLead(false);
             }}
             className="leads_coursemodal_cancelbutton"
           >
@@ -1766,16 +2189,80 @@ export default function AssignLeads({
               onClick={handleAssignLead}
               className="leads_coursemodal_createbutton"
             >
-              Assign
+              {isActualLead && actualLeadItem?.assigned_to != null
+                ? "Re-Assign"
+                : "Assign"}
             </Button>
           ),
         ]}
-        width="35%"
+        width={440}
       >
-        <div style={{ marginTop: "20px", marginBottom: "20px" }}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "20px",
+            marginTop: "18px",
+            marginBottom: "10px",
+          }}
+        >
           <CommonSelectField
-            label="Assign To"
+            label="Region"
+            required={true}
+            value={modalAssignRegionId}
+            options={regionOptions}
+            error={modalAssignRegionError}
+            height="36px"
+            labelFontSize="12px"
+            labelMarginTop="0px"
+            onChange={(e) => {
+              const val = e.target.value;
+              setModalAssignRegionId(val);
+              setModalAssignBranchId(null);
+              setAssignId(isActualLead ? "OPEN" : null);
+              setModalAssignRegionError(selectValidator(val));
+              setModalAssignBranchError("");
+              setAssignIdError("");
+              setAllUsersList(
+                isActualLead ? [{ id: "OPEN", name: "Open" }] : [],
+              );
+              setModalAssignRegionManager({ id: null });
+              setModalAssignBranchManager({ id: null });
+              loadModalAssignBranches(val, true, isActualLead);
+            }}
+          />
+
+          <CommonSelectField
+            label="Branch"
+            required={true}
+            value={modalAssignBranchId}
+            options={modalAssignBranchOptions}
+            error={modalAssignBranchError}
+            height="36px"
+            labelFontSize="12px"
+            labelMarginTop="0px"
+            disabled={!modalAssignRegionId || modalAssignRegionId == 3}
+            onChange={(e) => {
+              const val = e.target.value;
+              setModalAssignBranchId(val);
+              setAssignId(isActualLead ? "OPEN" : null);
+              setModalAssignBranchError(selectValidator(val));
+              setAssignIdError("");
+              getUsersData(modalAssignRegionId, val, isActualLead);
+              loadModalAssignBranchManagers(val);
+            }}
+          />
+
+          <CommonSelectField
+            label={
+              modalAssignUsersLoading ? "Assign To (Loading...)" : "Assign To"
+            }
+            required={true}
             options={allUsersList}
+            disabled={!modalAssignBranchId || modalAssignUsersLoading}
+            height="36px"
+            labelFontSize="12px"
+            labelMarginTop="0px"
             onChange={(e) => {
               setAssignId(e.target.value);
               setAssignIdError(selectValidator(e.target.value));

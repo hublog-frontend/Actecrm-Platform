@@ -18,9 +18,11 @@ import { FiFilter } from "react-icons/fi";
 import {
   assignLiveLead,
   getAllDownlineUsers,
+  getBranches,
   getLiveLeads,
   getTableColumns,
   getUsers,
+  getUsersByTheirRole,
   liveLeadManualAssign,
   moveLiveLeadToJunk,
   updateTableColumns,
@@ -103,10 +105,15 @@ export default function LiveLead({
   const [allDownliners, setAllDownliners] = useState([]);
   const [pickLoadingRow, setPickLoadingRow] = useState(null);
   //assign lead
+  const regionOptions = useSelector((state) => state.globalregionslist || []);
   const [isOpenAssignModal, setIsOpenAssignModal] = useState(false);
   const [allUsersList, setAllUsersList] = useState([]);
   const [assignId, setAssignId] = useState(null);
   const [assignIdError, setAssignIdError] = useState("");
+  const [assignRegionId, setAssignRegionId] = useState(null);
+  const [assignBranchId, setAssignBranchId] = useState(null);
+  const [assignBranchOptions, setAssignBranchOptions] = useState([]);
+  const [assignUsersLoading, setAssignUsersLoading] = useState(false);
   //junk usestates
   const [isOpenJunkModal, setIsOpenJunkModal] = useState(false);
   const [junkComments, setJunkComments] = useState("");
@@ -1156,19 +1163,90 @@ export default function LiveLead({
     }
   };
 
-  const getUsersData = async () => {
-    const payload = {
-      page: 1,
-      limit: 1000,
-    };
+  const getUsersData = async (regId = null, brId = null) => {
+    setAssignUsersLoading(true);
     try {
-      const response = await getUsers(payload);
-      console.log("users response", response);
-      setAllUsersList(response?.data?.data?.data || []);
+      const response = await getUsersByTheirRole({
+        ...(regId ? { region_id: regId } : {}),
+        ...(brId ? { branch_id: brId } : {}),
+        roles: [2],
+      });
+      const users = response?.data?.data || [];
+      setAllUsersList(
+        users.map((u) => ({
+          id: u.user_id,
+          name: `${u.view_user_id ? `${u.view_user_id} - ` : ""}${u.user_name}`,
+        })),
+      );
     } catch (error) {
       setAllUsersList([]);
       console.log("get all users error", error);
+    } finally {
+      setAssignUsersLoading(false);
     }
+  };
+
+  const loadAssignBranches = async (regId, autoSelectVirtual = true) => {
+    if (!regId) {
+      setAssignBranchOptions([]);
+      return;
+    }
+    try {
+      const res = await getBranches({ region_id: regId });
+      const branch_data = res?.data?.result || res?.data?.data || [];
+      if (branch_data.length >= 1) {
+        if (regId == 1 || regId == 2) {
+          const reordered = [
+            ...branch_data.filter((item) => item.name !== "Online"),
+            ...branch_data.filter((item) => item.name === "Online"),
+          ];
+          setAssignBranchOptions(reordered);
+        } else {
+          setAssignBranchOptions(branch_data);
+          if (regId == 3 && autoSelectVirtual) {
+            const virtualBranchId = branch_data[0]?.id || null;
+            setAssignBranchId(virtualBranchId);
+            if (virtualBranchId) {
+              getUsersData(regId, virtualBranchId);
+            }
+          }
+        }
+      } else {
+        setAssignBranchOptions([]);
+      }
+    } catch (err) {
+      console.log("loadAssignBranches error", err);
+      setAssignBranchOptions([]);
+    }
+  };
+
+  const openAssignModal = async () => {
+    setAssignId(null);
+    setAssignIdError("");
+    setIsOpenAssignModal(true);
+    try {
+      const loginUser = JSON.parse(
+        localStorage.getItem("loginUserDetails") || "{}",
+      );
+      if (loginUser?.view_user_id) {
+        const res = await getUsers({ keyword: loginUser.view_user_id });
+        const fullUser = res?.data?.data?.data?.[0];
+        if (fullUser) {
+          const regId = fullUser.region_id || null;
+          const brId = fullUser.branch_id || null;
+          setAssignRegionId(regId);
+          setAssignBranchId(brId);
+          if (regId) {
+            await loadAssignBranches(regId, !brId);
+          }
+          getUsersData(regId, brId);
+          return;
+        }
+      }
+    } catch (err) {
+      console.log("openAssignModal error", err);
+    }
+    getUsersData();
   };
 
   const handleSelectedRow = (row) => {
@@ -1406,12 +1484,7 @@ export default function LiveLead({
                 {permissions.includes("Assign Lead") && (
                   <button
                     className="leadmanager_addleadbutton"
-                    onClick={() => {
-                      setIsOpenAssignModal(true);
-                      if (allUsersList.length === 0) {
-                        getUsersData();
-                      }
-                    }}
+                    onClick={openAssignModal}
                   >
                     Assign Lead
                   </button>
@@ -1977,10 +2050,55 @@ export default function LiveLead({
         ]}
         width="35%"
       >
-        <div style={{ marginTop: "20px", marginBottom: "20px" }}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "18px",
+            marginTop: "20px",
+            marginBottom: "20px",
+          }}
+        >
           <CommonSelectField
-            label="Assign To"
+            label="Region"
+            options={regionOptions}
+            value={assignRegionId}
+            disableClearable={false}
+            onChange={(e) => {
+              const val = e.target.value;
+              setAssignRegionId(val);
+              setAssignBranchId(null);
+              setAssignId(null);
+              setAssignIdError("");
+              if (val) {
+                loadAssignBranches(val);
+                if (val != 3) {
+                  getUsersData(val, null);
+                }
+              } else {
+                setAssignBranchOptions([]);
+                getUsersData();
+              }
+            }}
+          />
+          <CommonSelectField
+            label="Branch"
+            options={assignBranchOptions}
+            value={assignBranchId}
+            disableClearable={false}
+            disabled={!assignRegionId || assignRegionId == 3}
+            onChange={(e) => {
+              const val = e.target.value;
+              setAssignBranchId(val);
+              setAssignId(null);
+              setAssignIdError("");
+              getUsersData(assignRegionId, val);
+            }}
+          />
+          <CommonSelectField
+            label={assignUsersLoading ? "Assign To (Loading...)" : "Assign To"}
             options={allUsersList}
+            disabled={assignUsersLoading}
             onChange={(e) => {
               setAssignId(e.target.value);
               setAssignIdError(selectValidator(e.target.value));

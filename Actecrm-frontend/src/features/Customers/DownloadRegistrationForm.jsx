@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 import { Button, Modal, Row, Col, Skeleton } from "antd";
-import { LuDownload } from "react-icons/lu";
+import { DownloadOutlined } from "@ant-design/icons";
 import CommonSpinner from "../Common/CommonSpinner";
 import Logo from "../../assets/acte-logo.png";
 import DefaultProfileImage from "../../assets/customer_default_icon.png";

@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 import { Button } from "antd";
-import { LuDownload } from "react-icons/lu";
+import { DownloadOutlined } from "@ant-design/icons";
 import CommonSpinner from "./CommonSpinner";
 import "./commonstyles.css";
 
@@ -101,7 +101,7 @@ export default function CommonCertificateViewer({
           </Button>
         ) : (
           <Button type="primary" style={{ width: 160 }} onClick={generatePDF}>
-            <LuDownload size={16} /> Download PDF
+            <DownloadOutlined size={16} /> Download PDF
           </Button>
         )}
       </div>

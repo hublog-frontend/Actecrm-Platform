@@ -58,3 +58,81 @@
   align-items: center;
   gap: 4px;
 }
+
+/* Global Download Button Styling */
+.customer_download_button,
+.dashboard_download_button,
+.saleperformance_download_button,
+.reports_download_button,
+.bulksearch_download_button {
+  background-color: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #475569 !important;
+  height: 33px !important;
+  width: 34px !important;
+  min-width: 34px !important;
+  padding: 0 !important;
+  border-radius: 8px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+  transition: all 0.2s ease !important;
+  cursor: pointer;
+}
+
+.customer_download_button .download_icon,
+.dashboard_download_button .download_icon,
+.saleperformance_download_button .download_icon,
+.reports_download_button .download_icon,
+.bulksearch_download_button .download_icon,
+.customer_download_button svg,
+.dashboard_download_button svg,
+.saleperformance_download_button svg,
+.reports_download_button svg,
+.bulksearch_download_button svg {
+  color: #5b69ca !important;
+  font-size: 15px !important;
+  transition: color 0.2s ease, transform 0.2s ease !important;
+}
+
+.customer_download_button:hover,
+.dashboard_download_button:hover,
+.saleperformance_download_button:hover,
+.reports_download_button:hover,
+.bulksearch_download_button:hover {
+  background-color: #eef2ff !important;
+  border-color: #5b69ca !important;
+  color: #5b69ca !important;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(91, 105, 202, 0.18) !important;
+}
+
+.customer_download_button:hover .download_icon,
+.dashboard_download_button:hover .download_icon,
+.saleperformance_download_button:hover .download_icon,
+.reports_download_button:hover .download_icon,
+.bulksearch_download_button:hover .download_icon,
+.customer_download_button:hover svg,
+.dashboard_download_button:hover svg,
+.saleperformance_download_button:hover svg,
+.reports_download_button:hover svg,
+.bulksearch_download_button:hover svg {
+  color: #5b69ca !important;
+}
+
+.customer_loading_download_button,
+.dashboard_loading_download_button {
+  background-color: #eef2ff !important;
+  border: 1px solid #c7d2fe !important;
+  height: 33px !important;
+  width: 34px !important;
+  min-width: 34px !important;
+  padding: 0 !important;
+  border-radius: 8px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  opacity: 0.75 !important;
+  cursor: default !important;
+}

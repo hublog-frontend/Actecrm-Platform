@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
+import { DownloadOutlined } from "@ant-design/icons";
 import { Row, Col, Tooltip, Button, Spin } from "antd";
 import CommonSelectField from "../Common/CommonSelectField";
 import {
-  DownloadOutlined,
   RedoOutlined,
   InfoCircleOutlined,
 } from "@ant-design/icons";
