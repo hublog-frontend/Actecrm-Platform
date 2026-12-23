@@ -4,11 +4,70 @@ const { CONSTANT_STATUS } = require("../constants/constant");
 
 const leadBucketCountsCache = new Map();
 const openLeadsCountsCache = new Map();
+const leadBranchCountsCache = new Map();
+
+// Lightweight 5-minute cache for static region + branch metadata (~15 rows)
+const BRANCH_CATALOG_TTL_MS = 5 * 60 * 1000;
+let branchCatalogCache = { data: null, expiresAt: 0 };
+
+const getBranchCatalog = async () => {
+  const now = Date.now();
+  if (branchCatalogCache.data && now < branchCatalogCache.expiresAt) {
+    return branchCatalogCache.data;
+  }
+  const [rows] = await pool.query(
+    `SELECT
+       r.id AS region_id,
+       r.name AS region_name,
+       b.id AS branch_id,
+       b.name AS branch_name,
+       b.is_active
+     FROM branches AS b
+     INNER JOIN region AS r ON r.id = b.region_id
+     ORDER BY r.id ASC, b.id ASC`,
+  );
+  branchCatalogCache = {
+    data: rows || [],
+    expiresAt: now + BRANCH_CATALOG_TTL_MS,
+  };
+  return branchCatalogCache.data;
+};
+
+const buildBranchCounts = (branchCatalog, branchCountMap, region_id) => {
+  const filterRegionId = region_id ? Number(region_id) : null;
+  const regionBranchMap = {};
+  (branchCatalog || []).forEach((b) => {
+    const bId = Number(b.branch_id);
+    const rId = Number(b.region_id);
+    const branchCount = branchCountMap.get(bId) || 0;
+
+    if (Number(b.is_active) !== 1 && branchCount === 0) return;
+
+    if (!regionBranchMap[rId]) {
+      regionBranchMap[rId] = {
+        region_id: b.region_id,
+        region_name: b.region_name,
+        total_count: 0,
+        branches: [],
+      };
+    }
+    regionBranchMap[rId].total_count += branchCount;
+    if (filterRegionId === null || rId === filterRegionId) {
+      regionBranchMap[rId].branches.push({
+        branch_id: b.branch_id,
+        branch_name: b.branch_name,
+        count: branchCount,
+      });
+    }
+  });
+  return Object.values(regionBranchMap);
+};
 
 const LeadModel = {
   clearLeadCache: () => {
     leadBucketCountsCache.clear();
     openLeadsCountsCache.clear();
+    leadBranchCountsCache.clear();
   },
 
   getLeadType: async () => {
@@ -3027,34 +3086,29 @@ const LeadModel = {
       // REGION / TRAINING FILTER
       // =========================================================
 
-      // TEMPORARILY DISABLED:
-      // Previously, Online users could see Online/Corporate leads,
-      // while Chennai and Bangalore users could see Classroom leads.
-      // Now, all users can view all training types.
+      if (prefix === CONSTANT_STATUS.ONLINE) {
+        const onlineCondition = `
+        (
+          LOWER(wl.training) LIKE '%online%'
+          OR LOWER(wl.training) LIKE '%corporate%'
+        )
+      `;
 
-      // if (prefix === CONSTANT_STATUS.ONLINE) {
-      //   const onlineCondition = `
-      //   (
-      //     LOWER(wl.training) LIKE '%online%'
-      //     OR LOWER(wl.training) LIKE '%corporate%'
-      //   )
-      // `;
+        getQuery += ` AND ${onlineCondition}`;
+        bucketCountQuery += ` AND ${onlineCondition}`;
+      }
 
-      //   getQuery += ` AND ${onlineCondition}`;
-      //   bucketCountQuery += ` AND ${onlineCondition}`;
-      // }
+      if (
+        prefix === CONSTANT_STATUS.BANGALORE ||
+        prefix === CONSTANT_STATUS.CHENNAI
+      ) {
+        const classroomCondition = `
+        LOWER(wl.training) LIKE '%class%'
+      `;
 
-      // if (
-      //   prefix === CONSTANT_STATUS.BANGALORE ||
-      //   prefix === CONSTANT_STATUS.CHENNAI
-      // ) {
-      //   const classroomCondition = `
-      //   LOWER(wl.training) LIKE '%class%'
-      // `;
-
-      //   getQuery += ` AND ${classroomCondition}`;
-      //   bucketCountQuery += ` AND ${classroomCondition}`;
-      // }
+        getQuery += ` AND ${classroomCondition}`;
+        bucketCountQuery += ` AND ${classroomCondition}`;
+      }
 
       // =========================================================
       // PAGINATION
@@ -4435,9 +4489,14 @@ const LeadModel = {
       const appendCommonFilters = (
         whereParts,
         params,
-        { includeUser, includeDomain, userConditionOverride } = {},
+        {
+          includeUser,
+          includeDomain,
+          includeRegionBranch = true,
+          userConditionOverride,
+        } = {},
       ) => {
-        if (region) {
+        if (includeRegionBranch && region) {
           whereParts.push(` AND aur.id = ?`);
           params.push(region);
         }
@@ -4445,7 +4504,7 @@ const LeadModel = {
           whereParts.push(` AND l.preferred_mode = ?`);
           params.push(preferred_mode);
         }
-        if (branch) {
+        if (includeRegionBranch && branch) {
           whereParts.push(` AND aub.id = ?`);
           params.push(branch);
         }
@@ -4966,6 +5025,38 @@ const LeadModel = {
         });
         openSql += `\n${openWhere.join("")}`;
 
+        // Query 4: Region-wise branch counts (matches hub_leads / chennai_leads / bangalore_leads scope; unaffected by region/branch filter)
+        const branchCountsParams = [];
+        const branchCountsInnerWhere = [
+          `WHERE 1 = 1`,
+          ` AND (l.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%' OR l.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%' OR l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%')`,
+        ];
+        if (hasDateRange) {
+          branchCountsInnerWhere.push(
+            ` AND l.created_date >= ? AND l.created_date < DATE_ADD(?, INTERVAL 1 DAY)`,
+          );
+          branchCountsParams.push(start_date, end_date);
+        }
+        appendCommonFilters(branchCountsInnerWhere, branchCountsParams, {
+          includeUser: filterUsersOnBucket,
+          includeDomain: false,
+          includeRegionBranch: false,
+          userConditionOverride: hasUserArray
+            ? ` AND l.assigned_to IN (${userPlaceholders}) AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`
+            : hasSingleUser
+              ? ` AND l.assigned_to = ? AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`
+              : "",
+        });
+
+        const branchCountsSql = `SELECT
+          au.branch_id AS user_branch_id,
+          COUNT(*) AS lead_count
+        FROM lead_master AS l
+        LEFT JOIN users AS au ON au.user_id = l.assigned_to
+        ${needsCourseJoin ? getCourseJoin(true) : ""}
+        ${branchCountsInnerWhere.join("")}
+        GROUP BY au.branch_id`;
+
         return {
           createdSql,
           createdParams,
@@ -4973,6 +5064,8 @@ const LeadModel = {
           followupParams,
           openSql,
           openParams,
+          branchCountsSql,
+          branchCountsParams,
         };
       };
 
@@ -4997,15 +5090,18 @@ const LeadModel = {
 
       let bucketCountResult;
       let openLeadsCountResult;
+      let branchCountsResult;
       let countResult;
       let idRows;
 
       if (
         leadBucketCountsCache.has(cacheKey) &&
-        openLeadsCountsCache.has(cacheKey)
+        openLeadsCountsCache.has(cacheKey) &&
+        leadBranchCountsCache.has(cacheKey)
       ) {
         bucketCountResult = leadBucketCountsCache.get(cacheKey);
         openLeadsCountResult = openLeadsCountsCache.get(cacheKey);
+        branchCountsResult = leadBranchCountsCache.get(cacheKey);
 
         const [countRes, idsRes] = await Promise.all([
           pool.query(countSql, countParams),
@@ -5021,16 +5117,27 @@ const LeadModel = {
           followupParams,
           openSql,
           openParams,
+          branchCountsSql,
+          branchCountsParams,
         } = buildBucketCountQueries();
 
-        const [countRes, idsRes, createdRes, followupRes, openRes] =
-          await Promise.all([
-            pool.query(countSql, countParams),
-            pool.query(idsSql, idParams),
-            pool.query(createdSql, createdParams),
-            pool.query(followupSql, followupParams),
-            pool.query(openSql, openParams),
-          ]);
+        const [
+          countRes,
+          idsRes,
+          createdRes,
+          followupRes,
+          openRes,
+          branchCountsRes,
+          branchCatalog,
+        ] = await Promise.all([
+          pool.query(countSql, countParams),
+          pool.query(idsSql, idParams),
+          pool.query(createdSql, createdParams),
+          pool.query(followupSql, followupParams),
+          pool.query(openSql, openParams),
+          pool.query(branchCountsSql, branchCountsParams),
+          getBranchCatalog(),
+        ]);
 
         countResult = countRes[0];
         idRows = idsRes[0];
@@ -5042,8 +5149,25 @@ const LeadModel = {
         ];
         openLeadsCountResult = openRes[0];
 
+        const branchCountMap = new Map();
+        (branchCountsRes[0] || []).forEach((row) => {
+          if (row.user_branch_id != null) {
+            branchCountMap.set(
+              Number(row.user_branch_id),
+              (branchCountMap.get(Number(row.user_branch_id)) || 0) +
+                Number(row.lead_count || 0),
+            );
+          }
+        });
+        branchCountsResult = buildBranchCounts(
+          branchCatalog,
+          branchCountMap,
+          region,
+        );
+
         leadBucketCountsCache.set(cacheKey, bucketCountResult);
         openLeadsCountsCache.set(cacheKey, openLeadsCountResult);
+        leadBranchCountsCache.set(cacheKey, branchCountsResult);
       }
 
       const result = await fetchFullLeadDetails(idRows.map((r) => r.id));
@@ -5066,6 +5190,7 @@ const LeadModel = {
           joinings: parseInt(bucketCountResult[0]?.joinings || 0),
           open_leads: parseInt(openLeadsCountResult[0]?.open_leads || 0),
         },
+        branch_counts: branchCountsResult,
         valid_lead_actions: {
           validated: parseInt(bucketCountResult[0]?.validated_leads || 0),
           need_screening: parseInt(bucketCountResult[0]?.need_screening || 0),
