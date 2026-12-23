@@ -315,7 +315,8 @@ const AdmissionModel = {
           ? classroomMode
           : total_count;
 
-      // Always include all regions & branches in branch_counts (unaffected by region_id / branch_id filter)
+      // When region_id is passed, show only that region & all its branches;
+      // when region_id is not passed (even if branch_id is passed), show all regions & branches.
       const regionBranchMap = {};
 
       branchCatalog.forEach((b) => {
@@ -324,6 +325,7 @@ const AdmissionModel = {
         const branchCount = branchCountMap.get(bId) || 0;
 
         if (Number(b.is_active) !== 1 && branchCount === 0) return;
+        if (filterRegionId !== null && rId !== filterRegionId) return;
 
         if (!regionBranchMap[rId]) {
           regionBranchMap[rId] = {
