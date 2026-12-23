@@ -38,36 +38,26 @@ const AdmissionModel = {
     branch_id,
   ) => {
     try {
-      const commonParams = [];
-      let commonWhere = "";
+      const baseParams = [];
+      let baseWhere = "";
 
       // Handle user_ids parameter
       if (user_ids && Array.isArray(user_ids) && user_ids.length > 0) {
         const placeholders = user_ids.map(() => "?").join(", ");
-        commonWhere += ` AND lm.assigned_to IN (${placeholders})`;
-        commonParams.push(...user_ids);
+        baseWhere += ` AND lm.assigned_to IN (${placeholders})`;
+        baseParams.push(...user_ids);
       }
 
       // SARGable date range filter (logically identical to COALESCE(c.date_of_joining, c.created_date))
       if (from_date && to_date) {
-        commonWhere += ` AND ((c.date_of_joining IS NOT NULL AND c.date_of_joining >= ? AND c.date_of_joining < DATE_ADD(?, INTERVAL 1 DAY)) OR (c.date_of_joining IS NULL AND c.created_date >= ? AND c.created_date < DATE_ADD(?, INTERVAL 1 DAY)))`;
-        commonParams.push(from_date, to_date, from_date, to_date);
-      }
-
-      if (region_id) {
-        commonWhere += ` AND r.id = ?`;
-        commonParams.push(region_id);
-      }
-
-      if (branch_id) {
-        commonWhere += ` AND b.id = ?`;
-        commonParams.push(branch_id);
+        baseWhere += ` AND ((c.date_of_joining IS NOT NULL AND c.date_of_joining >= ? AND c.date_of_joining < DATE_ADD(?, INTERVAL 1 DAY)) OR (c.date_of_joining IS NULL AND c.created_date >= ? AND c.created_date < DATE_ADD(?, INTERVAL 1 DAY)))`;
+        baseParams.push(from_date, to_date, from_date, to_date);
       }
 
       if (search_filter) {
-        commonWhere += ` AND (c.name LIKE ? OR c.phone LIKE ? OR c.email LIKE ? OR t.name LIKE ? OR c.student_id LIKE ?)`;
+        baseWhere += ` AND (c.name LIKE ? OR c.phone LIKE ? OR c.email LIKE ? OR t.name LIKE ? OR c.student_id LIKE ?)`;
         const searchLike = `%${search_filter}%`;
-        commonParams.push(
+        baseParams.push(
           searchLike,
           searchLike,
           searchLike,
@@ -76,14 +66,23 @@ const AdmissionModel = {
         );
       }
 
+      const idParams = [...baseParams];
+      let idWhere = baseWhere;
+
+      if (region_id) {
+        idWhere += ` AND r.id = ?`;
+        idParams.push(region_id);
+      }
+
+      if (branch_id) {
+        idWhere += ` AND b.id = ?`;
+        idParams.push(branch_id);
+      }
+
       const needsBranchJoin = Boolean(region_id || branch_id);
       const branchJoins = needsBranchJoin
         ? `LEFT JOIN users AS su ON su.user_id = lm.assigned_to
            LEFT JOIN branches AS b ON su.branch_id = b.id
-           LEFT JOIN region AS r ON b.region_id = r.id`
-        : "";
-      const summaryBranchJoins = needsBranchJoin
-        ? `LEFT JOIN branches AS b ON su.branch_id = b.id
            LEFT JOIN region AS r ON b.region_id = r.id`
         : "";
 
@@ -111,11 +110,11 @@ const AdmissionModel = {
                        INNER JOIN lead_master AS lm ON lm.id = c.lead_id
                        ${branchJoins}
                        ${bucketJoin}
-                       WHERE 1 = 1 ${bucketWhere} ${commonWhere}
+                       WHERE 1 = 1 ${bucketWhere} ${idWhere}
                        ORDER BY COALESCE(c.date_of_joining, c.created_date) DESC, c.id DESC
                        LIMIT ? OFFSET ?`;
 
-      // Phase 1B: Single-pass combined count + mode + region + branch summary (replaces 2 separate scans)
+      // Phase 1B: Single-pass combined summary (grouped by branch so branch_counts always shows all regions/branches while filtered totals still respect region_id/branch_id)
       const cmCondition = isOnlineBucket
         ? ` AND cm.name = 'Online'`
         : isClassroomBucket
@@ -124,6 +123,7 @@ const AdmissionModel = {
 
       const combinedSummaryQuery = `SELECT
                                       su.branch_id AS user_branch_id,
+                                      b.region_id AS user_region_id,
                                       COUNT(c.id) AS total_count,
                                       SUM(CASE WHEN cm.name = 'Online' THEN 1 ELSE 0 END) AS online_mode,
                                       SUM(CASE WHEN cm.name = 'Classroom' THEN 1 ELSE 0 END) AS classroom_mode,
@@ -145,14 +145,14 @@ const AdmissionModel = {
                                     INNER JOIN technologies AS t ON t.id = c.enrolled_course
                                     INNER JOIN lead_master AS lm ON lm.id = c.lead_id
                                     LEFT JOIN users AS su ON su.user_id = lm.assigned_to
-                                    ${summaryBranchJoins}
+                                    LEFT JOIN branches AS b ON su.branch_id = b.id
                                     LEFT JOIN class_mode AS cm ON c.mode_of_class = cm.id
-                                    WHERE 1 = 1 ${commonWhere}
-                                    GROUP BY su.branch_id`;
+                                    WHERE 1 = 1 ${baseWhere}
+                                    GROUP BY su.branch_id, b.region_id`;
 
       const [[idRows], [summaryRows], branchCatalog] = await Promise.all([
-        pool.query(idQuery, [...commonParams, limitNumber, offset]),
-        pool.query(combinedSummaryQuery, commonParams),
+        pool.query(idQuery, [...idParams, limitNumber, offset]),
+        pool.query(combinedSummaryQuery, baseParams),
         getBranchCatalog(),
       ]);
 
@@ -269,7 +269,7 @@ const AdmissionModel = {
         }));
       }
 
-      // Roll up mode, region & per-branch counts from the single summary pass
+      // Roll up filtered mode/region totals + unfiltered per-branch counts from the single summary pass
       let total_count = 0;
       let onlineMode = 0;
       let classroomMode = 0;
@@ -277,19 +277,35 @@ const AdmissionModel = {
       let bangalore = 0;
       let hub = 0;
       const branchCountMap = new Map();
+      const filterRegionId = region_id ? Number(region_id) : null;
+      const filterBranchId = branch_id ? Number(branch_id) : null;
 
       (summaryRows || []).forEach((row) => {
-        total_count += Number(row.total_count || 0);
-        onlineMode += Number(row.online_mode || 0);
-        classroomMode += Number(row.classroom_mode || 0);
-        chennai += Number(row.chennai_region || 0);
-        bangalore += Number(row.bangalore_region || 0);
-        hub += Number(row.hub_region || 0);
-        if (row.user_branch_id != null) {
+        const rowBranchId =
+          row.user_branch_id != null ? Number(row.user_branch_id) : null;
+        const rowRegionId =
+          row.user_region_id != null ? Number(row.user_region_id) : null;
+
+        if (rowBranchId !== null) {
           branchCountMap.set(
-            Number(row.user_branch_id),
-            Number(row.region_branch_count || 0),
+            rowBranchId,
+            (branchCountMap.get(rowBranchId) || 0) +
+              Number(row.region_branch_count || 0),
           );
+        }
+
+        const matchesRegion =
+          filterRegionId === null || rowRegionId === filterRegionId;
+        const matchesBranch =
+          filterBranchId === null || rowBranchId === filterBranchId;
+
+        if (matchesRegion && matchesBranch) {
+          total_count += Number(row.total_count || 0);
+          onlineMode += Number(row.online_mode || 0);
+          classroomMode += Number(row.classroom_mode || 0);
+          chennai += Number(row.chennai_region || 0);
+          bangalore += Number(row.bangalore_region || 0);
+          hub += Number(row.hub_region || 0);
         }
       });
 
@@ -299,10 +315,8 @@ const AdmissionModel = {
           ? classroomMode
           : total_count;
 
-      // Group branch-wise counts under each region using cached catalog
+      // Always include all regions & branches in branch_counts (unaffected by region_id / branch_id filter)
       const regionBranchMap = {};
-      const filterRegionId = region_id ? Number(region_id) : null;
-      const filterBranchId = branch_id ? Number(branch_id) : null;
 
       branchCatalog.forEach((b) => {
         const bId = Number(b.branch_id);
@@ -310,8 +324,6 @@ const AdmissionModel = {
         const branchCount = branchCountMap.get(bId) || 0;
 
         if (Number(b.is_active) !== 1 && branchCount === 0) return;
-        if (filterRegionId !== null && rId !== filterRegionId) return;
-        if (filterBranchId !== null && bId !== filterBranchId) return;
 
         if (!regionBranchMap[rId]) {
           regionBranchMap[rId] = {
