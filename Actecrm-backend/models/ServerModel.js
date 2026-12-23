@@ -3,6 +3,63 @@ const nodemailer = require("nodemailer");
 const { CONSTANT_STATUS } = require("../constants/constant");
 const EmailModel = require("./EmailModel");
 
+// Lightweight 5-minute cache for static region + branch metadata (~15 rows)
+const BRANCH_CATALOG_TTL_MS = 5 * 60 * 1000;
+let branchCatalogCache = { data: null, expiresAt: 0 };
+
+const getBranchCatalog = async () => {
+  const now = Date.now();
+  if (branchCatalogCache.data && now < branchCatalogCache.expiresAt) {
+    return branchCatalogCache.data;
+  }
+  const [rows] = await pool.query(
+    `SELECT
+       r.id AS region_id,
+       r.name AS region_name,
+       b.id AS branch_id,
+       b.name AS branch_name,
+       b.is_active
+     FROM branches AS b
+     INNER JOIN region AS r ON r.id = b.region_id
+     ORDER BY r.id ASC, b.id ASC`,
+  );
+  branchCatalogCache = {
+    data: rows || [],
+    expiresAt: now + BRANCH_CATALOG_TTL_MS,
+  };
+  return branchCatalogCache.data;
+};
+
+const buildBranchCounts = (branchCatalog, branchCountMap, region_id) => {
+  const filterRegionId = region_id ? Number(region_id) : null;
+  const regionBranchMap = {};
+  (branchCatalog || []).forEach((b) => {
+    const bId = Number(b.branch_id);
+    const rId = Number(b.region_id);
+    const branchCount = branchCountMap.get(bId) || 0;
+
+    if (Number(b.is_active) !== 1 && branchCount === 0) return;
+
+    if (!regionBranchMap[rId]) {
+      regionBranchMap[rId] = {
+        region_id: b.region_id,
+        region_name: b.region_name,
+        total_count: 0,
+        branches: [],
+      };
+    }
+    regionBranchMap[rId].total_count += branchCount;
+    if (filterRegionId === null || rId === filterRegionId) {
+      regionBranchMap[rId].branches.push({
+        branch_id: b.branch_id,
+        branch_name: b.branch_name,
+        count: branchCount,
+      });
+    }
+  });
+  return Object.values(regionBranchMap);
+};
+
 function formatToBackendIST(date = new Date()) {
   const istDate = new Date(
     date.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }),
@@ -139,6 +196,8 @@ const ServerModel = {
                       WHERE 1 = 1`;
 
       let regionquery = `SELECT
+                           u.branch_id AS user_branch_id,
+                           b.region_id AS user_region_id,
                            SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%' THEN 1 ELSE 0 END) AS chennai_region,
                             SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%'  THEN 1 ELSE 0 END) AS bangalore_region,
 SUM(
@@ -148,7 +207,17 @@ SUM(
     THEN 1
     ELSE 0
   END
-) AS hub_region                      FROM
+) AS hub_region,
+SUM(
+  CASE
+    WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%'
+      OR l.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%'
+      OR l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%'
+      OR l.assigned_to LIKE '%${CONSTANT_STATUS.DEV}%'
+    THEN 1
+    ELSE 0
+  END
+) AS region_branch_count                      FROM
                           server_master AS s
                       INNER JOIN customers AS c ON
                           c.id = s.customer_id
@@ -362,15 +431,11 @@ SUM(
       `;
         statusQuery += `  AND r.id = ?
       `;
-        regionquery += `  AND r.id = ?
-      `;
-
         statusQueryMini += `  AND r.id = ?
       `;
         queryParams.push(region_id);
         paginationParams.push(region_id);
         statusParams.push(region_id);
-        regionParams.push(region_id);
         statusParamsMini.push(region_id);
       }
 
@@ -382,14 +447,11 @@ SUM(
       `;
         statusQuery += `  AND b.id = ?
       `;
-        regionquery += `  AND b.id = ?
-      `;
         statusQueryMini += `  AND b.id = ?
       `;
         queryParams.push(branch_id);
         paginationParams.push(branch_id);
         statusParams.push(branch_id);
-        regionParams.push(branch_id);
         statusParamsMini.push(branch_id);
       }
 
@@ -467,11 +529,51 @@ SUM(
           });
         }
       }
-      const [regionResult] = await pool.query(regionquery, regionParams);
+      regionquery += ` GROUP BY u.branch_id, b.region_id`;
 
-      const chennai = regionResult[0]?.chennai_region || 0;
-      const bangalore = regionResult[0]?.bangalore_region || 0;
-      const hub = regionResult[0]?.hub_region || 0;
+      const [[regionResult], branchCatalog] = await Promise.all([
+        pool.query(regionquery, regionParams),
+        getBranchCatalog(),
+      ]);
+
+      let chennai = 0;
+      let bangalore = 0;
+      let hub = 0;
+      const branchCountMap = new Map();
+      const filterRegionId = region_id ? Number(region_id) : null;
+      const filterBranchId = branch_id ? Number(branch_id) : null;
+
+      (regionResult || []).forEach((row) => {
+        const rowBranchId =
+          row.user_branch_id != null ? Number(row.user_branch_id) : null;
+        const rowRegionId =
+          row.user_region_id != null ? Number(row.user_region_id) : null;
+
+        if (rowBranchId !== null) {
+          branchCountMap.set(
+            rowBranchId,
+            (branchCountMap.get(rowBranchId) || 0) +
+              Number(row.region_branch_count || 0),
+          );
+        }
+
+        const matchesRegion =
+          filterRegionId === null || rowRegionId === filterRegionId;
+        const matchesBranch =
+          filterBranchId === null || rowBranchId === filterBranchId;
+
+        if (matchesRegion && matchesBranch) {
+          chennai += Number(row.chennai_region || 0);
+          bangalore += Number(row.bangalore_region || 0);
+          hub += Number(row.hub_region || 0);
+        }
+      });
+
+      const branch_counts = buildBranchCounts(
+        branchCatalog,
+        branchCountMap,
+        region_id,
+      );
 
       // Optimize history query - only fetch relevant records
       if (result.length > 0) {
@@ -549,6 +651,7 @@ SUM(
             bangalore_region: bangalore,
             hub_region: hub,
           },
+          branch_counts,
         };
       } else {
         // No results case
@@ -575,6 +678,7 @@ SUM(
             bangalore_region: bangalore,
             hub_region: hub,
           },
+          branch_counts,
         };
       }
     } catch (error) {

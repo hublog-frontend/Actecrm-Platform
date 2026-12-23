@@ -2,6 +2,63 @@ const pool = require("../config/dbconfig");
 const CommonModel = require("../models/CommonModel");
 const { CONSTANT_STATUS } = require("../constants/constant");
 
+// Lightweight 5-minute cache for static region + branch metadata (~15 rows)
+const BRANCH_CATALOG_TTL_MS = 5 * 60 * 1000;
+let branchCatalogCache = { data: null, expiresAt: 0 };
+
+const getBranchCatalog = async () => {
+  const now = Date.now();
+  if (branchCatalogCache.data && now < branchCatalogCache.expiresAt) {
+    return branchCatalogCache.data;
+  }
+  const [rows] = await pool.query(
+    `SELECT
+       r.id AS region_id,
+       r.name AS region_name,
+       b.id AS branch_id,
+       b.name AS branch_name,
+       b.is_active
+     FROM branches AS b
+     INNER JOIN region AS r ON r.id = b.region_id
+     ORDER BY r.id ASC, b.id ASC`,
+  );
+  branchCatalogCache = {
+    data: rows || [],
+    expiresAt: now + BRANCH_CATALOG_TTL_MS,
+  };
+  return branchCatalogCache.data;
+};
+
+const buildBranchCounts = (branchCatalog, branchCountMap, region_id) => {
+  const filterRegionId = region_id ? Number(region_id) : null;
+  const regionBranchMap = {};
+  (branchCatalog || []).forEach((b) => {
+    const bId = Number(b.branch_id);
+    const rId = Number(b.region_id);
+    const branchCount = branchCountMap.get(bId) || 0;
+
+    if (Number(b.is_active) !== 1 && branchCount === 0) return;
+
+    if (!regionBranchMap[rId]) {
+      regionBranchMap[rId] = {
+        region_id: b.region_id,
+        region_name: b.region_name,
+        total_count: 0,
+        branches: [],
+      };
+    }
+    regionBranchMap[rId].total_count += branchCount;
+    if (filterRegionId === null || rId === filterRegionId) {
+      regionBranchMap[rId].branches.push({
+        branch_id: b.branch_id,
+        branch_name: b.branch_name,
+        count: branchCount,
+      });
+    }
+  });
+  return Object.values(regionBranchMap);
+};
+
 const PaymentModel = {
   getPaymentModes: async () => {
     try {
@@ -781,30 +838,31 @@ const PaymentModel = {
       const limitNumber = parseInt(limit, 10) || 10;
       const offset = (pageNumber - 1) * limitNumber;
 
-      const baseConditions = [];
-      const queryParams = [];
+      const baseConditionsNoRegionBranch = [];
+      const queryParamsNoRegionBranch = [];
 
       if (user_ids) {
         if (Array.isArray(user_ids) && user_ids.length > 0) {
           const placeholders = user_ids.map(() => "?").join(", ");
-          baseConditions.push(`lm.assigned_to IN (${placeholders})`);
-          queryParams.push(...user_ids);
+          baseConditionsNoRegionBranch.push(
+            `lm.assigned_to IN (${placeholders})`,
+          );
+          queryParamsNoRegionBranch.push(...user_ids);
         } else {
-          baseConditions.push(`lm.assigned_to = ?`);
-          queryParams.push(user_ids);
+          baseConditionsNoRegionBranch.push(`lm.assigned_to = ?`);
+          queryParamsNoRegionBranch.push(user_ids);
         }
       }
 
       if (urgent_due === "Urgent Due") {
-        baseConditions.push(`c.class_percentage >= 30`);
+        baseConditionsNoRegionBranch.push(`c.class_percentage >= 30`);
       }
 
-      const searchConditions = [];
       if (search_filter) {
-        searchConditions.push(
+        baseConditionsNoRegionBranch.push(
           `(c.name LIKE ? OR c.email LIKE ? OR c.phone LIKE ? OR t.name LIKE ?)`,
         );
-        queryParams.push(
+        queryParamsNoRegionBranch.push(
           `%${search_filter}%`,
           `%${search_filter}%`,
           `%${search_filter}%`,
@@ -812,21 +870,31 @@ const PaymentModel = {
         );
       }
 
+      const allConditionsNoRegionBranch = [
+        ...baseConditionsNoRegionBranch,
+        "c.status not in ( 'Demo Completed', 'Refund Request', 'Refund Ready to Pay','Refunded')",
+        "(pm.total_amount - ps.total_paid) > 0",
+      ];
+
+      if (from_date && to_date) {
+        allConditionsNoRegionBranch.push(
+          `pt_latest.next_due_date >= ? AND pt_latest.next_due_date < DATE_ADD(?, INTERVAL 1 DAY)`,
+        );
+        queryParamsNoRegionBranch.push(`${from_date}`, `${to_date}`);
+      }
+
+      const allConditions = [...allConditionsNoRegionBranch];
+      const queryParams = [...queryParamsNoRegionBranch];
+
       if (region_id) {
-        baseConditions.push(`r.id = ?`);
+        allConditions.push(`r.id = ?`);
         queryParams.push(region_id);
       }
 
       if (branch_id) {
-        baseConditions.push(`b.id = ?`);
+        allConditions.push(`b.id = ?`);
         queryParams.push(branch_id);
       }
-
-      const allConditions = [
-        ...baseConditions,
-        ...searchConditions,
-        "c.status not in ( 'Demo Completed', 'Refund Request', 'Refund Ready to Pay','Refunded')",
-      ];
 
       const summarySubquery = `
         SELECT 
@@ -847,18 +915,12 @@ const PaymentModel = {
         FROM payment_trans pt2
       `;
 
-      // Mandatory Filter for Pending Fees
-      allConditions.push("(pm.total_amount - ps.total_paid) > 0");
-
-      if (from_date && to_date) {
-        allConditions.push(
-          `pt_latest.next_due_date >= ? AND pt_latest.next_due_date < DATE_ADD(?, INTERVAL 1 DAY)`,
-        );
-        queryParams.push(`${from_date}`, `${to_date}`);
-      }
-
       const whereClause =
         allConditions.length > 0 ? ` WHERE ${allConditions.join(" AND ")}` : "";
+      const whereClauseNoRegionBranch =
+        allConditionsNoRegionBranch.length > 0
+          ? ` WHERE ${allConditionsNoRegionBranch.join(" AND ")}`
+          : "";
 
       const baseFromSql = ` 
         FROM customers AS c
@@ -889,22 +951,31 @@ const PaymentModel = {
 
       // Count Query
       const countQuery = `SELECT COUNT(DISTINCT c.id) as total, SUM(pm.total_amount - ps.total_paid) as overall_balance ${baseFromSql} ${whereClause}`;
-      const [countResult] = await pool.query(countQuery, queryParams);
-      const total = countResult[0]?.total || 0;
-      const overall_balance = countResult[0]?.overall_balance || 0;
 
-      // Bucket Query
+      // Bucket + Branch Query (single pass grouped by branch)
       const bucketQuery = `
         SELECT 
+          au.branch_id AS user_branch_id,
+          b.region_id AS user_region_id,
           SUM(CASE WHEN lm.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%' THEN 1 ELSE 0 END) AS chennai,
           SUM(CASE WHEN lm.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%' THEN 1 ELSE 0 END) AS bangalore,
-          SUM(CASE WHEN lm.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%' THEN 1 ELSE 0 END) AS hub
+          SUM(CASE WHEN lm.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%' THEN 1 ELSE 0 END) AS hub,
+          SUM(
+            CASE
+              WHEN lm.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%'
+                OR lm.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%'
+                OR lm.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%'
+              THEN 1
+              ELSE 0
+            END
+          ) AS region_branch_count
         ${baseFromSql}
-        ${whereClause}
+        ${whereClauseNoRegionBranch}
+        GROUP BY au.branch_id, b.region_id
       `;
-      const [bucketData] = await pool.query(bucketQuery, queryParams);
 
       // Data Query
+      const dataQueryParams = [...queryParams];
       let getQuery = `
         SELECT
           c.id, c.lead_id, c.student_id, c.name, c.email, c.phonecode, c.phone, c.date_of_joining,
@@ -944,10 +1015,58 @@ const PaymentModel = {
 
       if (page && limit) {
         getQuery += ` LIMIT ? OFFSET ?`;
-        queryParams.push(limitNumber, offset);
+        dataQueryParams.push(limitNumber, offset);
       }
 
-      const [result] = await pool.query(getQuery, queryParams);
+      const [[countResult], [bucketData], [result], branchCatalog] =
+        await Promise.all([
+          pool.query(countQuery, queryParams),
+          pool.query(bucketQuery, queryParamsNoRegionBranch),
+          pool.query(getQuery, dataQueryParams),
+          getBranchCatalog(),
+        ]);
+
+      const total = countResult[0]?.total || 0;
+      const overall_balance = countResult[0]?.overall_balance || 0;
+
+      let chennaiCount = 0;
+      let bangaloreCount = 0;
+      let hubCount = 0;
+      const branchCountMap = new Map();
+      const filterRegionId = region_id ? Number(region_id) : null;
+      const filterBranchId = branch_id ? Number(branch_id) : null;
+
+      (bucketData || []).forEach((row) => {
+        const rowBranchId =
+          row.user_branch_id != null ? Number(row.user_branch_id) : null;
+        const rowRegionId =
+          row.user_region_id != null ? Number(row.user_region_id) : null;
+
+        if (rowBranchId !== null) {
+          branchCountMap.set(
+            rowBranchId,
+            (branchCountMap.get(rowBranchId) || 0) +
+              Number(row.region_branch_count || 0),
+          );
+        }
+
+        const matchesRegion =
+          filterRegionId === null || rowRegionId === filterRegionId;
+        const matchesBranch =
+          filterBranchId === null || rowBranchId === filterBranchId;
+
+        if (matchesRegion && matchesBranch) {
+          chennaiCount += Number(row.chennai || 0);
+          bangaloreCount += Number(row.bangalore || 0);
+          hubCount += Number(row.hub || 0);
+        }
+      });
+
+      const branch_counts = buildBranchCounts(
+        branchCatalog,
+        branchCountMap,
+        region_id,
+      );
 
       return {
         data: result,
@@ -959,10 +1078,11 @@ const PaymentModel = {
           overall_balance: parseFloat(overall_balance).toFixed(2),
         },
         bucketData: {
-          chennai: parseInt(bucketData[0]?.chennai || 0),
-          bangalore: parseInt(bucketData[0]?.bangalore || 0),
-          hub: parseInt(bucketData[0]?.hub || 0),
+          chennai: parseInt(chennaiCount),
+          bangalore: parseInt(bangaloreCount),
+          hub: parseInt(hubCount),
         },
+        branch_counts,
       };
     } catch (error) {
       throw new Error(error.message);
@@ -1750,8 +1870,10 @@ const PaymentModel = {
       }
 
       // =========================================================
-      // REGION FILTER
+      // REGION & BRANCH FILTER (for data / count only; paymentQuery groups by branch so branch_counts stays unfiltered by region_id/branch_id)
       // =========================================================
+
+      let statusCommonConditions = commonConditions;
 
       if (region_id) {
         commonConditions += `
@@ -1760,12 +1882,7 @@ const PaymentModel = {
 
         queryParams.push(region_id);
         countParams.push(region_id);
-        paymentParams.push(region_id);
       }
-
-      // =========================================================
-      // BRANCH FILTER
-      // =========================================================
 
       if (branch_id) {
         commonConditions += `
@@ -1774,7 +1891,6 @@ const PaymentModel = {
 
         queryParams.push(branch_id);
         countParams.push(branch_id);
-        paymentParams.push(branch_id);
       }
 
       // =========================================================
@@ -2020,7 +2136,7 @@ const PaymentModel = {
         'Verify Pending'
       )
 
-      ${commonConditions}
+      ${statusCommonConditions}
     `;
 
       // =========================================================
@@ -2038,13 +2154,19 @@ const PaymentModel = {
     `;
 
       // =========================================================
-      // STATUS COUNT QUERY
+      // STATUS COUNT + BRANCH COUNT QUERY (single pass)
       //
-      // payment_type DOES NOT affect this.
+      // payment_type DOES NOT affect status_count; locationPaymentCondition affects region & branch counts.
       // =========================================================
+
+      const locationCondSql = locationPaymentCondition
+        ? `AND (${locationPaymentCondition})`
+        : "";
 
       const paymentQuery = `
     SELECT
+        u.branch_id AS user_branch_id,
+        b.region_id AS user_region_id,
 
         COUNT(pt.id) AS total,
 
@@ -2084,7 +2206,7 @@ const PaymentModel = {
         SUM(
     CASE
         WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%'
-        AND (${locationPaymentCondition})
+        ${locationCondSql}
         THEN 1
         ELSE 0
     END
@@ -2092,7 +2214,7 @@ const PaymentModel = {
 SUM(
     CASE
         WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%'
-        AND (${locationPaymentCondition})
+        ${locationCondSql}
         THEN 1
         ELSE 0
     END
@@ -2101,26 +2223,85 @@ SUM(
       SUM(
     CASE
         WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%'
-        AND (${locationPaymentCondition})
+        ${locationCondSql}
         THEN 1
         ELSE 0
     END
-) AS hub
+) AS hub,
+
+      SUM(
+    CASE
+        WHEN (
+          l.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%'
+          OR l.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%'
+          OR l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%'
+        )
+        ${locationCondSql}
+        THEN 1
+        ELSE 0
+    END
+) AS region_branch_count
 
     ${statusBaseQuery}
+    GROUP BY u.branch_id, b.region_id
     `;
 
       // =========================================================
-      // EXECUTE COUNT QUERY
+      // EXECUTE COUNT, STATUS/BRANCH COUNT & CATALOG IN PARALLEL
       // =========================================================
 
-      const [countResult] = await pool.query(countQuery, countParams);
+      const [[countResult], [paymentResult], branchCatalog] = await Promise.all(
+        [
+          pool.query(countQuery, countParams),
+          pool.query(paymentQuery, paymentParams),
+          getBranchCatalog(),
+        ],
+      );
 
-      // =========================================================
-      // EXECUTE STATUS COUNT QUERY
-      // =========================================================
+      let newPaymentCount = 0;
+      let rePaymentCount = 0;
+      let rejectsCount = 0;
+      let chennaiCount = 0;
+      let bangaloreCount = 0;
+      let hubCount = 0;
+      const branchCountMap = new Map();
+      const filterRegionId = region_id ? Number(region_id) : null;
+      const filterBranchId = branch_id ? Number(branch_id) : null;
 
-      const [paymentResult] = await pool.query(paymentQuery, paymentParams);
+      (paymentResult || []).forEach((row) => {
+        const rowBranchId =
+          row.user_branch_id != null ? Number(row.user_branch_id) : null;
+        const rowRegionId =
+          row.user_region_id != null ? Number(row.user_region_id) : null;
+
+        if (rowBranchId !== null) {
+          branchCountMap.set(
+            rowBranchId,
+            (branchCountMap.get(rowBranchId) || 0) +
+              Number(row.region_branch_count || 0),
+          );
+        }
+
+        const matchesRegion =
+          filterRegionId === null || rowRegionId === filterRegionId;
+        const matchesBranch =
+          filterBranchId === null || rowBranchId === filterBranchId;
+
+        if (matchesRegion && matchesBranch) {
+          newPaymentCount += Number(row.new_payment || 0);
+          rePaymentCount += Number(row.re_payment || 0);
+          rejectsCount += Number(row.rejects || 0);
+          chennaiCount += Number(row.chennai || 0);
+          bangaloreCount += Number(row.bangalore || 0);
+          hubCount += Number(row.hub || 0);
+        }
+      });
+
+      const branch_counts = buildBranchCounts(
+        branchCatalog,
+        branchCountMap,
+        region_id,
+      );
 
       const total = countResult[0].total;
 
@@ -2464,18 +2645,20 @@ SUM(
         // =======================================================
 
         status_count: {
-          new_payment: paymentResult[0].new_payment || 0,
+          new_payment: newPaymentCount,
 
-          re_payment: paymentResult[0].re_payment || 0,
+          re_payment: rePaymentCount,
 
-          rejected: paymentResult[0].rejects || 0,
+          rejected: rejectsCount,
 
-          chennai: paymentResult[0].chennai || 0,
+          chennai: chennaiCount,
 
-          bangalore: paymentResult[0].bangalore || 0,
+          bangalore: bangaloreCount,
 
-          hub: paymentResult[0].hub || 0,
+          hub: hubCount,
         },
+
+        branch_counts,
 
         // =======================================================
         // THESE ARE BASED ON payment_type
@@ -2520,10 +2703,22 @@ SUM(
       const limitNumber = parseInt(limit) || 10;
       const offset = (pageNumber - 1) * limitNumber;
 
-      let bucketQuery = `SELECT COUNT(*) AS total,
+      let bucketQuery = `SELECT
+                        su.branch_id AS user_branch_id,
+                        b.region_id AS user_region_id,
+                        COUNT(*) AS total,
                         SUM(CASE WHEN lm.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%' THEN 1 ELSE 0 END) AS chennai,
                         SUM(CASE WHEN lm.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%' THEN 1 ELSE 0 END) AS bangalore,
-                        SUM(CASE WHEN lm.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%' THEN 1 ELSE 0 END) AS hub
+                        SUM(CASE WHEN lm.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%' THEN 1 ELSE 0 END) AS hub,
+                        SUM(
+                          CASE
+                            WHEN lm.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%'
+                              OR lm.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%'
+                              OR lm.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%'
+                            THEN 1
+                            ELSE 0
+                          END
+                        ) AS region_branch_count
                         FROM
                           lead_master AS lm
                       LEFT JOIN customers AS c ON c.lead_id = lm.id
@@ -2592,17 +2787,13 @@ SUM(
 
       if (region_id) {
         baseCondition += ` AND r.id = ?`;
-        bucketQuery += ` AND r.id = ?`;
         countParams.push(region_id);
-        bucketParams.push(region_id);
         queryParams.push(region_id);
       }
 
       if (branch_id) {
         baseCondition += ` AND b.id = ?`;
-        bucketQuery += ` AND b.id = ?`;
         countParams.push(branch_id);
-        bucketParams.push(branch_id);
         queryParams.push(branch_id);
       }
 
@@ -2697,18 +2888,57 @@ SUM(
         queryParams.push(limitNumber, offset);
       }
 
-      const [[countData], [result], [bucketData]] = await Promise.all([
-        pool.query(countQuery, countParams),
-        pool.query(getQuery, queryParams),
-        pool.query(bucketQuery, bucketParams),
-      ]);
+      bucketQuery += ` GROUP BY su.branch_id, b.region_id`;
+
+      const [[countData], [result], [bucketData], branchCatalog] =
+        await Promise.all([
+          pool.query(countQuery, countParams),
+          pool.query(getQuery, queryParams),
+          pool.query(bucketQuery, bucketParams),
+          getBranchCatalog(),
+        ]);
 
       const total = countData[0].total || 0;
       const totalBalance = countData[0].total_balance || 0;
 
-      const chennaiCount = bucketData[0]?.chennai || 0;
-      const bangaloreCount = bucketData[0]?.bangalore || 0;
-      const hubCount = bucketData[0]?.hub || 0;
+      let chennaiCount = 0;
+      let bangaloreCount = 0;
+      let hubCount = 0;
+      const branchCountMap = new Map();
+      const filterRegionId = region_id ? Number(region_id) : null;
+      const filterBranchId = branch_id ? Number(branch_id) : null;
+
+      (bucketData || []).forEach((row) => {
+        const rowBranchId =
+          row.user_branch_id != null ? Number(row.user_branch_id) : null;
+        const rowRegionId =
+          row.user_region_id != null ? Number(row.user_region_id) : null;
+
+        if (rowBranchId !== null) {
+          branchCountMap.set(
+            rowBranchId,
+            (branchCountMap.get(rowBranchId) || 0) +
+              Number(row.region_branch_count || 0),
+          );
+        }
+
+        const matchesRegion =
+          filterRegionId === null || rowRegionId === filterRegionId;
+        const matchesBranch =
+          filterBranchId === null || rowBranchId === filterBranchId;
+
+        if (matchesRegion && matchesBranch) {
+          chennaiCount += Number(row.chennai || 0);
+          bangaloreCount += Number(row.bangalore || 0);
+          hubCount += Number(row.hub || 0);
+        }
+      });
+
+      const branch_counts = buildBranchCounts(
+        branchCatalog,
+        branchCountMap,
+        region_id,
+      );
 
       return {
         data: result,
@@ -2724,6 +2954,7 @@ SUM(
           bangalore: parseInt(bangaloreCount),
           hub: parseInt(hubCount),
         },
+        branch_counts,
       };
     } catch (error) {
       throw new Error(error.message);
@@ -2911,12 +3142,22 @@ SUM(
                           pt1.id = ps1.latest_trans_id
                         WHERE 1 = 1 and c.status in ('Refund Request','Refund Ready to Pay','Refunded') `;
 
-      // All your existing count queries remain unchanged
+      // All your existing count queries remain unchanged (getCountQuery grouped by branch for single-pass branch_counts)
       let getCountQuery = `SELECT
- 
+                            au.branch_id AS user_branch_id,
+                            b.region_id AS user_region_id,
                             SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%'  THEN 1 ELSE 0 END) AS chennai_region,
                             SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%'  THEN 1 ELSE 0 END) AS bangalore_region,
-                            SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%'  THEN 1 ELSE 0 END) AS hub_region
+                            SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%'  THEN 1 ELSE 0 END) AS hub_region,
+                            SUM(
+                              CASE
+                                WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%'
+                                  OR l.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%'
+                                  OR l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%'
+                                THEN 1
+                                ELSE 0
+                              END
+                            ) AS region_branch_count
 
                              
                         FROM customers AS c
@@ -3005,14 +3246,11 @@ SUM(
       `;
         countQuery += `  AND re.id = ?
       `;
-        getCountQuery += `  AND re.id = ?
-      `;
         refundquery += `  AND re.id = ?
       `;
 
         queryParams.push(region_id);
         countQueryParams.push(region_id);
-        countParams.push(region_id);
         refundQueryParams.push(region_id);
       }
 
@@ -3022,14 +3260,11 @@ SUM(
       `;
         countQuery += `  AND b.id = ?
       `;
-        getCountQuery += `  AND b.id = ?
-      `;
         refundquery += `  AND b.id = ?
       `;
 
         queryParams.push(branch_id);
         countQueryParams.push(branch_id);
-        countParams.push(branch_id);
         refundQueryParams.push(branch_id);
       }
 
@@ -3135,11 +3370,15 @@ SUM(
 
       [result] = await pool.query(getQuery, queryParams);
 
-      const [[countResult], [getStatus], [refundResult]] = await Promise.all([
-        pool.query(countQuery, countQueryParams),
-        pool.query(getCountQuery, countParams),
-        pool.query(refundquery, refundQueryParams),
-      ]);
+      getCountQuery += ` GROUP BY au.branch_id, b.region_id`;
+
+      const [[countResult], [getStatus], [refundResult], branchCatalog] =
+        await Promise.all([
+          pool.query(countQuery, countQueryParams),
+          pool.query(getCountQuery, countParams),
+          pool.query(refundquery, refundQueryParams),
+          getBranchCatalog(),
+        ]);
 
       // Get total count
       const total = countResult[0]?.total || 0;
@@ -3171,15 +3410,55 @@ SUM(
         overall_refund_count: refundResult[0].overall_refund_count ?? 0,
       };
 
+      let chennaiRegion = 0;
+      let bangaloreRegion = 0;
+      let hubRegion = 0;
+      const branchCountMap = new Map();
+      const filterRegionId = region_id ? Number(region_id) : null;
+      const filterBranchId = branch_id ? Number(branch_id) : null;
+
+      (getStatus || []).forEach((row) => {
+        const rowBranchId =
+          row.user_branch_id != null ? Number(row.user_branch_id) : null;
+        const rowRegionId =
+          row.user_region_id != null ? Number(row.user_region_id) : null;
+
+        if (rowBranchId !== null) {
+          branchCountMap.set(
+            rowBranchId,
+            (branchCountMap.get(rowBranchId) || 0) +
+              Number(row.region_branch_count || 0),
+          );
+        }
+
+        const matchesRegion =
+          filterRegionId === null || rowRegionId === filterRegionId;
+        const matchesBranch =
+          filterBranchId === null || rowBranchId === filterBranchId;
+
+        if (matchesRegion && matchesBranch) {
+          chennaiRegion += Number(row.chennai_region || 0);
+          bangaloreRegion += Number(row.bangalore_region || 0);
+          hubRegion += Number(row.hub_region || 0);
+        }
+      });
+
       const regoinstatuscount = {
-        chennai_region: getStatus[0].chennai_region ?? 0,
-        bangalore_region: getStatus[0].bangalore_region ?? 0,
-        hub_region: getStatus[0].hub_region ?? 0,
+        chennai_region: chennaiRegion,
+        bangalore_region: bangaloreRegion,
+        hub_region: hubRegion,
       };
+
+      const branch_counts = buildBranchCounts(
+        branchCatalog,
+        branchCountMap,
+        region_id,
+      );
 
       return {
         customers: res,
         region_counts: regoinstatuscount,
+        branch_counts,
         refund_counts: refund_counts,
         pagination: {
           total: parseInt(total),
