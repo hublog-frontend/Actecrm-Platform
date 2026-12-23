@@ -35,7 +35,6 @@ import {
   getUsersByTheirRole,
   liveLeadManualAssign,
   moveLiveLeadToJunk,
-  getUsersByRole,
   leadReEntry,
   getTableColumns,
   updateTableColumns,
@@ -97,7 +96,6 @@ export default function AssignLeads({
   const [selectedDates, setSelectedDates] = useState(() =>
     getCurrentandPreviousweekDate(),
   );
-  const [saleUsers, setSaleUsers] = useState([]);
   const [downloadButtonLoader, setDownloadButtonLoader] = useState(false);
   //pick lead drawer
   const [pickLeadItem, setPickLeadItem] = useState(null);
@@ -842,23 +840,8 @@ export default function AssignLeads({
       const convertAsJson = JSON.parse(getLoginUserDetails);
 
       // getAllDownlineUsersData(convertAsJson?.user_id);
-      getSaleUsersData();
     }
   }, [permissions]);
-
-  const getSaleUsersData = async () => {
-    const payload = {
-      role: "SALE",
-    };
-    try {
-      const response = await getUsersByRole(payload);
-      console.log("get sale users response", response);
-      setSaleUsers(response?.data?.data?.data || []);
-    } catch (error) {
-      setSaleUsers([]);
-      console.log("get sale users error", error);
-    }
-  };
 
   useEffect(() => {
     if (permissions.length >= 1) {

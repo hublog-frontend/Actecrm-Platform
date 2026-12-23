@@ -562,7 +562,7 @@ export default function LeadManager() {
         [keyToIncrement]: (prev[keyToIncrement] || 0) + 1, // change key to remount
       };
     });
-    setRefreshToggle(!refreshToggle);
+    // setRefreshToggle(!refreshToggle);
   };
 
   const refreshLeadFollowUp = () => {
@@ -641,7 +641,7 @@ export default function LeadManager() {
               onClick={() => handleTabClick("assign_leads")}
               style={{ position: "relative" }}
             >
-              <p style={{ margin: 0 }}>{`Assign Leads (${assignLeadCount})`}</p>
+              <p style={{ margin: 0 }}>{`Shared Leads (${assignLeadCount})`}</p>
               {assignedPendingCount > 0 && (
                 <span className="assignleads_corner_badge">
                   {assignedPendingCount}

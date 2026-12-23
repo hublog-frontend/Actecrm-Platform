@@ -171,7 +171,10 @@ export default function CommonMultiSelectField({
                     ? option?.trainer_code
                     : option?.user_name
                       ? `${option.view_user_id} - ${option.user_name}`
-                      : option?.exp_range || option?.name || ""
+                      : option?.exp_range ||
+                        option?.name ||
+                        option?.role_name ||
+                        ""
           }
           getOptionDisabled={(option) =>
             option.is_active === false || option.is_active === 0

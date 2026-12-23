@@ -15,6 +15,7 @@ import {
   Skeleton,
   Popover,
   Badge,
+  Grid,
 } from "antd";
 import { CiSearch } from "react-icons/ci";
 import { IoIosClose } from "react-icons/io";
@@ -26,6 +27,7 @@ import CommonOutlinedInput from "../Common/CommonOutlinedInput";
 import CommonTable from "../Common/CommonTable";
 import { IoMdArrowDropleft, IoMdArrowDropright } from "react-icons/io";
 import "./styles.css";
+import "../Admissions/styles.css";
 import {
   getAllDownlineUsers,
   getBranches,
@@ -92,6 +94,9 @@ import CandidateNumberWithWhatsApp from "../Common/CandidateNumberWithWhatsApp";
 import CustomerStatusRenderer, { CopyFormLink } from "./CustomerStatusRenderer";
 
 export default function Customers() {
+  const screens = Grid.useBreakpoint();
+  const isLargeScreen = Boolean(screens.xl);
+  const isVeryLargeScreen = Boolean(screens.xxl);
   const scrollRef = useRef();
   const customerUpdateRef = useRef();
   const financeVerifyRef = useRef();
@@ -415,6 +420,9 @@ export default function Customers() {
   const [isOpenDetailsDrawer, setIsOpenDetailsDrawer] = useState(false);
   const [customerDetails, setCustomerDetails] = useState(null);
   const [regionCounts, setRegionCounts] = useState(null);
+  const [regionAndBranchWiseCounts, setRegionAndBranchWiseCounts] = useState(
+    [],
+  );
   const [customerStatusCount, setCustomerStatusCount] = useState(null);
   const [classGoingCounts, setClassGoingCounts] = useState(null);
   const [isOpenEditDrawer, setIsOpenEditDrawer] = useState(false);
@@ -2290,13 +2298,23 @@ export default function Customers() {
     //   .map((f) => f.name);
     const getLoginUserDetails = localStorage.getItem("loginUserDetails");
     const convertAsJson = JSON.parse(getLoginUserDetails);
+    const login_user_id = convertAsJson?.user_id || "";
 
     const payload = {
       ...(searchvalue && { search_filter: searchvalue }),
       from_date: startDate,
       to_date: endDate,
       date_type: date_type,
-      ...(regionId && { region_id: regionId }),
+      ...(permissions.length > 0 &&
+      !permissions.includes("View Datas Across All Regions")
+        ? {
+            region_id: login_user_id.startsWith("CHN")
+              ? 1
+              : login_user_id.startsWith("BNG")
+                ? 2
+                : 3,
+          }
+        : regionId && { region_id: regionId }),
       ...(branchId && { branch_id: branchId }),
       ...(modeOfTraining && {
         bucket: modeOfTraining == 1 ? "Online" : "Classroom",
@@ -2340,6 +2358,7 @@ export default function Customers() {
         response?.data?.data?.bucket_status_count || null,
       );
       setRegionCounts(response?.data?.data?.regoin_count || null);
+      setRegionAndBranchWiseCounts(response?.data?.data?.branch_counts || []);
       setCustomerStatusCount(
         response?.data?.data?.customer_status_count || null,
       );
@@ -2348,6 +2367,7 @@ export default function Customers() {
       );
     } catch (error) {
       setRegionCounts(null);
+      setRegionAndBranchWiseCounts([]);
       setCustomerStatusCount(null);
       setClassGoingCounts(null);
       setCustomersData([]);
@@ -2954,30 +2974,16 @@ export default function Customers() {
           overflowX: "auto",
           paddingBottom: "4px",
         }}
+        justify="space-between"
         align="middle"
         gutter={12}
       >
-        <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={
-            { 3: 22, 2: 20, 1: 18, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-          xxl={
-            { 3: 18, 2: 20, 1: 16, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-        >
-          <Row gutter={12} align="middle" wrap={false}>
-            <Col flex="1 1 0%">
+        <Col flex="1 1 0%" style={{ minWidth: 0 }}>
+          <Row gutter={10} align="middle" wrap={false}>
+            <Col
+              flex={isVeryLargeScreen ? "0 1 260px" : "0 1 210px"}
+              style={{ minWidth: "130px" }}
+            >
               <div
                 className="overallduecustomers_filterContainer"
                 style={{ marginBottom: "0px" }}
@@ -2986,7 +2992,7 @@ export default function Customers() {
                 <CommonOutlinedInput
                   label={"Search..."}
                   width="100%"
-                  height="32px"
+                  height="33px"
                   labelFontSize="11px"
                   icon={
                     searchValue ? (
@@ -3018,76 +3024,13 @@ export default function Customers() {
               </div>
             </Col>
 
-            {permissions.includes("Region-Wise Filtering") && (
-              <Col flex="0.8 1 0%">
-                <CommonSelectField
-                  height="33px"
-                  label="Select Region"
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={regionOptions}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setSelectedRegionId(value);
-                    setSelectedBranchId(null);
-                    setSelectedUserId([]);
-                    setPagination({
-                      page: 1,
-                      limit: pagination.limit,
-                    });
-                    fetchCustomersData({
-                      regionId: value,
-                      branchId: null,
-                      downliners: defaultAllDownliners,
-                      page: 1,
-                    });
-                    if (value) {
-                      getUsersData(value, null);
-                      getBranchesData(value);
-                    } else {
-                      setFilterBranchOptions([]);
-                      setSubUsers(downlineUsers);
-                    }
-                  }}
-                  value={selectedRegionId}
-                  disableClearable={false}
-                />
-              </Col>
-            )}
-            {permissions.includes("Branch-Wise Filtering") && (
-              <Col flex="0.8 1 0%">
-                <CommonSelectField
-                  height="33px"
-                  label="Select Branch"
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={filterBranchOptions}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setSelectedBranchId(value);
-                    setSelectedUserId([]);
-                    getUsersData(selectedRegionId, value);
-                    setPagination({
-                      page: 1,
-                      limit: pagination.limit,
-                    });
-                    fetchCustomersData({
-                      branchId: value,
-                      downliners: defaultAllDownliners,
-                      page: 1,
-                    });
-                  }}
-                  value={selectedBranchId}
-                  disableClearable={false}
-                  disabled={selectedRegionId == 3 ? true : false}
-                />
-              </Col>
-            )}
-
             {permissions.includes("User-Wise Filtering") && (
-              <Col flex="1 1 0%">
+              <Col
+                flex={isVeryLargeScreen ? "0 1 280px" : "0 1 190px"}
+                style={{ minWidth: "130px" }}
+              >
                 <CommonMultiSelectField
-                  height="34px"
+                  height="33px"
                   label="Select User"
                   labelMarginTop="0px"
                   labelFontSize="11px"
@@ -3099,17 +3042,50 @@ export default function Customers() {
               </Col>
             )}
 
-            <Col flex="1.6 1 0%">
+            {isLargeScreen && (
+              <Col
+                flex={isVeryLargeScreen ? "0 1 230px" : "0 1 190px"}
+                style={{ minWidth: "150px" }}
+              >
+                <CommonSelectField
+                  width="100%"
+                  height="33px"
+                  label="Select Mode Of Training"
+                  labelMarginTop="0px"
+                  labelFontSize="11px"
+                  options={modeOfTrainingOptions}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setModeOfTrainingFilterId(value);
+                    setPagination({
+                      page: 1,
+                    });
+                    fetchCustomersData({
+                      modeOfTraining: value,
+                      page: 1,
+                    });
+                  }}
+                  value={modeOfTrainingFilterId}
+                  disableClearable={false}
+                />
+              </Col>
+            )}
+
+            <Col flex="0 0 auto">
               <div
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: "8px",
+                  gap: "6px",
                   flexWrap: "nowrap",
-                  width: "100%",
                 }}
               >
-                <div style={{ flex: 1 }}>
+                <div
+                  style={{
+                    width: isVeryLargeScreen ? "300px" : "255px",
+                    flexShrink: 0,
+                  }}
+                >
                   <CommonMuiCustomDatePicker
                     label={`Filter by ${dateFilterType === "Created" ? "Joining Date" : "Last Updated By"}`}
                     width="100%"
@@ -3228,7 +3204,7 @@ export default function Customers() {
                         Advanced Filters
                       </span>
                       <Badge
-                        count={2}
+                        count={isLargeScreen ? 1 : 2}
                         style={{
                           backgroundColor: "#3b82f6",
                           boxShadow: "0 0 0 2px #f8fafc",
@@ -3245,27 +3221,29 @@ export default function Customers() {
                         padding: "20px",
                       }}
                     >
-                      <CommonSelectField
-                        width="100%"
-                        height="33px"
-                        label="Select Mode Of Training"
-                        labelMarginTop="0px"
-                        labelFontSize="11px"
-                        options={modeOfTrainingOptions}
-                        onChange={(e) => {
-                          const value = e.target.value;
-                          setModeOfTrainingFilterId(value);
-                          setPagination({
-                            page: 1,
-                          });
-                          fetchCustomersData({
-                            modeOfTraining: value,
-                            page: 1,
-                          });
-                        }}
-                        value={modeOfTrainingFilterId}
-                        disableClearable={false}
-                      />{" "}
+                      {!isLargeScreen && (
+                        <CommonSelectField
+                          width="100%"
+                          height="33px"
+                          label="Select Mode Of Training"
+                          labelMarginTop="0px"
+                          labelFontSize="11px"
+                          options={modeOfTrainingOptions}
+                          onChange={(e) => {
+                            const value = e.target.value;
+                            setModeOfTrainingFilterId(value);
+                            setPagination({
+                              page: 1,
+                            });
+                            fetchCustomersData({
+                              modeOfTraining: value,
+                              page: 1,
+                            });
+                          }}
+                          value={modeOfTrainingFilterId}
+                          disableClearable={false}
+                        />
+                      )}
                       <CommonSelectField
                         width="100%"
                         height="33px"
@@ -3342,28 +3320,12 @@ export default function Customers() {
           </Row>
         </Col>
         <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={
-            { 3: 2, 2: 4, 1: 6, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-          xxl={
-            { 3: 6, 2: 4, 1: 8, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
+          flex="none"
           style={{
             display: "flex",
             justifyContent: "flex-end",
             alignItems: "center",
-            gap: "16px",
+            gap: "12px",
           }}
         >
           <FiFilter
@@ -3390,73 +3352,163 @@ export default function Customers() {
         </Col>
       </Row>
 
-      {bucketStatus === "" || bucketStatus === null ? (
-        <>
-          {permissions.includes("Show Region Summary") && (
-            <div
-              className="livelead_today_summary_container"
-              style={{ marginTop: "18px", marginBottom: "0px", flexShrink: 0 }}
-              onClick={() => {
-                console.log("statttt", status);
-              }}
-            >
-              <p
-                className="livelead_today_label"
-                style={{ whiteSpace: "nowrap" }}
+      {(permissions.includes("Region-Wise Filtering") ||
+        permissions.includes("Branch-Wise Filtering") ||
+        permissions.includes("Show Region Summary")) && (
+        <div
+          className="adm_region_branch_card"
+          style={{ marginTop: "14px", marginBottom: "10px" }}
+        >
+          {(permissions.includes("Region-Wise Filtering") ||
+            permissions.includes("Show Region Summary")) && (
+            <div className="adm_summary_row">
+              <div className="adm_summary_left">
+                <span className="adm_summary_label">REGION SUMMARY</span>
+                {[...regionAndBranchWiseCounts]
+                  .sort((a, b) => {
+                    const order = { 3: 1, 1: 2, 2: 3 };
+                    return (
+                      (order[a.region_id] ?? 99) - (order[b.region_id] ?? 99)
+                    );
+                  })
+                  .map((reg) => {
+                    const isActive = selectedRegionId === reg.region_id;
+                    const color =
+                      reg.region_id == 3
+                        ? "#16a34a"
+                        : reg.region_id == 1
+                          ? "#2563eb"
+                          : reg.region_id == 2
+                            ? "#b45309"
+                            : "#4f46e5";
+                    return (
+                      <button
+                        key={reg.region_id}
+                        type="button"
+                        className={`adm_filter_pill ${isActive ? "active" : ""}`}
+                        style={{ "--pill-color": color }}
+                        onClick={() => {
+                          if (!permissions.includes("Region-Wise Filtering")) {
+                            return;
+                          }
+                          const nextRegion = isActive ? null : reg.region_id;
+                          setSelectedRegionId(nextRegion);
+                          setSelectedBranchId(null);
+                          setSelectedUserId([]);
+                          setPagination({
+                            page: 1,
+                            limit: pagination.limit,
+                          });
+                          if (nextRegion) {
+                            getUsersData(nextRegion, null);
+                            getBranchesData(nextRegion);
+                          } else {
+                            setFilterBranchOptions([]);
+                            setSubUsers(downlineUsers);
+                          }
+                          fetchCustomersData({
+                            regionId: nextRegion,
+                            branchId: null,
+                            downliners: defaultAllDownliners,
+                            page: 1,
+                          });
+                        }}
+                      >
+                        <span className="adm_filter_pill_dot" />
+                        <span>{reg.region_name}</span>
+                        <span className="adm_filter_pill_count">
+                          {reg.total_count ?? 0}
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                }}
               >
-                REGION SUMMARY
-              </p>
-
-              <div className="livelead_badge_item online">
-                <div
-                  className="livelead_badge_dot"
-                  style={{ backgroundColor: "#3c9111" }}
-                />
-                <p className="livelead_badge_text">
-                  Hub{" "}
-                  <span className="livelead_badge_count">
-                    {regionCounts?.hub_region ?? 0}
-                  </span>
-                </p>
-              </div>
-
-              <div className="livelead_badge_item classroom">
-                <div
-                  className="livelead_badge_dot"
-                  style={{ backgroundColor: "#1e90ff" }}
-                />
-                <p className="livelead_badge_text">
-                  Chennai{" "}
-                  <span className="livelead_badge_count">
-                    {regionCounts?.chennai_region ?? 0}
-                  </span>
-                </p>
-              </div>
-
-              <div className="livelead_badge_item classroom">
-                <div
-                  className="livelead_badge_dot"
-                  style={{ backgroundColor: "#5b69ca" }}
-                />
-                <p className="livelead_badge_text">
-                  Bangalore{" "}
-                  <span className="livelead_badge_count">
-                    {regionCounts?.bangalore_region ?? 0}
-                  </span>
-                </p>
+                {(selectedRegionId || selectedBranchId) && (
+                  <button
+                    type="button"
+                    className="adm_summary_clear_btn"
+                    onClick={() => {
+                      setSelectedRegionId(null);
+                      setSelectedBranchId(null);
+                      setSelectedUserId([]);
+                      setFilterBranchOptions([]);
+                      setSubUsers(downlineUsers);
+                      setPagination({
+                        page: 1,
+                        limit: pagination.limit,
+                      });
+                      fetchCustomersData({
+                        regionId: null,
+                        branchId: null,
+                        downliners: defaultAllDownliners,
+                        page: 1,
+                      });
+                    }}
+                  >
+                    Clear filter
+                  </button>
+                )}
+                <span className="adm_summary_hint">
+                  Click any pill to filter
+                </span>
               </div>
             </div>
           )}
-        </>
-      ) : (
+
+          {permissions.includes("Branch-Wise Filtering") &&
+            regionAndBranchWiseCounts.length > 0 && (
+              <div className="adm_summary_row">
+                <div className="adm_summary_left">
+                  <span className="adm_summary_label">BRANCHES</span>
+                  {regionAndBranchWiseCounts.map((reg) =>
+                    (reg.branches || []).map((br) => {
+                      const isActive = selectedBranchId === br.branch_id;
+                      return (
+                        <button
+                          key={br.branch_id}
+                          type="button"
+                          className={`adm_filter_pill ${isActive ? "active" : ""}`}
+                          style={{ "--pill-color": "#4f46e5" }}
+                          onClick={() => {
+                            const nextBranch = isActive ? null : br.branch_id;
+                            setSelectedBranchId(nextBranch);
+                            setSelectedUserId([]);
+                            setPagination({
+                              page: 1,
+                              limit: pagination.limit,
+                            });
+                            getUsersData(selectedRegionId, nextBranch);
+                            fetchCustomersData({
+                              branchId: nextBranch,
+                              downliners: defaultAllDownliners,
+                              page: 1,
+                            });
+                          }}
+                        >
+                          <span>{br.branch_name}</span>
+                          <span className="adm_filter_pill_count">
+                            ({br.count ?? 0})
+                          </span>
+                        </button>
+                      );
+                    }),
+                  )}
+                </div>
+              </div>
+            )}
+        </div>
+      )}
+
+      {bucketStatus !== "" && bucketStatus !== null && (
         <Row gutter={12} className="customer_regionsummary_row_container">
-          <Col
-            xs={24}
-            sm={24}
-            md={24}
-            lg={permissions.includes("Show Region Summary") ? 13 : 24}
-            xxl={permissions.includes("Show Region Summary") ? 16 : 24}
-          >
+          <Col span={24}>
             <div
               className="customers_scroll_wrapper"
               style={{
@@ -3580,72 +3632,6 @@ export default function Customers() {
               </button>
             </div>
           </Col>
-
-          {permissions.includes("Show Region Summary") && (
-            <Col
-              xs={24}
-              sm={24}
-              md={24}
-              lg={11}
-              xxl={8}
-              style={{
-                display: "flex",
-                justifyContent: "flex-end",
-                alignItems: "center",
-              }}
-            >
-              <div
-                className="livelead_today_summary_container"
-                style={{ marginTop: "0px", marginBottom: "0px", flexShrink: 0 }}
-              >
-                <p
-                  className="livelead_today_label"
-                  style={{ whiteSpace: "nowrap" }}
-                >
-                  REGION SUMMARY
-                </p>
-
-                <div className="livelead_badge_item online">
-                  <div
-                    className="livelead_badge_dot"
-                    style={{ backgroundColor: "#3c9111" }}
-                  />
-                  <p className="livelead_badge_text">
-                    Hub{" "}
-                    <span className="livelead_badge_count">
-                      {regionCounts?.hub_region ?? 0}
-                    </span>
-                  </p>
-                </div>
-
-                <div className="livelead_badge_item classroom">
-                  <div
-                    className="livelead_badge_dot"
-                    style={{ backgroundColor: "#1e90ff" }}
-                  />
-                  <p className="livelead_badge_text">
-                    Chennai{" "}
-                    <span className="livelead_badge_count">
-                      {regionCounts?.chennai_region ?? 0}
-                    </span>
-                  </p>
-                </div>
-
-                <div className="livelead_badge_item classroom">
-                  <div
-                    className="livelead_badge_dot"
-                    style={{ backgroundColor: "#5b69ca" }}
-                  />
-                  <p className="livelead_badge_text">
-                    Bangalore{" "}
-                    <span className="livelead_badge_count">
-                      {regionCounts?.bangalore_region ?? 0}
-                    </span>
-                  </p>
-                </div>
-              </div>
-            </Col>
-          )}
         </Row>
       )}
 

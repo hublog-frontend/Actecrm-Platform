@@ -1094,14 +1094,13 @@
 }
 
 .settings_perm_role_tag {
-  margin: 0 !important;
-  font-size: 12px !important;
-  font-weight: 600 !important;
-  color: #5b69ca !important;
-  background-color: #eef0ff !important;
-  border-color: #d5dafc !important;
-  border-radius: 999px !important;
-  padding: 2px 10px !important;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #5b69ca;
+  background-color: #eef0ff;
+  border: 1px solid #d5dafc;
+  padding: 2px 10px;
+  border-radius: 999px;
 }
 
 .settings_perm_body_wrap {

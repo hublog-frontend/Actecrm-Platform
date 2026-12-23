@@ -1386,7 +1386,7 @@ export default function PageAccess({
                     Enabled
                   </span>
                 )}
-                <Tag className="settings_perm_role_tag">Role: {roleName}</Tag>
+                <span className="settings_perm_role_tag">Role: {roleName}</span>
               </div>
             </div>
           }

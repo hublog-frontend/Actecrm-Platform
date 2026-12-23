@@ -10,6 +10,7 @@ import {
   Divider,
   Checkbox,
   Progress,
+  Skeleton,
 } from "antd";
 import { CiSearch } from "react-icons/ci";
 import { IoIosClose } from "react-icons/io";
@@ -1269,139 +1270,193 @@ export default function Admissions() {
       </div>
 
       {/* 4 Overview KPI Cards */}
-      {(() => {
-        const onlineCount = Number(allAdmissionsRegionCounts?.online_mode ?? 0);
-        const classroomCount = Number(
-          allAdmissionsRegionCounts?.classroom_mode ?? 0,
-        );
-        const totalAdmissionsCount =
-          Number(allAdmissionsRegionCounts?.total_count ?? 0) ||
-          onlineCount + classroomCount;
-
-        return (
-          <div className="adm_kpi_grid_4">
+      {loading ? (
+        <div className="adm_kpi_grid_4">
+          {[0, 1, 2, 3].map((idx) => (
             <div
-              className={`adm_dash_card clickable ${modeStatus === "" ? "active" : ""}`}
-              style={{
-                "--adm-accent": "#4f46e5",
-                "--adm-accent-soft": "#eef2ff",
-              }}
-              onClick={() => {
-                if (modeStatus === "") return;
-                setModeStatus("");
-                setPagination({ page: 1 });
-                fetchAdmissionsData({ bucket: "", pageNumber: 1 });
-              }}
-            >
-              <div className="adm_dash_top">
-                <div>
-                  <div className="adm_dash_label">Total admissions</div>
-                  <div className="adm_dash_value">
-                    {totalAdmissionsCount.toLocaleString("en-IN")}
-                  </div>
-                </div>
-                <div className="adm_dash_icon_box">
-                  <FiUsers />
-                </div>
-              </div>
-              <div className="adm_dash_footer">
-                <span className="adm_dash_badge">All Modes</span>
-                <span>In current results</span>
-              </div>
-            </div>
-
-            <div
-              className={`adm_dash_card clickable ${modeStatus === "Online" ? "active" : ""}`}
-              style={{
-                "--adm-accent": "#2563eb",
-                "--adm-accent-soft": "#eff6ff",
-              }}
-              onClick={() => {
-                if (modeStatus === "Online") return;
-                setModeStatus("Online");
-                setPagination({ page: 1 });
-                fetchAdmissionsData({ bucket: "Online", pageNumber: 1 });
-              }}
-            >
-              <div className="adm_dash_top">
-                <div>
-                  <div className="adm_dash_label">Online</div>
-                  <div className="adm_dash_value">
-                    {onlineCount.toLocaleString("en-IN")}
-                  </div>
-                </div>
-                <div className="adm_dash_icon_box">
-                  <FiMonitor />
-                </div>
-              </div>
-              <div className="adm_dash_footer">
-                <span className="adm_dash_badge">Remote training</span>
-                <span>Click to filter</span>
-              </div>
-            </div>
-
-            <div
-              className={`adm_dash_card clickable ${modeStatus === "Classroom" ? "active" : ""}`}
-              style={{
-                "--adm-accent": "#059669",
-                "--adm-accent-soft": "#d1fae5",
-              }}
-              onClick={() => {
-                if (modeStatus === "Classroom") return;
-                setModeStatus("Classroom");
-                setPagination({ page: 1 });
-                fetchAdmissionsData({ bucket: "Classroom", pageNumber: 1 });
-              }}
-            >
-              <div className="adm_dash_top">
-                <div>
-                  <div className="adm_dash_label">Class Room</div>
-                  <div className="adm_dash_value">
-                    {classroomCount.toLocaleString("en-IN")}
-                  </div>
-                </div>
-                <div className="adm_dash_icon_box">
-                  <FiHome />
-                </div>
-              </div>
-              <div className="adm_dash_footer">
-                <span className="adm_dash_badge">In-person training</span>
-                <span>Click to filter</span>
-              </div>
-            </div>
-
-            <div
+              key={idx}
               className="adm_dash_card"
               style={{
-                "--adm-accent": "#7c3aed",
-                "--adm-accent-soft": "#f3e8ff",
+                "--adm-accent": "#e2e8f0",
+                "--adm-accent-soft": "#f1f5f9",
               }}
             >
               <div className="adm_dash_top">
-                <div>
-                  <div className="adm_dash_label">Overall progress</div>
-                  <div className="adm_dash_value">65%</div>
-                </div>
-                <div className="adm_dash_icon_box">
-                  <FiTrendingUp />
-                </div>
-              </div>
-              <div className="adm_dash_footer">
-                <div style={{ flex: 1, minWidth: "70px" }}>
-                  <Progress
-                    percent={65}
-                    showInfo={false}
-                    strokeWidth={6}
-                    strokeColor={{ "0%": "#8a9bf8", "100%": "#5b69ca" }}
-                    trailColor="#f1f5f9"
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "8px",
+                  }}
+                >
+                  <Skeleton.Input
+                    active
+                    size="small"
+                    style={{ width: 95, height: 14 }}
+                  />
+                  <Skeleton.Input
+                    active
+                    size="small"
+                    style={{ width: 70, height: 24 }}
                   />
                 </div>
-                <span style={{ whiteSpace: "nowrap" }}>Checkpoints</span>
+                <Skeleton.Button
+                  active
+                  style={{ width: 34, height: 34, borderRadius: 10 }}
+                />
+              </div>
+              <div className="adm_dash_footer">
+                <Skeleton.Input
+                  active
+                  size="small"
+                  style={{ width: 80, height: 18, borderRadius: 999 }}
+                />
+                <Skeleton.Input
+                  active
+                  size="small"
+                  style={{ width: 72, height: 13 }}
+                />
               </div>
             </div>
-          </div>
-        );
-      })()}
+          ))}
+        </div>
+      ) : (
+        (() => {
+          const onlineCount = Number(
+            allAdmissionsRegionCounts?.online_mode ?? 0,
+          );
+          const classroomCount = Number(
+            allAdmissionsRegionCounts?.classroom_mode ?? 0,
+          );
+          const totalAdmissionsCount =
+            Number(allAdmissionsRegionCounts?.total_count ?? 0) ||
+            onlineCount + classroomCount;
+
+          return (
+            <div className="adm_kpi_grid_4">
+              <div
+                className={`adm_dash_card clickable ${modeStatus === "" ? "active" : ""}`}
+                style={{
+                  "--adm-accent": "#4f46e5",
+                  "--adm-accent-soft": "#eef2ff",
+                }}
+                onClick={() => {
+                  if (modeStatus === "") return;
+                  setModeStatus("");
+                  setPagination({ page: 1 });
+                  fetchAdmissionsData({ bucket: "", pageNumber: 1 });
+                }}
+              >
+                <div className="adm_dash_top">
+                  <div>
+                    <div className="adm_dash_label">Total admissions</div>
+                    <div className="adm_dash_value">
+                      {totalAdmissionsCount.toLocaleString("en-IN")}
+                    </div>
+                  </div>
+                  <div className="adm_dash_icon_box">
+                    <FiUsers />
+                  </div>
+                </div>
+                <div className="adm_dash_footer">
+                  <span className="adm_dash_badge">All Modes</span>
+                  <span>In current results</span>
+                </div>
+              </div>
+
+              <div
+                className={`adm_dash_card clickable ${modeStatus === "Online" ? "active" : ""}`}
+                style={{
+                  "--adm-accent": "#2563eb",
+                  "--adm-accent-soft": "#eff6ff",
+                }}
+                onClick={() => {
+                  if (modeStatus === "Online") return;
+                  setModeStatus("Online");
+                  setPagination({ page: 1 });
+                  fetchAdmissionsData({ bucket: "Online", pageNumber: 1 });
+                }}
+              >
+                <div className="adm_dash_top">
+                  <div>
+                    <div className="adm_dash_label">Online</div>
+                    <div className="adm_dash_value">
+                      {onlineCount.toLocaleString("en-IN")}
+                    </div>
+                  </div>
+                  <div className="adm_dash_icon_box">
+                    <FiMonitor />
+                  </div>
+                </div>
+                <div className="adm_dash_footer">
+                  <span className="adm_dash_badge">Online Training</span>
+                  <span>Click to filter</span>
+                </div>
+              </div>
+
+              <div
+                className={`adm_dash_card clickable ${modeStatus === "Classroom" ? "active" : ""}`}
+                style={{
+                  "--adm-accent": "#059669",
+                  "--adm-accent-soft": "#d1fae5",
+                }}
+                onClick={() => {
+                  if (modeStatus === "Classroom") return;
+                  setModeStatus("Classroom");
+                  setPagination({ page: 1 });
+                  fetchAdmissionsData({ bucket: "Classroom", pageNumber: 1 });
+                }}
+              >
+                <div className="adm_dash_top">
+                  <div>
+                    <div className="adm_dash_label">Classroom</div>
+                    <div className="adm_dash_value">
+                      {classroomCount.toLocaleString("en-IN")}
+                    </div>
+                  </div>
+                  <div className="adm_dash_icon_box">
+                    <FiHome />
+                  </div>
+                </div>
+                <div className="adm_dash_footer">
+                  <span className="adm_dash_badge">Classroom Training</span>
+                  <span>Click to filter</span>
+                </div>
+              </div>
+
+              <div
+                className="adm_dash_card"
+                style={{
+                  "--adm-accent": "#7c3aed",
+                  "--adm-accent-soft": "#f3e8ff",
+                }}
+              >
+                <div className="adm_dash_top">
+                  <div>
+                    <div className="adm_dash_label">Overall progress</div>
+                    <div className="adm_dash_value">65%</div>
+                  </div>
+                  <div className="adm_dash_icon_box">
+                    <FiTrendingUp />
+                  </div>
+                </div>
+                <div className="adm_dash_footer">
+                  <div style={{ flex: 1, minWidth: "70px" }}>
+                    <Progress
+                      percent={65}
+                      showInfo={false}
+                      strokeWidth={6}
+                      strokeColor={{ "0%": "#8a9bf8", "100%": "#5b69ca" }}
+                      trailColor="#f1f5f9"
+                    />
+                  </div>
+                  <span style={{ whiteSpace: "nowrap" }}>Checkpoints</span>
+                </div>
+              </div>
+            </div>
+          );
+        })()
+      )}
 
       <Row align="middle">
         <Col
