@@ -1,5 +1,15 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Row, Col, Tooltip, Drawer, Checkbox, Button, Flex, Radio } from "antd";
+import {
+  Row,
+  Col,
+  Tooltip,
+  Drawer,
+  Checkbox,
+  Button,
+  Flex,
+  Radio,
+  Grid,
+} from "antd";
 import CommonOutlinedInput from "../Common/CommonOutlinedInput";
 import { CiSearch } from "react-icons/ci";
 import { FiFilter } from "react-icons/fi";
@@ -11,6 +21,7 @@ import { DownloadOutlined } from "@ant-design/icons";
 import CommonTable from "../Common/CommonTable";
 import EllipsisTooltip from "../Common/EllipsisTooltip";
 import CommonMultiSelectField from "../Common/CommonMultiSelectField";
+import RegionBranchSummaryCard from "../Common/RegionBranchSummaryCard";
 import moment from "moment";
 import CommonMuiCustomDatePicker from "../Common/CommonMuiCustomDatePicker";
 import {
@@ -52,6 +63,8 @@ export default function FeeHistory({
   //regions
   const regionOptions = useSelector((state) => state.globalregionslist);
 
+  const screens = Grid.useBreakpoint();
+  const isVeryLargeScreen = Boolean(screens.xxl);
   const mounted = useRef(false);
   const [searchValue, setSearchValue] = useState("");
   const [feeHistoryData, setFeeHistoryData] = useState([]);
@@ -59,6 +72,9 @@ export default function FeeHistory({
   const [selectedDates, setSelectedDates] = useState([]);
   const [loginUserId, setLoginUserId] = useState("");
   const [regionCounts, setRegionCounts] = useState(null);
+  const [regionAndBranchWiseCounts, setRegionAndBranchWiseCounts] = useState(
+    [],
+  );
   const [isOpenPaymentDrawer, setIsOpenPaymentDrawer] = useState(false);
   const [customerDetails, setCustomerDetails] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -545,13 +561,25 @@ export default function FeeHistory({
 
     const from_date = formatToBackendIST(startDate);
     const to_date = formatToBackendIST(endDate);
+    const getLoginUserDetails = localStorage.getItem("loginUserDetails");
+    const convertAsJson = JSON.parse(getLoginUserDetails || "{}");
+    const login_user_id = convertAsJson?.user_id || "";
 
     const payload = {
       date_type: dateType,
       start_date: moment(from_date).format("YYYY-MM-DD"),
       end_date: moment(to_date).format("YYYY-MM-DD"),
       ...(searchvalue && { search_filter: searchvalue }),
-      ...(regionId && { region_id: regionId }),
+      ...(permissions.length > 0 &&
+      !permissions.includes("View Datas Across All Regions")
+        ? {
+            region_id: login_user_id.startsWith("CHN")
+              ? 1
+              : login_user_id.startsWith("BNG")
+                ? 2
+                : 3,
+          }
+        : regionId && { region_id: regionId }),
       ...(branchId && { branch_id: branchId }),
       user_ids: downliners,
       page: pageNumber,
@@ -566,6 +594,7 @@ export default function FeeHistory({
         response?.data?.result?.data || response?.data?.data || [];
       setFeeHistoryData(resultData);
       setRegionCounts(response?.data?.bucketData || null);
+      setRegionAndBranchWiseCounts(response?.data?.branch_counts || []);
 
       const paginations =
         response?.data?.result?.pagination || response?.data?.pagination || {};
@@ -583,6 +612,7 @@ export default function FeeHistory({
     } catch (error) {
       setFeeHistoryData([]);
       setRegionCounts(null);
+      setRegionAndBranchWiseCounts([]);
       setLoading(false);
       console.log("fee history error", error);
     }
@@ -816,32 +846,19 @@ export default function FeeHistory({
   return (
     <div>
       <Row
+        justify="space-between"
         style={{
           alignItems: "center",
           marginTop: "22px",
         }}
+        gutter={12}
       >
-        <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={
-            { 3: 22, 2: 20, 1: 18, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-          xxl={
-            { 3: 18, 2: 20, 1: 16, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-        >
+        <Col flex="1 1 0%" style={{ minWidth: 0 }}>
           <Row gutter={12} align="middle" wrap={false}>
-            <Col flex="1 1 0%">
+            <Col
+              flex={isVeryLargeScreen ? "0 1 260px" : "0 1 220px"}
+              style={{ minWidth: "140px" }}
+            >
               <div
                 className="overallduecustomers_filterContainer"
                 style={{ marginBottom: "0px" }}
@@ -884,74 +901,11 @@ export default function FeeHistory({
                 />
               </div>
             </Col>
-
-            {permissions.includes("Region-Wise Filtering") && (
-              <Col flex="0.8 1 0%">
-                <CommonSelectField
-                  height="33px"
-                  label="Select Region"
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={regionOptions}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setSelectedRegionId(value);
-                    setSelectedBranchId(null);
-                    setSelectedUserId([]);
-                    setPagination({
-                      page: 1,
-                    });
-                    fetchFeeHistoryData({
-                      regionId: value,
-                      branchId: null,
-                      downliners: defaultAllDownliners,
-                      pageNumber: 1,
-                    });
-                    if (value) {
-                      getUsersData(value, null);
-                      getBranchesData(value);
-                    } else {
-                      setBranchOptions([]);
-                      setSubUsers(downlineUsers);
-                    }
-                  }}
-                  value={selectedRegionId}
-                  disableClearable={false}
-                />
-              </Col>
-            )}
-
-            {permissions.includes("Branch-Wise Filtering") && (
-              <Col flex="0.8 1 0%">
-                <CommonSelectField
-                  height="33px"
-                  label="Select Branch"
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={branchOptions}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setSelectedBranchId(value);
-                    setSelectedUserId([]);
-                    getUsersData(selectedRegionId, value);
-                    setPagination({
-                      page: 1,
-                    });
-                    fetchFeeHistoryData({
-                      branchId: value,
-                      downliners: defaultAllDownliners,
-                      pageNumber: 1,
-                    });
-                  }}
-                  value={selectedBranchId}
-                  disableClearable={false}
-                  disabled={selectedRegionId == 3 ? true : false}
-                />
-              </Col>
-            )}
-
             {permissions.includes("User-Wise Filtering") && (
-              <Col flex="1 1 0%">
+              <Col
+                flex={isVeryLargeScreen ? "0 1 250px" : "0 1 210px"}
+                style={{ minWidth: "140px" }}
+              >
                 <CommonMultiSelectField
                   height="34px"
                   label="Select User"
@@ -966,7 +920,7 @@ export default function FeeHistory({
               </Col>
             )}
 
-            <Col flex="1.5 1 0%">
+            <Col flex={isVeryLargeScreen ? "0 1 330px" : "0 1 290px"}>
               <div style={{ position: "relative" }}>
                 <div
                   style={{
@@ -1058,23 +1012,7 @@ export default function FeeHistory({
           </Row>
         </Col>
         <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={
-            { 3: 2, 2: 4, 1: 6, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-          xxl={
-            { 3: 6, 2: 4, 1: 8, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
+          flex="none"
           style={{
             display: "flex",
             justifyContent: "flex-end",
@@ -1105,50 +1043,52 @@ export default function FeeHistory({
         </Col>
       </Row>
 
-      {permissions.includes("Show Region Summary") && (
-        <div className="livelead_today_summary_container">
-          <p className="livelead_today_label">Region Summary</p>
-
-          <div className="livelead_badge_item online">
-            <div
-              className="livelead_badge_dot"
-              style={{ backgroundColor: "#3c9111" }}
-            />
-            <p className="livelead_badge_text">
-              Hub{" "}
-              <span className="livelead_badge_count">
-                {regionCounts?.hub ?? "-"}
-              </span>
-            </p>
-          </div>
-
-          <div className="livelead_badge_item classroom">
-            <div
-              className="livelead_badge_dot"
-              style={{ backgroundColor: "#1e90ff" }}
-            />
-            <p className="livelead_badge_text">
-              Chennai{" "}
-              <span className="livelead_badge_count">
-                {regionCounts?.chennai ?? "-"}
-              </span>
-            </p>
-          </div>
-
-          <div className="livelead_badge_item corporate">
-            <div
-              className="livelead_badge_dot"
-              style={{ backgroundColor: "#607d8b" }}
-            />
-            <p className="livelead_badge_text">
-              Bangalore{" "}
-              <span className="livelead_badge_count">
-                {regionCounts?.bangalore ?? "-"}
-              </span>
-            </p>
-          </div>
-        </div>
-      )}
+      <RegionBranchSummaryCard
+        permissions={permissions}
+        regionAndBranchWiseCounts={regionAndBranchWiseCounts}
+        selectedRegionId={selectedRegionId}
+        selectedBranchId={selectedBranchId}
+        style={{ marginTop: "16px", marginBottom: "14px" }}
+        onSelectRegion={(nextRegion) => {
+          setSelectedRegionId(nextRegion);
+          setSelectedBranchId(null);
+          setSelectedUserId([]);
+          setPagination({ page: 1 });
+          getUsersData(nextRegion, null);
+          getBranchesData(nextRegion);
+          fetchFeeHistoryData({
+            regionId: nextRegion,
+            branchId: null,
+            downliners: defaultAllDownliners,
+            pageNumber: 1,
+          });
+        }}
+        onSelectBranch={(nextBranch) => {
+          setSelectedBranchId(nextBranch);
+          setSelectedUserId([]);
+          setPagination({ page: 1 });
+          getUsersData(selectedRegionId, nextBranch);
+          fetchFeeHistoryData({
+            branchId: nextBranch,
+            downliners: defaultAllDownliners,
+            pageNumber: 1,
+          });
+        }}
+        onClearFilter={() => {
+          setSelectedRegionId(null);
+          setSelectedBranchId(null);
+          setSelectedUserId([]);
+          setBranchOptions([]);
+          setSubUsers(downlineUsers);
+          setPagination({ page: 1 });
+          fetchFeeHistoryData({
+            regionId: null,
+            branchId: null,
+            downliners: defaultAllDownliners,
+            pageNumber: 1,
+          });
+        }}
+      />
 
       <div style={{ marginTop: "20px" }}>
         <CommonTable

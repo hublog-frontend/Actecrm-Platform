@@ -16,6 +16,7 @@ import { CiSearch } from "react-icons/ci";
 import { IoIosClose } from "react-icons/io";
 import { IoFilter } from "react-icons/io5";
 import CommonOutlinedInput from "../Common/CommonOutlinedInput";
+import RegionBranchSummaryCard from "../Common/RegionBranchSummaryCard";
 import CommonTable from "../Common/CommonTable";
 import "./styles.css";
 import "../Customers/styles.css";
@@ -1634,141 +1635,49 @@ export default function Admissions() {
         </Col>
       </Row>
 
-      {(permissions.includes("Region-Wise Filtering") ||
-        permissions.includes("Branch-Wise Filtering")) && (
-        <div className="adm_region_branch_card">
-          {(permissions.includes("Region-Wise Filtering") ||
-            permissions.includes("Show Region Summary")) && (
-            <div className="adm_summary_row">
-              <div className="adm_summary_left">
-                <span className="adm_summary_label">REGION SUMMARY</span>
-                {[...regionAndBranchWiseCounts]
-                  .sort((a, b) => {
-                    const order = { 3: 1, 1: 2, 2: 3 };
-                    return order[a.region_id] - order[b.region_id];
-                  })
-                  .map((reg) => {
-                    const isActive = selectedRegionId === reg.region_id;
-                    const color =
-                      reg.region_id == 3
-                        ? "#16a34a"
-                        : reg.region_id == 1
-                          ? "#2563eb"
-                          : reg.region_id == 2
-                            ? "#b45309"
-                            : "#4f46e5";
-                    return (
-                      <button
-                        key={reg.region_id}
-                        type="button"
-                        className={`adm_filter_pill ${isActive ? "active" : ""}`}
-                        style={{ "--pill-color": color }}
-                        onClick={() => {
-                          if (!permissions.includes("Region-Wise Filtering")) {
-                            return;
-                          }
-                          const nextRegion = isActive ? null : reg.region_id;
-                          setSelectedRegionId(nextRegion);
-                          setSelectedBranchId(null);
-                          setSelectedUserId([]);
-                          setPagination({ page: 1 });
-                          if (nextRegion) {
-                            getUsersData(nextRegion, null);
-                          } else {
-                            setSubUsers(downlineUsers);
-                          }
-                          fetchAdmissionsData({
-                            regionId: nextRegion,
-                            branchId: null,
-                            downliners: defaultAllDownliners,
-                            pageNumber: 1,
-                          });
-                        }}
-                      >
-                        <span className="adm_filter_pill_dot" />
-                        <span>{reg.region_name}</span>
-                        <span className="adm_filter_pill_count">
-                          {reg.total_count ?? 0}
-                        </span>
-                      </button>
-                    );
-                  })}
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                }}
-              >
-                {(selectedRegionId || selectedBranchId) && (
-                  <button
-                    type="button"
-                    className="adm_summary_clear_btn"
-                    onClick={() => {
-                      setSelectedRegionId(null);
-                      setSelectedBranchId(null);
-                      setSelectedUserId([]);
-                      setSubUsers(downlineUsers);
-                      setPagination({ page: 1 });
-                      fetchAdmissionsData({
-                        regionId: null,
-                        branchId: null,
-                        downliners: defaultAllDownliners,
-                        pageNumber: 1,
-                      });
-                    }}
-                  >
-                    Clear filter
-                  </button>
-                )}
-                <span className="adm_summary_hint">
-                  Click any pill to filter
-                </span>
-              </div>
-            </div>
-          )}
-
-          {permissions.includes("Branch-Wise Filtering") &&
-            regionAndBranchWiseCounts.length > 0 && (
-              <div className="adm_summary_row">
-                <div className="adm_summary_left">
-                  <span className="adm_summary_label">BRANCHES</span>
-                  {regionAndBranchWiseCounts.map((reg) =>
-                    (reg.branches || []).map((br) => {
-                      const isActive = selectedBranchId === br.branch_id;
-                      return (
-                        <button
-                          key={br.branch_id}
-                          type="button"
-                          className={`adm_filter_pill ${isActive ? "active" : ""}`}
-                          style={{ "--pill-color": "#4f46e5" }}
-                          onClick={() => {
-                            const nextBranch = isActive ? null : br.branch_id;
-                            setSelectedBranchId(nextBranch);
-                            setSelectedUserId([]);
-                            setPagination({ page: 1 });
-                            getUsersData(selectedRegionId, nextBranch);
-                            fetchAdmissionsData({
-                              branchId: nextBranch,
-                              downliners: defaultAllDownliners,
-                              pageNumber: 1,
-                            });
-                          }}
-                        >
-                          <span>{br.branch_name}</span>
-                          <span className="adm_filter_pill_count">
-                            ({br.count ?? 0})
-                          </span>
-                        </button>
-                      );
-                    }),
-                  )}
-                </div>
-              </div>
-            )}
-        </div>
-      )}
+      <RegionBranchSummaryCard
+        permissions={permissions}
+        regionAndBranchWiseCounts={regionAndBranchWiseCounts}
+        selectedRegionId={selectedRegionId}
+        selectedBranchId={selectedBranchId}
+        onSelectRegion={(nextRegion) => {
+          setSelectedRegionId(nextRegion);
+          setSelectedBranchId(null);
+          setSelectedUserId([]);
+          setPagination({ page: 1 });
+          getUsersData(nextRegion, null);
+          fetchAdmissionsData({
+            regionId: nextRegion,
+            branchId: null,
+            downliners: defaultAllDownliners,
+            pageNumber: 1,
+          });
+        }}
+        onSelectBranch={(nextBranch) => {
+          setSelectedBranchId(nextBranch);
+          setSelectedUserId([]);
+          setPagination({ page: 1 });
+          getUsersData(selectedRegionId, nextBranch);
+          fetchAdmissionsData({
+            branchId: nextBranch,
+            downliners: defaultAllDownliners,
+            pageNumber: 1,
+          });
+        }}
+        onClearFilter={() => {
+          setSelectedRegionId(null);
+          setSelectedBranchId(null);
+          setSelectedUserId([]);
+          setSubUsers(downlineUsers);
+          setPagination({ page: 1 });
+          fetchAdmissionsData({
+            regionId: null,
+            branchId: null,
+            downliners: defaultAllDownliners,
+            pageNumber: 1,
+          });
+        }}
+      />
 
       {/* Student records card with 6 Stage Buckets */}
       <div className="adm_records_card">

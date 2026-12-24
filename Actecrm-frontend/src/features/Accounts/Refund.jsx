@@ -9,6 +9,7 @@ import {
   Checkbox,
   Divider,
   Modal,
+  Grid,
 } from "antd";
 import CommonOutlinedInput from "../Common/CommonOutlinedInput";
 import { IoIosClose } from "react-icons/io";
@@ -20,6 +21,7 @@ import { SlActionUndo } from "react-icons/sl";
 import { RiRefund2Fill } from "react-icons/ri";
 import { DownloadOutlined } from "@ant-design/icons";
 import CommonMultiSelectField from "../Common/CommonMultiSelectField";
+import RegionBranchSummaryCard from "../Common/RegionBranchSummaryCard";
 import {
   formatToBackendIST,
   getPreviousYearDec26ToCurrentYearDec25,
@@ -68,7 +70,12 @@ export default function Refund({
   const searchTimeoutRef = useRef(null);
   const [paymentType, setPaymentType] = useState("NEW");
   const [statusCount, setStatusCount] = useState({});
+  const screens = Grid.useBreakpoint();
+  const isVeryLargeScreen = Boolean(screens.xxl);
   const [regionCounts, setRegionCounts] = useState(null);
+  const [regionAndBranchWiseCounts, setRegionAndBranchWiseCounts] = useState(
+    [],
+  );
 
   useEffect(() => {
     if (filterData && mounted.current && allDownliners.length > 0) {
@@ -622,12 +629,24 @@ export default function Refund({
 
     const from_date = formatToBackendIST(startDate);
     const to_date = formatToBackendIST(endDate);
+    const getLoginUserDetails = localStorage.getItem("loginUserDetails");
+    const convertAsJson = JSON.parse(getLoginUserDetails || "{}");
+    const login_user_id = convertAsJson?.user_id || "";
 
     const payload = {
       start_date: moment(from_date).format("YYYY-MM-DD"),
       end_date: moment(to_date).format("YYYY-MM-DD"),
       ...(searchvalue && { search_filter: searchvalue }),
-      ...(regionId && { region_id: regionId }),
+      ...(permissions.length > 0 &&
+      !permissions.includes("View Datas Across All Regions")
+        ? {
+            region_id: login_user_id.startsWith("CHN")
+              ? 1
+              : login_user_id.startsWith("BNG")
+                ? 2
+                : 3,
+          }
+        : regionId && { region_id: regionId }),
       ...(branchId && { branch_id: branchId }),
       user_ids: downliners,
       ...(status && { status: status }),
@@ -639,6 +658,7 @@ export default function Refund({
       console.log("refund customers response", response);
       setRefundData(response?.data?.customers || []);
       setRegionCounts(response?.data?.region_counts || null);
+      setRegionAndBranchWiseCounts(response?.data?.branch_counts || []);
       setStatusCount(response?.data?.refund_counts || null);
       const paginations = response?.data?.pagination;
 
@@ -653,6 +673,7 @@ export default function Refund({
     } catch (error) {
       setRefundData([]);
       setRegionCounts(null);
+      setRegionAndBranchWiseCounts([]);
       setStatusCount(null);
       setLoading(false);
       console.log("refund customers error", error);
@@ -1043,32 +1064,19 @@ export default function Refund({
   return (
     <div>
       <Row
+        justify="space-between"
         style={{
           alignItems: "center",
           marginTop: "22px",
         }}
+        gutter={12}
       >
-        <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={
-            { 3: 22, 2: 20, 1: 18, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-          xxl={
-            { 3: 18, 2: 20, 1: 16, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-        >
+        <Col flex="1 1 0%" style={{ minWidth: 0 }}>
           <Row gutter={12} align="middle" wrap={false}>
-            <Col flex="1 1 0%">
+            <Col
+              flex={isVeryLargeScreen ? "0 1 260px" : "0 1 220px"}
+              style={{ minWidth: "140px" }}
+            >
               <div
                 className="overallduecustomers_filterContainer"
                 style={{ marginBottom: "0px" }}
@@ -1111,78 +1119,15 @@ export default function Refund({
                 />
               </div>
             </Col>
-
-            {permissions.includes("Region-Wise Filtering") && (
-              <Col flex="0.8 1 0%">
-                <CommonSelectField
-                  height="33px"
-                  label="Select Region"
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={regionOptions}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setSelectedRegionId(value);
-                    setSelectedBranchId(null);
-                    setSelectedUserId([]);
-                    setPagination({
-                      page: 1,
-                    });
-                    fetchRefundCustomersData({
-                      regionId: value,
-                      branchId: null,
-                      downliners: defaultAllDownliners,
-                      page: 1,
-                    });
-                    if (value) {
-                      getUsersData(value, null);
-                      getBranchesData(value);
-                    } else {
-                      setBranchOptions([]);
-                      setSubUsers(downlineUsers);
-                    }
-                  }}
-                  value={selectedRegionId}
-                  disableClearable={false}
-                />
-              </Col>
-            )}
-
-            {permissions.includes("Branch-Wise Filtering") && (
-              <Col flex="0.8 1 0%">
-                <CommonSelectField
-                  height="33px"
-                  label="Select Branch"
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={branchOptions}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setSelectedBranchId(value);
-                    setSelectedUserId([]);
-                    getUsersData(selectedRegionId, value);
-                    setPagination({
-                      page: 1,
-                    });
-                    fetchRefundCustomersData({
-                      branchId: value,
-                      downliners: defaultAllDownliners,
-                      page: 1,
-                    });
-                  }}
-                  value={selectedBranchId}
-                  disableClearable={false}
-                  disabled={selectedRegionId == 3 ? true : false}
-                />
-              </Col>
-            )}
-
             {permissions.includes("User-Wise Filtering") && (
-              <Col flex="1 1 0%">
+              <Col
+                flex={isVeryLargeScreen ? "0 1 250px" : "0 1 210px"}
+                style={{ minWidth: "140px" }}
+              >
                 <CommonMultiSelectField
-                  height="34px"
+                  height="33px"
                   label="Select User"
-                  labelMarginTop="1px"
+                  labelMarginTop="0px"
                   labelFontSize="11px"
                   width={"100%"}
                   options={subUsers}
@@ -1193,7 +1138,7 @@ export default function Refund({
               </Col>
             )}
 
-            <Col flex="1.5 1 0%">
+            <Col flex={isVeryLargeScreen ? "0 1 330px" : "0 1 290px"}>
               <div style={{ position: "relative" }}>
                 <CommonMuiCustomDatePicker
                   label={"Filter by Joining Date"}
@@ -1216,23 +1161,7 @@ export default function Refund({
           </Row>
         </Col>
         <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={
-            { 3: 2, 2: 4, 1: 6, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-          xxl={
-            { 3: 6, 2: 4, 1: 8, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
+          flex="none"
           style={{
             display: "flex",
             justifyContent: "flex-end",
@@ -1263,245 +1192,142 @@ export default function Refund({
         </Col>
       </Row>
 
-      {permissions.includes("Show Region Summary") ? (
-        <>
-          <Row style={{ marginBottom: "16px" }}>
-            <Col
-              span={24}
-              style={{ display: "flex", gap: "16px", alignItems: "center" }}
-            >
-              <Flex
-                gap="middle"
-                wrap="wrap"
-                align="center"
-                style={{ marginTop: "18px" }}
-              >
-                {[
-                  {
-                    label: "Requested",
-                    value: "Refund Request",
-                    baseColor: "#607d8b",
-                    count: statusCount?.refund_request_count || 0,
-                  },
-                  {
-                    label: "Ready to Pay",
-                    value: "Refund Ready to Pay",
-                    baseColor: "#ffa502",
-                    count: statusCount?.refund_ready_to_pay_count || 0,
-                  },
-                  {
-                    label: "Refunded",
-                    value: "Refunded",
-                    baseColor: "#3c9111",
-                    count: statusCount?.refunded_count || 0,
-                  },
-                ].map((bucket) => {
-                  const isActive = status === bucket.value;
-                  const baseColor = bucket.baseColor;
-                  return (
-                    <div
-                      key={bucket.label}
-                      onClick={() => {
-                        if (status == bucket?.value) {
-                          return;
-                        }
-                        setStatus(bucket.value);
-                        setPagination({ ...pagination, page: 1 });
-                        fetchRefundCustomersData({
-                          status: bucket.value,
-                          pageNumber: 1,
-                        });
-                      }}
-                      className={`leadmanager_bucket ${isActive ? "active" : ""}`}
-                      style={{
-                        border: `1px solid ${isActive ? baseColor : baseColor + "66"}`,
-                        backgroundColor: isActive
-                          ? baseColor
-                          : baseColor + "15",
-                        color: isActive ? "#fff" : baseColor,
-                        minWidth: "max-content",
-                      }}
-                    >
-                      {bucket.label}{" "}
-                      {bucket.count !== null && `( ${bucket.count} )`}
-                    </div>
-                  );
-                })}
-              </Flex>
-            </Col>
-          </Row>
-
-          <Row style={{ marginTop: "16px" }}>
-            <Col span={12}>
-              <div
-                className="livelead_today_summary_container"
-                style={{ marginTop: "0px" }}
-              >
-                <p className="livelead_today_label">Region Summary</p>
-
-                <div className="livelead_badge_item online">
-                  <div
-                    className="livelead_badge_dot"
-                    style={{ backgroundColor: "#3c9111" }}
-                  />
-                  <p className="livelead_badge_text">
-                    Hub{" "}
-                    <span className="livelead_badge_count">
-                      {regionCounts?.hub_region ?? "-"}
-                    </span>
-                  </p>
-                </div>
-
-                <div className="livelead_badge_item classroom">
-                  <div
-                    className="livelead_badge_dot"
-                    style={{ backgroundColor: "#1e90ff" }}
-                  />
-                  <p className="livelead_badge_text">
-                    Chennai{" "}
-                    <span className="livelead_badge_count">
-                      {regionCounts?.chennai_region ?? "-"}
-                    </span>
-                  </p>
-                </div>
-
-                <div className="livelead_badge_item corporate">
-                  <div
-                    className="livelead_badge_dot"
-                    style={{ backgroundColor: "#607d8b" }}
-                  />
-                  <p className="livelead_badge_text">
-                    Bangalore{" "}
-                    <span className="livelead_badge_count">
-                      {regionCounts?.bangalore_region ?? "-"}
-                    </span>
-                  </p>
-                </div>
-              </div>
-            </Col>
-
-            {status === "Refunded" && (
-              <Col
-                span={12}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "flex-end",
-                }}
-              >
+      <Row style={{ marginTop: "16px", marginBottom: "14px" }} align="middle">
+        <Col
+          span={12}
+          style={{ display: "flex", gap: "16px", alignItems: "center" }}
+        >
+          <Flex gap="middle" wrap="wrap" align="center">
+            {[
+              {
+                label: "Requested",
+                value: "Refund Request",
+                baseColor: "#607d8b",
+                count: statusCount?.refund_request_count || 0,
+              },
+              {
+                label: "Ready to Pay",
+                value: "Refund Ready to Pay",
+                baseColor: "#ffa502",
+                count: statusCount?.refund_ready_to_pay_count || 0,
+              },
+              {
+                label: "Refunded",
+                value: "Refunded",
+                baseColor: "#3c9111",
+                count: statusCount?.refunded_count || 0,
+              },
+            ].map((bucket) => {
+              const isActive = status === bucket.value;
+              const baseColor = bucket.baseColor;
+              return (
                 <div
-                  className="overall_pending_amount_card"
+                  key={bucket.label}
+                  onClick={() => {
+                    if (status == bucket?.value) {
+                      return;
+                    }
+                    setStatus(bucket.value);
+                    setPagination({ ...pagination, page: 1 });
+                    fetchRefundCustomersData({
+                      status: bucket.value,
+                      pageNumber: 1,
+                    });
+                  }}
+                  className={`leadmanager_bucket ${isActive ? "active" : ""}`}
                   style={{
-                    padding: "8px 16px",
-                    borderLeft: "5px solid #3C9111",
+                    border: `1px solid ${isActive ? baseColor : baseColor + "66"}`,
+                    backgroundColor: isActive ? baseColor : baseColor + "15",
+                    color: isActive ? "#fff" : baseColor,
+                    minWidth: "max-content",
                   }}
                 >
-                  <span className="overall_pending_amount_label">
-                    Total Refunded Amount:
-                  </span>
-                  <span
-                    className="overall_pending_amount_value"
-                    style={{ color: "#3C9111" }}
-                  >
-                    ₹
-                    {Number(pagination.overall_refunded_amount)?.toLocaleString(
-                      "en-IN",
-                    ) || 0}
-                  </span>
+                  {bucket.label}{" "}
+                  {bucket.count !== null && `( ${bucket.count} )`}
                 </div>
-              </Col>
-            )}
-          </Row>
-        </>
-      ) : (
-        <Row style={{ marginTop: "20px", marginBottom: "24px" }}>
+              );
+            })}
+          </Flex>
+        </Col>
+        {status === "Refunded" && (
           <Col
             span={12}
-            style={{ display: "flex", gap: "16px", alignItems: "center" }}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "flex-end",
+            }}
           >
-            <Flex gap="middle" wrap="wrap" align="center">
-              {[
-                {
-                  label: "Requested",
-                  value: "Refund Request",
-                  baseColor: "#607d8b",
-                  count: statusCount?.refund_request_count || 0,
-                },
-                {
-                  label: "Ready to Pay",
-                  value: "Refund Ready to Pay",
-                  baseColor: "#ffa502",
-                  count: statusCount?.refund_ready_to_pay_count || 0,
-                },
-                {
-                  label: "Refunded",
-                  value: "Refunded",
-                  baseColor: "#3c9111",
-                  count: statusCount?.refunded_count || 0,
-                },
-              ].map((bucket) => {
-                const isActive = status === bucket.value;
-                const baseColor = bucket.baseColor;
-                return (
-                  <div
-                    key={bucket.label}
-                    onClick={() => {
-                      if (status == bucket?.value) {
-                        return;
-                      }
-                      setStatus(bucket.value);
-                      setPagination({ ...pagination, page: 1 });
-                      fetchRefundCustomersData({
-                        status: bucket.value,
-                        pageNumber: 1,
-                      });
-                    }}
-                    className={`leadmanager_bucket ${isActive ? "active" : ""}`}
-                    style={{
-                      border: `1px solid ${isActive ? baseColor : baseColor + "66"}`,
-                      backgroundColor: isActive ? baseColor : baseColor + "15",
-                      color: isActive ? "#fff" : baseColor,
-                      minWidth: "max-content",
-                    }}
-                  >
-                    {bucket.label}{" "}
-                    {bucket.count !== null && `( ${bucket.count} )`}
-                  </div>
-                );
-              })}
-            </Flex>
-          </Col>
-
-          {status === "Refunded" && (
-            <Col
-              span={12}
+            <div
+              className="overall_pending_amount_card"
               style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "flex-end",
+                padding: "8px 16px",
+                borderLeft: "5px solid #3C9111",
               }}
             >
-              <div
-                className="overall_pending_amount_card"
-                style={{ padding: "8px 16px", borderLeft: "5px solid #3C9111" }}
+              <span className="overall_pending_amount_label">
+                Total Refunded Amount:
+              </span>
+              <span
+                className="overall_pending_amount_value"
+                style={{ color: "#3C9111" }}
               >
-                <span className="overall_pending_amount_label">
-                  Total Refunded Amount:
-                </span>
-                <span
-                  className="overall_pending_amount_value"
-                  style={{ color: "#3C9111" }}
-                >
-                  ₹
-                  {Number(pagination.overall_refunded_amount)?.toLocaleString(
-                    "en-IN",
-                  ) || 0}
-                </span>
-              </div>
-            </Col>
-          )}
-        </Row>
-      )}
+                ₹
+                {Number(pagination.overall_refunded_amount)?.toLocaleString(
+                  "en-IN",
+                ) || 0}
+              </span>
+            </div>
+          </Col>
+        )}
+      </Row>
+
+      <RegionBranchSummaryCard
+        permissions={permissions}
+        regionAndBranchWiseCounts={regionAndBranchWiseCounts}
+        selectedRegionId={selectedRegionId}
+        selectedBranchId={selectedBranchId}
+        style={{ marginTop: "6px", marginBottom: "16px" }}
+        onSelectRegion={(nextRegion) => {
+          setSelectedRegionId(nextRegion);
+          setSelectedBranchId(null);
+          setSelectedUserId([]);
+          setPagination({ page: 1 });
+          getUsersData(nextRegion, null);
+          getBranchesData(nextRegion);
+          fetchRefundCustomersData({
+            regionId: nextRegion,
+            branchId: null,
+            downliners: defaultAllDownliners,
+            pageNumber: 1,
+          });
+        }}
+        onSelectBranch={(nextBranch) => {
+          setSelectedBranchId(nextBranch);
+          setSelectedUserId([]);
+          setPagination({ page: 1 });
+          getUsersData(selectedRegionId, nextBranch);
+          fetchRefundCustomersData({
+            branchId: nextBranch,
+            downliners: defaultAllDownliners,
+            pageNumber: 1,
+          });
+        }}
+        onClearFilter={() => {
+          setSelectedRegionId(null);
+          setSelectedBranchId(null);
+          setSelectedUserId([]);
+          setBranchOptions([]);
+          setSubUsers(downlineUsers);
+          setPagination({ page: 1 });
+          fetchRefundCustomersData({
+            regionId: null,
+            branchId: null,
+            downliners: defaultAllDownliners,
+            pageNumber: 1,
+          });
+        }}
+      />
 
       <div style={{ marginTop: "16px" }}>
         <CommonTable

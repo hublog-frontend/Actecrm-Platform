@@ -10,6 +10,7 @@ import {
   Flex,
   Radio,
   Skeleton,
+  Grid,
 } from "antd";
 import { IoIosClose } from "react-icons/io";
 import { CiSearch } from "react-icons/ci";
@@ -20,6 +21,7 @@ import { IoMdSwap } from "react-icons/io";
 import { MdOutlineEmail, MdOutlineLocationOn } from "react-icons/md";
 import { FiUsers, FiUser, FiClock, FiCalendar } from "react-icons/fi";
 import CommonOutlinedInput from "../Common/CommonOutlinedInput";
+import RegionBranchSummaryCard from "../Common/RegionBranchSummaryCard";
 import CommonTable from "../Common/CommonTable";
 import "./styles.css";
 import {
@@ -67,7 +69,13 @@ export default function Batches({ mainType }) {
   const [isOpenAddBatchComponent, setIsOpenAddBatchComponent] = useState(false);
   const [batchesData, setBatchesData] = useState([]);
   const [editBatchItem, setEditBatchItem] = useState(null);
+  const screens = Grid.useBreakpoint();
+  const isLargeScreen = Boolean(screens.lg);
+  const isVeryLargeScreen = Boolean(screens.xxl);
   const [regionCounts, setRegionCounts] = useState(null);
+  const [regionAndBranchWiseCounts, setRegionAndBranchWiseCounts] = useState(
+    [],
+  );
   const [loading, setLoading] = useState(true);
   const [buttonLoading, setButtonLoading] = useState(false);
   /* ---------------- Trainer STATES ---------------- */
@@ -112,6 +120,7 @@ export default function Batches({ mainType }) {
 
   useEffect(() => {
     const PreviousAndCurrentDate = getPreviousYearDec26ToCurrentYearDec25();
+    setSelectedDates(PreviousAndCurrentDate);
     fetchBatchesData({
       trainerId: null,
       searchvalue: "",
@@ -180,7 +189,22 @@ export default function Batches({ mainType }) {
       type: mainType.toLowerCase(),
       ...(trainerId && { trainer_id: trainerId }),
       ...(customerSearch && { customer_search_filter: customerSearch }),
-      ...(regionId && { region_id: regionId }),
+      ...(permissions.length > 0 &&
+      !permissions.includes("View Datas Across All Regions")
+        ? {
+            region_id: (
+              JSON.parse(localStorage.getItem("loginUserDetails") || "{}")
+                ?.user_id || ""
+            ).startsWith("CHN")
+              ? 1
+              : (
+                    JSON.parse(localStorage.getItem("loginUserDetails") || "{}")
+                      ?.user_id || ""
+                  ).startsWith("BNG")
+                ? 2
+                : 3,
+          }
+        : regionId && { region_id: regionId }),
       ...(branchId && { branch_id: branchId }),
       start_date: startDate,
       end_date: endDate,
@@ -192,10 +216,12 @@ export default function Batches({ mainType }) {
       const responseData = response?.data?.data?.data || [];
       setBatchesData(responseData);
       setRegionCounts(response?.data?.data?.region_count || null);
+      setRegionAndBranchWiseCounts(response?.data?.data?.branch_counts || []);
       setLoading(false);
     } catch (error) {
       setLoading(false);
       setBatchesData([]);
+      setRegionAndBranchWiseCounts([]);
       console.log("get batches error", error);
     } finally {
       setLoading(false);
@@ -427,11 +453,23 @@ export default function Batches({ mainType }) {
 
   return (
     <div>
-      <Row align="middle">
-        <Col xs={24} sm={24} md={24} lg={20} xxl={18}>
-          <Row gutter={12} align="middle" wrap={false}>
+      <Row gutter={[12, 10]} justify="space-between" align="middle">
+        <Col
+          flex={isLargeScreen ? "1 1 0%" : "0 0 100%"}
+          style={{ minWidth: 0 }}
+        >
+          <Row gutter={[10, 10]} align="middle" wrap={!isLargeScreen}>
             {/* Trainer */}
-            <Col flex="0.9 1 0%">
+            <Col
+              flex={
+                isLargeScreen
+                  ? isVeryLargeScreen
+                    ? "0 1 240px"
+                    : "0 1 200px"
+                  : "1 1 180px"
+              }
+              style={{ minWidth: "150px" }}
+            >
               <CommonCustomerSingleSelectField
                 label="Trainer Search..."
                 height="33px"
@@ -452,7 +490,16 @@ export default function Batches({ mainType }) {
             </Col>
 
             {/* Candidate Search */}
-            <Col flex="0.9 1 0%">
+            <Col
+              flex={
+                isLargeScreen
+                  ? isVeryLargeScreen
+                    ? "0 1 240px"
+                    : "0 1 200px"
+                  : "1 1 180px"
+              }
+              style={{ minWidth: "150px" }}
+            >
               <div
                 className="overallduecustomers_filterContainer"
                 style={{ marginBottom: "0px" }}
@@ -491,49 +538,10 @@ export default function Batches({ mainType }) {
               </div>
             </Col>
 
-            {/* Region and Branch */}
-
-            {/* {permissions.includes("Region-Wise Filtering") && ( */}
-              <Col flex="0.8 1 0%">
-                <CommonSelectField
-                  width="100%"
-                  height="33px"
-                  label="Select Region"
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={regionOptions}
-                  onChange={handleSelectRegionId}
-                  value={selectedRegionId}
-                  disableClearable={false}
-                />
-              </Col>
-            {/* )} */}
-
-            {/* {permissions.includes("Branch-Wise Filtering") && ( */}
-              <Col flex="0.8 1 0%">
-                <CommonSelectField
-                  label="Branch"
-                  height="33px"
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={branchOptions}
-                  value={selectedBranchId}
-                  onChange={(e) => {
-                    setSelectedBranchId(e.target.value);
-                    fetchBatchesData({
-                      branchId: e.target.value,
-                    });
-                  }}
-                  error=""
-                  disableClearable={false}
-                  disabled={!selectedRegionId || selectedRegionId == 3}
-                />
-              </Col>
-            {/* )} */}
-
             {/* Date */}
-            <Col flex="1.4 1 0%">
+            <Col flex={isVeryLargeScreen ? "0 1 330px" : "0 1 290px"}>
               <CommonMuiCustomDatePicker
+                label={"Filter by Created Date"}
                 width="100%"
                 value={selectedDates}
                 onDateChange={(dates) => {
@@ -553,11 +561,7 @@ export default function Batches({ mainType }) {
 
         {/* Buttons */}
         <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={4}
-          xxl={6}
+          flex={isLargeScreen ? "none" : "0 0 100%"}
           style={{
             display: "flex",
             justifyContent: "flex-end",
@@ -590,53 +594,37 @@ export default function Batches({ mainType }) {
         </Col>
       </Row>
 
-      {permissions.includes("Show Region Summary") && (
-        <div
-          className="livelead_today_summary_container"
-          style={{ marginTop: "20px" }}
-        >
-          <p className="livelead_today_label">REGION SUMMARY</p>
-
-          <div className="livelead_badge_item online">
-            <div
-              className="livelead_badge_dot"
-              style={{ backgroundColor: "#3c9111" }}
-            />
-            <p className="livelead_badge_text">
-              Hub{" "}
-              <span className="livelead_badge_count">
-                {regionCounts?.hub_region ?? 0}
-              </span>
-            </p>
-          </div>
-
-          <div className="livelead_badge_item classroom">
-            <div
-              className="livelead_badge_dot"
-              style={{ backgroundColor: "#1e90ff" }}
-            />
-            <p className="livelead_badge_text">
-              Chennai{" "}
-              <span className="livelead_badge_count">
-                {regionCounts?.chennai_region ?? 0}
-              </span>
-            </p>
-          </div>
-
-          <div className="livelead_badge_item classroom">
-            <div
-              className="livelead_badge_dot"
-              style={{ backgroundColor: "#5b69ca" }}
-            />
-            <p className="livelead_badge_text">
-              Bangalore{" "}
-              <span className="livelead_badge_count">
-                {regionCounts?.bangalore_region ?? 0}
-              </span>
-            </p>
-          </div>
-        </div>
-      )}
+      <RegionBranchSummaryCard
+        permissions={permissions}
+        regionAndBranchWiseCounts={regionAndBranchWiseCounts}
+        selectedRegionId={selectedRegionId}
+        selectedBranchId={selectedBranchId}
+        style={{ marginTop: "16px", marginBottom: "8px" }}
+        onSelectRegion={(nextRegion) => {
+          setSelectedRegionId(nextRegion);
+          setSelectedBranchId(null);
+          getBranchesData(nextRegion);
+          fetchBatchesData({
+            regionId: nextRegion,
+            branchId: null,
+          });
+        }}
+        onSelectBranch={(nextBranch) => {
+          setSelectedBranchId(nextBranch);
+          fetchBatchesData({
+            branchId: nextBranch,
+          });
+        }}
+        onClearFilter={() => {
+          setSelectedRegionId(null);
+          setSelectedBranchId(null);
+          setBranchOptions([]);
+          fetchBatchesData({
+            regionId: null,
+            branchId: null,
+          });
+        }}
+      />
 
       <div
         className="batches_layout_container"

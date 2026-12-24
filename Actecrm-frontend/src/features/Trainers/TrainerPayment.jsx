@@ -13,8 +13,10 @@ import {
   Divider,
   Upload,
   Dropdown,
+  Grid,
 } from "antd";
 import CommonMuiCustomDatePicker from "../Common/CommonMuiCustomDatePicker";
+import RegionBranchSummaryCard from "../Common/RegionBranchSummaryCard";
 import { IoIosClose } from "react-icons/io";
 import { CiSearch } from "react-icons/ci";
 import { PiSealCheckFill } from "react-icons/pi";
@@ -366,7 +368,13 @@ export default function TrainerPayment() {
   });
   const [statusCounts, setStatusCounts] = useState(null);
   const [commercialTypeCounts, setCommercialTypeCounts] = useState(null);
+  const screens = Grid.useBreakpoint();
+  const isLargeScreen = Boolean(screens.lg);
+  const isVeryLargeScreen = Boolean(screens.xxl);
   const [regionCounts, setRegionCounts] = useState(null);
+  const [regionAndBranchWiseCounts, setRegionAndBranchWiseCounts] = useState(
+    [],
+  );
   const [customerDetailsLoading, setCustomerDetailsLoading] = useState("");
   const customerDetailsLoadingRef = useRef(customerDetailsLoading);
   useEffect(() => {
@@ -1674,7 +1682,22 @@ export default function TrainerPayment() {
     const payload = {
       trainer_id: trainerId,
       ...(searchValue && { search_filter: searchValue }),
-      ...(regionId && { region_id: regionId }),
+      ...(permissions.length > 0 &&
+      !permissions.includes("View Datas Across All Regions")
+        ? {
+            region_id: (
+              JSON.parse(localStorage.getItem("loginUserDetails") || "{}")
+                ?.user_id || ""
+            ).startsWith("CHN")
+              ? 1
+              : (
+                    JSON.parse(localStorage.getItem("loginUserDetails") || "{}")
+                      ?.user_id || ""
+                  ).startsWith("BNG")
+                ? 2
+                : 3,
+          }
+        : regionId && { region_id: regionId }),
       ...(branchId && { branch_id: branchId }),
       ...(commercialType && { commercial_type: commercialType }),
       type: dateType,
@@ -1709,10 +1732,12 @@ export default function TrainerPayment() {
 
       // Update status and region counts
       setRegionCounts(regionCountsData);
+      setRegionAndBranchWiseCounts(response?.data?.data?.branch_counts || []);
       setCommercialTypeCounts(commercialTypeCountsData);
       setStatusCounts(statusCountsData);
     } catch (error) {
       setPaymentRequestsData([]);
+      setRegionAndBranchWiseCounts([]);
       setLoading(false);
       console.log(error);
     } finally {
@@ -2444,10 +2469,22 @@ export default function TrainerPayment() {
         </Col>
       </Row>
 
-      <Row>
-        <Col xs={24} sm={24} md={24} lg={22} xxl={18}>
-          <Row gutter={12} align="middle" wrap={false}>
-            <Col flex="1 1 0%">
+      <Row gutter={[12, 10]} justify="space-between" align="middle">
+        <Col
+          flex={isLargeScreen ? "1 1 0%" : "0 0 100%"}
+          style={{ minWidth: 0 }}
+        >
+          <Row gutter={[10, 10]} align="middle" wrap={!isLargeScreen}>
+            <Col
+              flex={
+                isLargeScreen
+                  ? isVeryLargeScreen
+                    ? "0 1 250px"
+                    : "0 1 210px"
+                  : "1 1 180px"
+              }
+              style={{ minWidth: "150px" }}
+            >
               <CommonCustomerSingleSelectField
                 label={"Trainer Search..."}
                 height="33px"
@@ -2468,7 +2505,16 @@ export default function TrainerPayment() {
               />
             </Col>
 
-            <Col flex="1 1 0%">
+            <Col
+              flex={
+                isLargeScreen
+                  ? isVeryLargeScreen
+                    ? "0 1 250px"
+                    : "0 1 210px"
+                  : "1 1 180px"
+              }
+              style={{ minWidth: "150px" }}
+            >
               <div
                 className="overallduecustomers_filterContainer"
                 style={{ marginBottom: "0px" }}
@@ -2511,59 +2557,7 @@ export default function TrainerPayment() {
                 />
               </div>
             </Col>
-
-            <Col flex="0.8 1 0%">
-              <CommonSelectField
-                height="33px"
-                label="Select Region"
-                labelMarginTop="0px"
-                labelFontSize="11px"
-                options={regionOptions}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  setSelectedRegionId(value);
-                  setSelectedBranchId(null);
-                  setPagination({
-                    page: 1,
-                  });
-                  fetchTrainerPaymentsData({
-                    regionId: value,
-                    branchId: null,
-                    pageNumber: 1,
-                  });
-                  if (value) {
-                    getBranchesData(value);
-                  } else {
-                    setBranchOptions([]);
-                  }
-                }}
-                value={selectedRegionId}
-                disableClearable={false}
-              />
-            </Col>
-
-            <Col flex="0.8 1 0%">
-              <CommonSelectField
-                height="33px"
-                label="Select Branch"
-                labelMarginTop="0px"
-                labelFontSize="11px"
-                options={branchOptions}
-                loading={filterLoading}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  setSelectedBranchId(value);
-                  setPagination({
-                    page: 1,
-                  });
-                  fetchTrainerPaymentsData({ branchId: value, pageNumber: 1 });
-                }}
-                value={selectedBranchId}
-                disableClearable={false}
-                disabled={selectedRegionId == 3 ? true : false}
-              />
-            </Col>
-            <Col flex="1.5 1 0%">
+            <Col flex={isVeryLargeScreen ? "0 1 330px" : "0 1 290px"}>
               <CommonMuiCustomDatePicker
                 width={"100%"}
                 label={"Filter by Bill Raise Date"}
@@ -2585,11 +2579,7 @@ export default function TrainerPayment() {
         </Col>
 
         <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={2}
-          xxl={6}
+          flex={isLargeScreen ? "none" : "0 0 100%"}
           style={{
             display: "flex",
             justifyContent: "flex-end",
@@ -2743,95 +2733,43 @@ export default function TrainerPayment() {
         </Col>
       </Row>
 
-      {permissions.includes("Show Region Summary") && (
-        <div
-          className="livelead_today_summary_container"
-          style={{ marginTop: "10px" }}
-        >
-          <p className="livelead_today_label">Region Summary</p>
-
-          <div className="livelead_badge_item online">
-            <div
-              className="livelead_badge_dot"
-              style={{ backgroundColor: "#3c9111" }}
-            />
-            <p className="livelead_badge_text">
-              Hub{" "}
-              <span className="livelead_badge_count">
-                {regionCounts?.hub_count ?? "-"}
-              </span>
-              {regionCounts?.hub_amount != null && (
-                <span
-                  style={{
-                    marginLeft: "8px",
-                    paddingLeft: "8px",
-                    borderLeft: "1px solid rgba(0,0,0,0.15)",
-                    fontWeight: "600",
-                    color: "#3c9111",
-                    fontSize: "13px",
-                  }}
-                >
-                  ₹{Number(regionCounts.hub_amount).toLocaleString("en-IN")}
-                </span>
-              )}
-            </p>
-          </div>
-
-          <div className="livelead_badge_item classroom">
-            <div
-              className="livelead_badge_dot"
-              style={{ backgroundColor: "#1e90ff" }}
-            />
-            <p className="livelead_badge_text">
-              Chennai{" "}
-              <span className="livelead_badge_count">
-                {regionCounts?.chn_count ?? "-"}
-              </span>
-              {regionCounts?.chn_amount != null && (
-                <span
-                  style={{
-                    marginLeft: "8px",
-                    paddingLeft: "8px",
-                    borderLeft: "1px solid rgba(0,0,0,0.15)",
-                    fontWeight: "600",
-                    color: "#1e90ff",
-                    fontSize: "13px",
-                  }}
-                >
-                  ₹{Number(regionCounts.chn_amount).toLocaleString("en-IN")}
-                </span>
-              )}
-            </p>
-          </div>
-
-          <div className="livelead_badge_item corporate">
-            <div
-              className="livelead_badge_dot"
-              style={{ backgroundColor: "#607d8b" }}
-            />
-            <p className="livelead_badge_text">
-              Bangalore{" "}
-              <span className="livelead_badge_count">
-                {regionCounts?.blr_count ?? "-"}
-              </span>
-              {regionCounts?.blr_amount != null && (
-                <span
-                  style={{
-                    marginLeft: "8px",
-                    paddingLeft: "8px",
-                    borderLeft: "1px solid rgba(0,0,0,0.15)",
-                    fontWeight: "600",
-                    color: "#607d8b",
-                    fontSize: "13px",
-                  }}
-                >
-                  ₹{Number(regionCounts.blr_amount).toLocaleString("en-IN")}
-                </span>
-              )}
-            </p>
-          </div>
-        </div>
-      )}
+      <RegionBranchSummaryCard
+        permissions={permissions}
+        regionAndBranchWiseCounts={regionAndBranchWiseCounts}
+        selectedRegionId={selectedRegionId}
+        selectedBranchId={selectedBranchId}
+        style={{ marginTop: "12px", marginBottom: "8px" }}
+        onSelectRegion={(nextRegion) => {
+          setSelectedRegionId(nextRegion);
+          setSelectedBranchId(null);
+          setPagination({ page: 1 });
+          getBranchesData(nextRegion);
+          fetchTrainerPaymentsData({
+            regionId: nextRegion,
+            branchId: null,
+            pageNumber: 1,
+          });
+        }}
+        onSelectBranch={(nextBranch) => {
+          setSelectedBranchId(nextBranch);
+          setPagination({ page: 1 });
+          fetchTrainerPaymentsData({
+            branchId: nextBranch,
+            pageNumber: 1,
+          });
+        }}
+        onClearFilter={() => {
+          setSelectedRegionId(null);
+          setSelectedBranchId(null);
+          setBranchOptions([]);
+          setPagination({ page: 1 });
+          fetchTrainerPaymentsData({
+            regionId: null,
+            branchId: null,
+            pageNumber: 1,
+          });
+        }}
+      />
 
       {/* Payment Requests Table */}
       <div style={{ marginTop: "20px", paddingBottom: "40px" }}>

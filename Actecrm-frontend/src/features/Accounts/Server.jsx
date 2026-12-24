@@ -1,10 +1,20 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useLocation } from "react-router-dom";
-import { Row, Col, Button, Tooltip, Checkbox, Drawer, Divider } from "antd";
+import {
+  Row,
+  Col,
+  Button,
+  Tooltip,
+  Checkbox,
+  Drawer,
+  Divider,
+  Grid,
+} from "antd";
 import CommonOutlinedInput from "../Common/CommonOutlinedInput";
 import { CiSearch } from "react-icons/ci";
 import { IoIosClose } from "react-icons/io";
 import CommonSelectField from "../Common/CommonSelectField";
+import RegionBranchSummaryCard from "../Common/RegionBranchSummaryCard";
 import { FaRegCopy } from "react-icons/fa6";
 import { FaRegEye } from "react-icons/fa";
 import CommonTable from "../Common/CommonTable";
@@ -83,7 +93,12 @@ export default function Server({ setServerCount }) {
   const [searchValue, setSearchValue] = useState("");
   const [selectedRows, setSelectedRows] = useState([]);
   const [selectedRowKeys, setSelectedRowKeys] = useState([]);
+  const screens = Grid.useBreakpoint();
+  const isVeryLargeScreen = Boolean(screens.xxl);
   const [regionCounts, setRegionCounts] = useState(null);
+  const [regionAndBranchWiseCounts, setRegionAndBranchWiseCounts] = useState(
+    [],
+  );
   const [statusCount, setStatusCount] = useState(null);
   //datas usestates
   const [serverData, setServerData] = useState([]);
@@ -590,12 +605,22 @@ export default function Server({ setServerCount }) {
     setLoading(true);
     const getloginUserDetails = localStorage.getItem("loginUserDetails");
     const converAsJson = JSON.parse(getloginUserDetails);
+    const login_user_id = converAsJson?.user_id || "";
 
     const payload = {
       start_date: startDate,
       end_date: endDate,
       type: "Raise Date",
-      ...(regionId && { region_id: regionId }),
+      ...(permissions.length > 0 &&
+      !permissions.includes("View Datas Across All Regions")
+        ? {
+            region_id: login_user_id.startsWith("CHN")
+              ? 1
+              : login_user_id.startsWith("BNG")
+                ? 2
+                : 3,
+          }
+        : regionId && { region_id: regionId }),
       ...(branchId && { branch_id: branchId }),
       ...(converAsJson?.user_id == "BNG9001" ? {} : { user_ids: downliners }),
       ...(serverStatus && serverStatus == "Server Raised"
@@ -616,6 +641,7 @@ export default function Server({ setServerCount }) {
       console.log("server response", response);
       setServerData(response?.data?.data?.data || []);
       setRegionCounts(response?.data?.data?.region_count || null);
+      setRegionAndBranchWiseCounts(response?.data?.data?.branch_counts || []);
 
       const status_counts = response?.data?.data?.statusCount || null;
 
@@ -637,6 +663,7 @@ export default function Server({ setServerCount }) {
       setServerData([]);
       setStatusCount(null);
       setRegionCounts(null);
+      setRegionAndBranchWiseCounts([]);
       console.log("get server error", error);
     } finally {
       setTimeout(() => {
@@ -909,28 +936,21 @@ export default function Server({ setServerCount }) {
 
   return (
     <div>
-      <Row style={{ marginTop: "22px", marginBottom: "22px" }} align="middle">
-        <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={
-            { 3: 22, 2: 20, 1: 18, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-          xxl={
-            { 3: 18, 2: 20, 1: 16, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-        >
+      <Row
+        justify="space-between"
+        style={{
+          alignItems: "center",
+          marginTop: "22px",
+          marginBottom: "22px",
+        }}
+        gutter={12}
+      >
+        <Col flex="1 1 0%" style={{ minWidth: 0 }}>
           <Row gutter={12} align="middle" wrap={false}>
-            <Col flex="1 1 0%">
+            <Col
+              flex={isVeryLargeScreen ? "0 1 260px" : "0 1 220px"}
+              style={{ minWidth: "140px" }}
+            >
               <div
                 className="overallduecustomers_filterContainer"
                 style={{ marginBottom: "0px" }}
@@ -972,80 +992,15 @@ export default function Server({ setServerCount }) {
                 />
               </div>
             </Col>
-
-            {permissions.includes("Region-Wise Filtering") && (
-              <Col flex="0.8 1 0%">
-                <CommonSelectField
-                  height="33px"
-                  label="Select Region"
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={regionOptions}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setSelectedRegionId(value);
-                    setSelectedBranchId(null);
-                    setSelectedUserId([]);
-                    setPagination({
-                      page: 1,
-                      limit: pagination.limit,
-                    });
-                    fetchServerRequestsData({
-                      regionId: value,
-                      branchId: null,
-                      downliners: defaultAllDownliners,
-                      pageNumber: 1,
-                    });
-                    if (value) {
-                      getUsersData(value, null);
-                      getBranchesData(value);
-                    } else {
-                      setBranchOptions([]);
-                      setSubUsers(downlineUsers);
-                    }
-                  }}
-                  value={selectedRegionId}
-                  disableClearable={false}
-                />
-              </Col>
-            )}
-
-            {permissions.includes("Branch-Wise Filtering") && (
-              <Col flex="0.8 1 0%">
-                <CommonSelectField
-                  height="33px"
-                  label="Select Branch"
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={branchOptions}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setSelectedBranchId(value);
-                    setSelectedUserId([]);
-                    getUsersData(selectedRegionId, value);
-                    setPagination({
-                      page: 1,
-                      limit: pagination.limit,
-                    });
-                    fetchServerRequestsData({
-                      branchId: value,
-                      downliners: defaultAllDownliners,
-                      pageNumber: 1,
-                    });
-                  }}
-                  value={selectedBranchId}
-                  disableClearable={false}
-                  disabled={selectedRegionId == 3 ? true : false}
-                />
-              </Col>
-            )}
-
             {permissions.includes("User-Wise Filtering") && (
-              <Col flex="1 1 0%">
+              <Col
+                flex={isVeryLargeScreen ? "0 1 250px" : "0 1 210px"}
+                style={{ minWidth: "140px" }}
+              >
                 <CommonMultiSelectField
-                  height="34px"
+                  height="33px"
                   label="Select User"
-                  labelMarginTop="1px"
+                  labelMarginTop="0px"
                   labelFontSize="11px"
                   options={subUsers}
                   onChange={handleSelectUser}
@@ -1055,7 +1010,7 @@ export default function Server({ setServerCount }) {
               </Col>
             )}
 
-            <Col flex="1.5 1 0%">
+            <Col flex={isVeryLargeScreen ? "0 1 330px" : "0 1 290px"}>
               <div
                 style={{
                   display: "flex",
@@ -1089,23 +1044,7 @@ export default function Server({ setServerCount }) {
         </Col>
 
         <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={
-            { 3: 2, 2: 4, 1: 6, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-          xxl={
-            { 3: 6, 2: 4, 1: 8, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
+          flex="none"
           style={{
             display: "flex",
             justifyContent: "flex-end",
@@ -1125,7 +1064,7 @@ export default function Server({ setServerCount }) {
       </Row>
 
       <Row style={{ position: "relative" }}>
-        <Col span={12}>
+        <Col span={24}>
           <div
             className="customers_scroll_wrapper"
             style={{ marginTop: "0px", marginBottom: "0px" }}
@@ -1151,64 +1090,54 @@ export default function Server({ setServerCount }) {
             </div>
           </div>
         </Col>
-
-        {permissions.includes("Show Region Summary") && (
-          <Col
-            span={12}
-            style={{
-              display: "flex",
-              justifyContent: "flex-end",
-              alignItems: "center",
-            }}
-          >
-            <div
-              className="livelead_today_summary_container"
-              style={{ marginTop: "0px" }}
-            >
-              <p className="livelead_today_label">REGION SUMMARY</p>
-
-              <div className="livelead_badge_item online">
-                <div
-                  className="livelead_badge_dot"
-                  style={{ backgroundColor: "#3c9111" }}
-                />
-                <p className="livelead_badge_text">
-                  Hub{" "}
-                  <span className="livelead_badge_count">
-                    {regionCounts?.hub_region ?? 0}
-                  </span>
-                </p>
-              </div>
-
-              <div className="livelead_badge_item classroom">
-                <div
-                  className="livelead_badge_dot"
-                  style={{ backgroundColor: "#1e90ff" }}
-                />
-                <p className="livelead_badge_text">
-                  Chennai{" "}
-                  <span className="livelead_badge_count">
-                    {regionCounts?.chennai_region ?? 0}
-                  </span>
-                </p>
-              </div>
-
-              <div className="livelead_badge_item classroom">
-                <div
-                  className="livelead_badge_dot"
-                  style={{ backgroundColor: "#5b69ca" }}
-                />
-                <p className="livelead_badge_text">
-                  Bangalore{" "}
-                  <span className="livelead_badge_count">
-                    {regionCounts?.bangalore_region ?? 0}
-                  </span>
-                </p>
-              </div>
-            </div>
-          </Col>
-        )}
       </Row>
+
+      <RegionBranchSummaryCard
+        permissions={permissions}
+        regionAndBranchWiseCounts={regionAndBranchWiseCounts}
+        selectedRegionId={selectedRegionId}
+        selectedBranchId={selectedBranchId}
+        style={{ marginTop: "14px", marginBottom: "14px" }}
+        onSelectRegion={(nextRegion) => {
+          setSelectedRegionId(nextRegion);
+          setSelectedBranchId(null);
+          setSelectedUserId([]);
+          setPagination({ page: 1 });
+          getUsersData(nextRegion, null);
+          getBranchesData(nextRegion);
+          fetchServerRequestsData({
+            regionId: nextRegion,
+            branchId: null,
+            downliners: defaultAllDownliners,
+            pageNumber: 1,
+          });
+        }}
+        onSelectBranch={(nextBranch) => {
+          setSelectedBranchId(nextBranch);
+          setSelectedUserId([]);
+          setPagination({ page: 1 });
+          getUsersData(selectedRegionId, nextBranch);
+          fetchServerRequestsData({
+            branchId: nextBranch,
+            downliners: defaultAllDownliners,
+            pageNumber: 1,
+          });
+        }}
+        onClearFilter={() => {
+          setSelectedRegionId(null);
+          setSelectedBranchId(null);
+          setSelectedUserId([]);
+          setBranchOptions([]);
+          setSubUsers(downlineUsers);
+          setPagination({ page: 1 });
+          fetchServerRequestsData({
+            regionId: null,
+            branchId: null,
+            downliners: defaultAllDownliners,
+            pageNumber: 1,
+          });
+        }}
+      />
 
       <div
         style={{

@@ -1,5 +1,15 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Row, Col, Tooltip, Flex, Radio, Button, Drawer, Checkbox } from "antd";
+import {
+  Row,
+  Col,
+  Tooltip,
+  Flex,
+  Radio,
+  Button,
+  Drawer,
+  Checkbox,
+  Grid,
+} from "antd";
 import CommonOutlinedInput from "../Common/CommonOutlinedInput";
 import { IoIosClose } from "react-icons/io";
 import { CiSearch } from "react-icons/ci";
@@ -10,6 +20,7 @@ import { GiReceiveMoney } from "react-icons/gi";
 import { RedoOutlined } from "@ant-design/icons";
 import { DownloadOutlined } from "@ant-design/icons";
 import CommonMultiSelectField from "../Common/CommonMultiSelectField";
+import RegionBranchSummaryCard from "../Common/RegionBranchSummaryCard";
 import {
   customersStatusDisplay,
   formatToBackendIST,
@@ -47,6 +58,8 @@ export default function Receivables({
   allTableColumns,
   refreshTableColumns,
 }) {
+  const screens = Grid.useBreakpoint();
+  const isVeryLargeScreen = Boolean(screens.xxl);
   const mounted = useRef(false);
   const insertPendingFeesRef = useRef();
   const searchTimeoutRef = useRef(null);
@@ -68,6 +81,9 @@ export default function Receivables({
   const [isOpenPaymentDrawer, setIsOpenPaymentDrawer] = useState(false);
   const [overAllPendingAmount, setOverAllPendingAmount] = useState(null);
   const [regionCounts, setRegionCounts] = useState(null);
+  const [regionAndBranchWiseCounts, setRegionAndBranchWiseCounts] = useState(
+    [],
+  );
   const [isOpenCustomerDetailsModal, setIsOpenCustomerDetailsModal] =
     useState(false);
   const [loading, setLoading] = useState(true);
@@ -536,12 +552,24 @@ export default function Receivables({
 
     const from_date = formatToBackendIST(startDate);
     const to_date = formatToBackendIST(endDate);
+    const getLoginUserDetails = localStorage.getItem("loginUserDetails");
+    const convertAsJson = JSON.parse(getLoginUserDetails || "{}");
+    const login_user_id = convertAsJson?.user_id || "";
 
     const payload = {
       from_date: moment(from_date).format("YYYY-MM-DD"),
       to_date: moment(to_date).format("YYYY-MM-DD"),
       ...(searchvalue && { search_filter: searchvalue }),
-      ...(regionId && { region_id: regionId }),
+      ...(permissions.length > 0 &&
+      !permissions.includes("View Datas Across All Regions")
+        ? {
+            region_id: login_user_id.startsWith("CHN")
+              ? 1
+              : login_user_id.startsWith("BNG")
+                ? 2
+                : 3,
+          }
+        : regionId && { region_id: regionId }),
       ...(branchId && { branch_id: branchId }),
       user_ids: downliners,
       page: pageNumber,
@@ -552,6 +580,7 @@ export default function Receivables({
       console.log("pending fee customer response", response);
       setCustomersData(response?.data?.data?.data || []);
       setRegionCounts(response?.data?.data?.bucketData || null);
+      setRegionAndBranchWiseCounts(response?.data?.data?.branch_counts || []);
       const paginations = response?.data?.data?.pagination;
       setOverAllPendingAmount(paginations?.overall_balance || 0);
       setReceivableCount(paginations?.total || 0);
@@ -565,6 +594,7 @@ export default function Receivables({
     } catch (error) {
       setCustomersData([]);
       setRegionCounts(null);
+      setRegionAndBranchWiseCounts([]);
       setOverAllPendingAmount(0);
       setLoading(false);
       console.log("pending fee customer error", error);
@@ -797,32 +827,19 @@ export default function Receivables({
   return (
     <div>
       <Row
+        justify="space-between"
         style={{
           alignItems: "center",
           marginTop: "22px",
         }}
+        gutter={12}
       >
-        <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={
-            { 3: 22, 2: 20, 1: 18, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-          xxl={
-            { 3: 18, 2: 20, 1: 16, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-        >
+        <Col flex="1 1 0%" style={{ minWidth: 0 }}>
           <Row gutter={12} align="middle" wrap={false}>
-            <Col flex="1 1 0%">
+            <Col
+              flex={isVeryLargeScreen ? "0 1 260px" : "0 1 220px"}
+              style={{ minWidth: "140px" }}
+            >
               <div
                 className="overallduecustomers_filterContainer"
                 style={{ marginBottom: "0px" }}
@@ -865,78 +882,15 @@ export default function Receivables({
                 />
               </div>
             </Col>
-
-            {permissions.includes("Region-Wise Filtering") && (
-              <Col flex="0.8 1 0%">
-                <CommonSelectField
-                  height="33px"
-                  label="Select Region"
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={regionOptions}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setSelectedRegionId(value);
-                    setSelectedBranchId(null);
-                    setSelectedUserId([]);
-                    setPagination({
-                      page: 1,
-                    });
-                    fetchPendingFeesCustomersData({
-                      regionId: value,
-                      branchId: null,
-                      downliners: defaultAllDownliners,
-                      pageNumber: 1,
-                    });
-                    if (value) {
-                      getUsersData(value, null);
-                      getBranchesData(value);
-                    } else {
-                      setBranchOptions([]);
-                      setSubUsers(downlineUsers);
-                    }
-                  }}
-                  value={selectedRegionId}
-                  disableClearable={false}
-                />
-              </Col>
-            )}
-
-            {permissions.includes("Branch-Wise Filtering") && (
-              <Col flex="0.8 1 0%">
-                <CommonSelectField
-                  height="33px"
-                  label="Select Branch"
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={branchOptions}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setSelectedBranchId(value);
-                    setSelectedUserId([]);
-                    getUsersData(selectedRegionId, value);
-                    setPagination({
-                      page: 1,
-                    });
-                    fetchPendingFeesCustomersData({
-                      branchId: value,
-                      downliners: defaultAllDownliners,
-                      pageNumber: 1,
-                    });
-                  }}
-                  value={selectedBranchId}
-                  disableClearable={false}
-                  disabled={selectedRegionId == 3 ? true : false}
-                />
-              </Col>
-            )}
-
             {permissions.includes("User-Wise Filtering") && (
-              <Col flex="1 1 0%">
+              <Col
+                flex={isVeryLargeScreen ? "0 1 250px" : "0 1 210px"}
+                style={{ minWidth: "140px" }}
+              >
                 <CommonMultiSelectField
-                  height="34px"
+                  height="33px"
                   label="Select User"
-                  labelMarginTop="1px"
+                  labelMarginTop="0px"
                   labelFontSize="11px"
                   width={"100%"}
                   options={subUsers}
@@ -947,7 +901,7 @@ export default function Receivables({
               </Col>
             )}
 
-            <Col flex="1.5 1 0%">
+            <Col flex={isVeryLargeScreen ? "0 1 330px" : "0 1 290px"}>
               <div style={{ position: "relative" }}>
                 <CommonMuiCustomDatePicker
                   label={"Filter by Nxt Due Date"}
@@ -970,23 +924,7 @@ export default function Receivables({
           </Row>
         </Col>
         <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={
-            { 3: 2, 2: 4, 1: 6, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-          xxl={
-            { 3: 6, 2: 4, 1: 8, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
+          flex="none"
           style={{
             display: "flex",
             justifyContent: "flex-end",
@@ -1016,71 +954,55 @@ export default function Receivables({
           />
         </Col>
       </Row>{" "}
-      <Row style={{ marginTop: "20px" }}>
-        <Col span={12}>
-          {permissions.includes("Show Region Summary") && (
-            <div
-              className="livelead_today_summary_container"
-              style={{ marginTop: "0px" }}
-            >
-              <p className="livelead_today_label">Region Summary</p>
-
-              <div className="livelead_badge_item online">
-                <div
-                  className="livelead_badge_dot"
-                  style={{ backgroundColor: "#3c9111" }}
-                />
-                <p className="livelead_badge_text">
-                  Hub{" "}
-                  <span className="livelead_badge_count">
-                    {regionCounts?.hub ?? "-"}
-                  </span>
-                </p>
-              </div>
-
-              <div className="livelead_badge_item classroom">
-                <div
-                  className="livelead_badge_dot"
-                  style={{ backgroundColor: "#1e90ff" }}
-                />
-                <p className="livelead_badge_text">
-                  Chennai{" "}
-                  <span className="livelead_badge_count">
-                    {regionCounts?.chennai ?? "-"}
-                  </span>
-                </p>
-              </div>
-
-              <div className="livelead_badge_item corporate">
-                <div
-                  className="livelead_badge_dot"
-                  style={{ backgroundColor: "#607d8b" }}
-                />
-                <p className="livelead_badge_text">
-                  Bangalore{" "}
-                  <span className="livelead_badge_count">
-                    {regionCounts?.bangalore ?? "-"}
-                  </span>
-                </p>
-              </div>
-
-              {/* <div className="livelead_badge_item total">
-            <div
-              className="livelead_badge_dot"
-              style={{ backgroundColor: "#5b69ca" }}
-            />
-            <p className="livelead_badge_text">
-              Total{" "}
-              <span className="livelead_badge_count">
-                {allLeadsRegionCounts?.total || 0}
-              </span>
-            </p>
-          </div> */}
-            </div>
-          )}
-        </Col>
+      <RegionBranchSummaryCard
+        permissions={permissions}
+        regionAndBranchWiseCounts={regionAndBranchWiseCounts}
+        selectedRegionId={selectedRegionId}
+        selectedBranchId={selectedBranchId}
+        style={{ marginTop: "16px", marginBottom: "12px" }}
+        onSelectRegion={(nextRegion) => {
+          setSelectedRegionId(nextRegion);
+          setSelectedBranchId(null);
+          setSelectedUserId([]);
+          setPagination({ page: 1 });
+          getUsersData(nextRegion, null);
+          getBranchesData(nextRegion);
+          fetchPendingFeesCustomersData({
+            regionId: nextRegion,
+            branchId: null,
+            downliners: defaultAllDownliners,
+            pageNumber: 1,
+          });
+        }}
+        onSelectBranch={(nextBranch) => {
+          setSelectedBranchId(nextBranch);
+          setSelectedUserId([]);
+          setPagination({ page: 1 });
+          getUsersData(selectedRegionId, nextBranch);
+          fetchPendingFeesCustomersData({
+            branchId: nextBranch,
+            downliners: defaultAllDownliners,
+            pageNumber: 1,
+          });
+        }}
+        onClearFilter={() => {
+          setSelectedRegionId(null);
+          setSelectedBranchId(null);
+          setSelectedUserId([]);
+          setBranchOptions([]);
+          setSubUsers(downlineUsers);
+          setPagination({ page: 1 });
+          fetchPendingFeesCustomersData({
+            regionId: null,
+            branchId: null,
+            downliners: defaultAllDownliners,
+            pageNumber: 1,
+          });
+        }}
+      />
+      <Row style={{ marginTop: "8px", marginBottom: "12px" }}>
         <Col
-          span={12}
+          span={24}
           style={{
             display: "flex",
             alignItems: "center",

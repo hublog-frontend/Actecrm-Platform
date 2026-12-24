@@ -8,11 +8,13 @@ import {
   Checkbox,
   Badge,
   Popover,
+  Grid,
 } from "antd";
 import { CiSearch } from "react-icons/ci";
 import { IoIosClose } from "react-icons/io";
 import { IoFilter } from "react-icons/io5";
 import CommonOutlinedInput from "../Common/CommonOutlinedInput";
+import RegionBranchSummaryCard from "../Common/RegionBranchSummaryCard";
 import CommonTable from "../Common/CommonTable";
 import "./styles.css";
 import "../Customers/styles.css";
@@ -106,6 +108,12 @@ export default function Placement({ setPlacementCount }) {
   const [isOpenFilterDrawer, setIsOpenFilterDrawer] = useState(false);
   const [isOpenDetailsDrawer, setIsOpenDetailsDrawer] = useState(false);
   const [customerDetails, setCustomerDetails] = useState(null);
+  const screens = Grid.useBreakpoint();
+  const isLargeScreen = Boolean(screens.lg);
+  const isVeryLargeScreen = Boolean(screens.xxl);
+  const [regionAndBranchWiseCounts, setRegionAndBranchWiseCounts] = useState(
+    [],
+  );
   const [allAdmissionsRegionCounts, setAllAdmissionsRegionCounts] =
     useState(null);
   const [customerId, setCustomerId] = useState(null);
@@ -611,7 +619,22 @@ export default function Placement({ setPlacementCount }) {
       from_date: startDate,
       to_date: endDate,
       ...(bucket && { bucket: bucket }),
-      ...(regionId && { region_id: regionId }),
+      ...(permissions.length > 0 &&
+      !permissions.includes("View Datas Across All Regions")
+        ? {
+            region_id: (
+              JSON.parse(localStorage.getItem("loginUserDetails") || "{}")
+                ?.user_id || ""
+            ).startsWith("CHN")
+              ? 1
+              : (
+                    JSON.parse(localStorage.getItem("loginUserDetails") || "{}")
+                      ?.user_id || ""
+                  ).startsWith("BNG")
+                ? 2
+                : 3,
+          }
+        : regionId && { region_id: regionId }),
       ...(branchId && { branch_id: branchId }),
       ...(customerStatus && { status: customerStatus }),
       ...(class_going_sub_bucket_status &&
@@ -637,6 +660,7 @@ export default function Placement({ setPlacementCount }) {
         totalPages: pagination.totalPages,
       });
       setPlacementCount(response?.data?.data?.total_count || 0);
+      setRegionAndBranchWiseCounts(response?.data?.data?.branch_counts || []);
       setAllAdmissionsRegionCounts({
         total_count: response?.data?.data?.total_count || 0,
         chennai_region: response?.data?.data?.chennai_region || 0,
@@ -649,6 +673,7 @@ export default function Placement({ setPlacementCount }) {
     } catch (error) {
       setPlacementCustomersData([]);
       setPlacementCount(0);
+      setRegionAndBranchWiseCounts([]);
       console.log("get placement error", error);
     } finally {
       setLoading(false);
@@ -939,29 +964,28 @@ export default function Placement({ setPlacementCount }) {
 
   return (
     <div>
-      <Row align="middle" gutter={[12, 12]} style={{ marginTop: "22px" }}>
+      <Row
+        align="middle"
+        justify="space-between"
+        gutter={[12, 10]}
+        style={{ marginTop: "22px" }}
+      >
         <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={
-            { 3: 22, 2: 20, 1: 18, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-          xxl={
-            { 3: 18, 2: 20, 1: 16, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
+          flex={isLargeScreen ? "1 1 0%" : "0 0 100%"}
+          style={{ minWidth: 0 }}
         >
-          <Row gutter={[12, 12]} align="middle" wrap={false}>
+          <Row gutter={[10, 10]} align="middle" wrap={!isLargeScreen}>
             {/* Search */}
-            <Col flex="1 1 180px">
+            <Col
+              flex={
+                isLargeScreen
+                  ? isVeryLargeScreen
+                    ? "0 1 240px"
+                    : "0 1 190px"
+                  : "1 1 180px"
+              }
+              style={{ minWidth: "140px" }}
+            >
               <div
                 className="overallduecustomers_filterContainer"
                 style={{ marginBottom: 0 }}
@@ -1002,111 +1026,15 @@ export default function Placement({ setPlacementCount }) {
               </div>
             </Col>
 
-            {/* Large screen: Technology, Region, Branch and User */}
-            {windowsWidth > 1440 && (
-              <Col flex="1 1 150px">
-                <CommonMultiSelectField
-                  height="34px"
-                  label="Technology"
-                  labelMarginTop="1px"
-                  labelFontSize="11px"
-                  options={technologiesData}
-                  value={selectedTechnology}
-                  onChange={handleSelectTechnology}
-                  onBlur={handleSelectTechnologyBlur}
-                />
-              </Col>
-            )}
-
-            {windowsWidth > 1255 &&
-              permissions.includes("Region-Wise Filtering") && (
-                <Col flex="1 1 140px">
-                  {/* Keep your existing Select Region component here */}
-                  <CommonSelectField
-                    height="33px"
-                    label="Select Region"
-                    labelMarginTop="0px"
-                    labelFontSize="11px"
-                    options={regionOptions}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      setSelectedRegionId(value);
-                      setSelectedBranchId(null);
-                      setSelectedUserId([]);
-                      setPagination({ page: 1 });
-
-                      fetchPlacementSupportData({
-                        regionId: value,
-                        branchId: null,
-                        downliners: defaultAllDownliners,
-                        pageNumber: 1,
-                      });
-
-                      if (value) {
-                        getUsersData(value, null);
-                        getBranchesData(value);
-                      } else {
-                        setBranchOptions([]);
-                        setSubUsers(downlineUsers);
-                      }
-                    }}
-                    value={selectedRegionId}
-                    disableClearable={false}
-                  />
-                </Col>
-              )}
-
-            {windowsWidth > 1255 &&
-              permissions.includes("Branch-Wise Filtering") && (
-                <Col flex="1 1 140px">
-                  {/* Keep your existing Select Branch component here */}
-                  <CommonSelectField
-                    height="33px"
-                    label="Select Branch"
-                    labelMarginTop="0px"
-                    labelFontSize="11px"
-                    options={branchOptions}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      setSelectedBranchId(value);
-                      setSelectedUserId([]);
-                      getUsersData(selectedRegionId, value);
-                      setPagination({ page: 1 });
-
-                      fetchPlacementSupportData({
-                        branchId: value,
-                        downliners: defaultAllDownliners,
-                        pageNumber: 1,
-                      });
-                    }}
-                    value={selectedBranchId}
-                    disableClearable={false}
-                    disabled={selectedRegionId == 3}
-                  />
-                </Col>
-              )}
-
-            {permissions.includes("User-Wise Filtering") && (
-              <Col flex="1 1 150px">
-                <CommonMultiSelectField
-                  height="34px"
-                  label="Select User"
-                  labelMarginTop="1px"
-                  labelFontSize="11px"
-                  options={subUsers}
-                  onChange={handleSelectUser}
-                  onBlur={handleSelectUserBlur}
-                  value={selectedUserId}
-                />
-              </Col>
-            )}
-
-            {windowsWidth > 1440 && (
-              <Col flex="1 1 150px">
+            {isLargeScreen && (
+              <Col
+                flex={isVeryLargeScreen ? "0 1 200px" : "0 1 180px"}
+                style={{ minWidth: "140px" }}
+              >
                 <CommonSelectField
-                  height="34px"
+                  height="33px"
                   label="Status"
-                  labelMarginTop="1px"
+                  labelMarginTop="0px"
                   labelFontSize="11px"
                   options={statusOptions}
                   value={selectedStatus}
@@ -1122,8 +1050,51 @@ export default function Placement({ setPlacementCount }) {
               </Col>
             )}
 
+            {/* Large screen: Technology and User */}
+            {windowsWidth > 1440 && (
+              <Col
+                flex={isVeryLargeScreen ? "0 1 200px" : "0 1 180px"}
+                style={{ minWidth: "140px" }}
+              >
+                <CommonMultiSelectField
+                  height="34px"
+                  label="Technology"
+                  labelMarginTop="1px"
+                  labelFontSize="11px"
+                  options={technologiesData}
+                  value={selectedTechnology}
+                  onChange={handleSelectTechnology}
+                  onBlur={handleSelectTechnologyBlur}
+                />
+              </Col>
+            )}
+
+            {permissions.includes("User-Wise Filtering") && (
+              <Col
+                flex={
+                  isLargeScreen
+                    ? isVeryLargeScreen
+                      ? "0 1 240px"
+                      : "0 1 200px"
+                    : "1 1 190px"
+                }
+                style={{ minWidth: "140px" }}
+              >
+                <CommonMultiSelectField
+                  height="34px"
+                  label="Select User"
+                  labelMarginTop="1px"
+                  labelFontSize="11px"
+                  options={subUsers}
+                  onChange={handleSelectUser}
+                  onBlur={handleSelectUserBlur}
+                  value={selectedUserId}
+                />
+              </Col>
+            )}
+
             {/* Date Picker */}
-            <Col flex="1 1 240px">
+            <Col flex={isVeryLargeScreen ? "0 1 330px" : "0 1 270px"}>
               <CommonMuiCustomDatePicker
                 label={"Filter by Joining Date"}
                 width="100%"
@@ -1216,85 +1187,24 @@ export default function Placement({ setPlacementCount }) {
                           onBlur={handleSelectTechnologyBlur}
                         />
 
-                        <CommonSelectField
-                          height="34px"
-                          label="Status"
-                          labelMarginTop="1px"
-                          labelFontSize="11px"
-                          options={statusOptions}
-                          value={selectedStatus}
-                          onChange={(e) => {
-                            setSelectedStatus(e.target.value);
-                            setPagination({ page: 1 });
-                            fetchPlacementSupportData({
-                              status: e.target.value,
-                              pageNumber: 1,
-                            });
-                          }}
-                        />
-
-                        {/* Region and Branch: small screens only */}
-                        {windowsWidth < 1255 &&
-                          permissions.includes("Region-Wise Filtering") && (
-                            <CommonSelectField
-                              height="33px"
-                              label="Select Region"
-                              labelMarginTop="0px"
-                              labelFontSize="11px"
-                              options={regionOptions}
-                              onChange={(e) => {
-                                const value = e.target.value;
-                                setSelectedRegionId(value);
-                                setSelectedBranchId(null);
-                                setSelectedUserId([]);
-                                setPagination({ page: 1 });
-
-                                fetchPlacementSupportData({
-                                  regionId: value,
-                                  branchId: null,
-                                  downliners: defaultAllDownliners,
-                                  pageNumber: 1,
-                                });
-
-                                if (value) {
-                                  getUsersData(value, null);
-                                  getBranchesData(value);
-                                } else {
-                                  setBranchOptions([]);
-                                  setSubUsers(downlineUsers);
-                                }
-                              }}
-                              value={selectedRegionId}
-                              disableClearable={false}
-                            />
-                          )}
-
-                        {windowsWidth < 1255 &&
-                          permissions.includes("Branch-Wise Filtering") && (
-                            <CommonSelectField
-                              height="33px"
-                              label="Select Branch"
-                              labelMarginTop="0px"
-                              labelFontSize="11px"
-                              options={branchOptions}
-                              onChange={(e) => {
-                                const value = e.target.value;
-                                setSelectedBranchId(value);
-                                setSelectedUserId([]);
-                                getUsersData(selectedRegionId, value);
-                                setPagination({ page: 1 });
-
-                                fetchPlacementSupportData({
-                                  branchId: value,
-                                  downliners: defaultAllDownliners,
-                                  pageNumber: 1,
-                                });
-                              }}
-                              value={selectedBranchId}
-                              disableClearable={false}
-                              disabled={selectedRegionId == 3}
-                            />
-                          )}
+                        {!isLargeScreen && (
+                          <CommonSelectField
+                            height="34px"
+                            label="Status"
+                            labelMarginTop="1px"
+                            labelFontSize="11px"
+                            options={statusOptions}
+                            value={selectedStatus}
+                            onChange={(e) => {
+                              setSelectedStatus(e.target.value);
+                              setPagination({ page: 1 });
+                              fetchPlacementSupportData({
+                                status: e.target.value,
+                                pageNumber: 1,
+                              });
+                            }}
+                          />
+                        )}
                       </div>
                     </div>
                   }
@@ -1324,23 +1234,7 @@ export default function Placement({ setPlacementCount }) {
 
         {/* Existing actions */}
         <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={
-            { 3: 2, 2: 4, 1: 6, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-          xxl={
-            { 3: 6, 2: 4, 1: 8, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
+          flex={isLargeScreen ? "none" : "0 0 100%"}
           style={{
             display: "flex",
             justifyContent: "flex-end",
@@ -1456,68 +1350,52 @@ export default function Placement({ setPlacementCount }) {
         </Col>
       </Row>
 
-      {permissions.includes("Show Region Summary") && (
-        <div
-          className="livelead_today_summary_container"
-          style={{ marginTop: "20px" }}
-        >
-          <p className="livelead_today_label">REGION SUMMARY</p>
-
-          <div className="livelead_badge_item online">
-            <div
-              className="livelead_badge_dot"
-              style={{ backgroundColor: "#3c9111" }}
-            />
-            <p className="livelead_badge_text">
-              Hub{" "}
-              <span className="livelead_badge_count">
-                {allAdmissionsRegionCounts?.hub_region ?? 0}
-              </span>
-            </p>
-          </div>
-
-          <div className="livelead_badge_item classroom">
-            <div
-              className="livelead_badge_dot"
-              style={{ backgroundColor: "#1e90ff" }}
-            />
-            <p className="livelead_badge_text">
-              Chennai{" "}
-              <span className="livelead_badge_count">
-                {allAdmissionsRegionCounts?.chennai_region ?? 0}
-              </span>
-            </p>
-          </div>
-
-          <div className="livelead_badge_item classroom">
-            <div
-              className="livelead_badge_dot"
-              style={{ backgroundColor: "#5b69ca" }}
-            />
-            <p className="livelead_badge_text">
-              Bangalore{" "}
-              <span className="livelead_badge_count">
-                {allAdmissionsRegionCounts?.bangalore_region ?? 0}
-              </span>
-            </p>
-          </div>
-
-          <div className="livelead_badge_item total">
-            <div
-              className="livelead_badge_dot"
-              style={{ backgroundColor: "#5b69ca" }}
-            />
-            <p className="livelead_badge_text">
-              Total{" "}
-              <span className="livelead_badge_count">
-                {(allAdmissionsRegionCounts?.hub_region ?? 0) +
-                  (allAdmissionsRegionCounts?.chennai_region ?? 0) +
-                  (allAdmissionsRegionCounts?.bangalore_region ?? 0)}
-              </span>
-            </p>
-          </div>
-        </div>
-      )}
+      <RegionBranchSummaryCard
+        permissions={permissions}
+        regionAndBranchWiseCounts={regionAndBranchWiseCounts}
+        selectedRegionId={selectedRegionId}
+        selectedBranchId={selectedBranchId}
+        style={{ marginTop: "16px", marginBottom: "12px" }}
+        onSelectRegion={(nextRegion) => {
+          setSelectedRegionId(nextRegion);
+          setSelectedBranchId(null);
+          setSelectedUserId([]);
+          setPagination({ page: 1 });
+          getUsersData(nextRegion, null);
+          getBranchesData(nextRegion);
+          fetchPlacementSupportData({
+            regionId: nextRegion,
+            branchId: null,
+            downliners: defaultAllDownliners,
+            pageNumber: 1,
+          });
+        }}
+        onSelectBranch={(nextBranch) => {
+          setSelectedBranchId(nextBranch);
+          setSelectedUserId([]);
+          setPagination({ page: 1 });
+          getUsersData(selectedRegionId, nextBranch);
+          fetchPlacementSupportData({
+            branchId: nextBranch,
+            downliners: defaultAllDownliners,
+            pageNumber: 1,
+          });
+        }}
+        onClearFilter={() => {
+          setSelectedRegionId(null);
+          setSelectedBranchId(null);
+          setSelectedUserId([]);
+          setBranchOptions([]);
+          setSubUsers(downlineUsers);
+          setPagination({ page: 1 });
+          fetchPlacementSupportData({
+            regionId: null,
+            branchId: null,
+            downliners: defaultAllDownliners,
+            pageNumber: 1,
+          });
+        }}
+      />
 
       {/* Status Buckets */}
       {/* <ScrollableTabContainer>

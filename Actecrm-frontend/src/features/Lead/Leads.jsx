@@ -12,6 +12,7 @@ import {
   Spin,
   Badge,
   Popover,
+  Grid,
 } from "antd";
 import "./styles.css";
 import {
@@ -24,6 +25,7 @@ import { PiShareFatBold } from "react-icons/pi";
 import { FaRegEye, FaRegAddressCard, FaRegSnowflake } from "react-icons/fa";
 import CommonSelectField from "../Common/CommonSelectField";
 import CommonOutlinedInput from "../Common/CommonOutlinedInput";
+import RegionBranchSummaryCard from "../Common/RegionBranchSummaryCard";
 import { LoadingOutlined } from "@ant-design/icons";
 import { DownloadOutlined } from "@ant-design/icons";
 import { MdFormatListNumbered, MdOutlineDateRange } from "react-icons/md";
@@ -122,6 +124,12 @@ export default function Leads({
     bangalore_leads: 0,
     total: 0,
   });
+  const screens = Grid.useBreakpoint();
+  const isLargeScreen = Boolean(screens.lg);
+  const isVeryLargeScreen = Boolean(screens.xxl);
+  const [regionAndBranchWiseCounts, setRegionAndBranchWiseCounts] = useState(
+    [],
+  );
   const [selectedRegion, setSelectedRegion] = useState(null);
   const [loading, setLoading] = useState(true);
   const [buttonLoading, setButtonLoading] = useState(false);
@@ -1658,11 +1666,23 @@ export default function Leads({
     const finalSortOrder =
       sortOrderParam !== undefined ? sortOrderParam : sortOrder;
     setLoading(true);
+    const getLoginUserDetails = localStorage.getItem("loginUserDetails");
+    const convertAsJson = JSON.parse(getLoginUserDetails || "{}");
+    const login_user_id = convertAsJson?.user_id || "";
     const payload = {
       ...(searchvalue && { search_filter: searchvalue }),
       start_date: startDate,
       end_date: endDate,
-      ...(finalRegion && { region: finalRegion }),
+      ...(permissions.length > 0 &&
+      !permissions.includes("View Datas Across All Regions")
+        ? {
+            region: login_user_id.startsWith("CHN")
+              ? 1
+              : login_user_id.startsWith("BNG")
+                ? 2
+                : 3,
+          }
+        : finalRegion && { region: finalRegion }),
       ...(finalBranch && { branch: finalBranch }),
       user_ids: downliners,
       ...(mode_of_training && { preferred_mode: mode_of_training }),
@@ -1739,6 +1759,7 @@ export default function Leads({
       const paginations = response?.data?.data?.pagination;
       const apiData = response?.data?.data?.data || [];
       const bucket_counts = response?.data?.data?.bucket_counts || {};
+      setRegionAndBranchWiseCounts(response?.data?.data?.branch_counts || []);
       const interested_actions =
         response?.data?.data?.interested_lead_actions || {};
       const valid_actions = response?.data?.data?.valid_lead_actions || {};
@@ -1835,6 +1856,7 @@ export default function Leads({
       setLeadCountLoading(false);
     } catch (error) {
       setLeadData([]);
+      setRegionAndBranchWiseCounts([]);
       console.log("get leads error", error);
     } finally {
       setLoading(false);
@@ -2470,31 +2492,26 @@ export default function Leads({
 
   return (
     <div>
-      <Row align="middle">
+      <Row gutter={[12, 10]} justify="space-between" align="middle">
         <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={
-            (isShowEdit === false
-              ? { 3: 20, 2: 19, 1: 18, 0: 12 }
-              : { 3: 22, 2: 20, 1: 18, 0: 12 })[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-          xxl={
-            { 3: 18, 2: 20, 1: 16, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
+          flex={isLargeScreen ? "1 1 0%" : "0 0 100%"}
+          style={{ minWidth: 0 }}
         >
-          <Row gutter={12}>
-            <Col flex="1 1 0%">
-              <div className="overallduecustomers_filterContainer">
+          <Row gutter={[10, 10]} align="middle" wrap={!isLargeScreen}>
+            <Col
+              flex={
+                isLargeScreen
+                  ? isVeryLargeScreen
+                    ? "0 1 250px"
+                    : "0 1 200px"
+                  : "1 1 180px"
+              }
+              style={{ minWidth: "140px" }}
+            >
+              <div
+                className="overallduecustomers_filterContainer"
+                style={{ marginBottom: "0px" }}
+              >
                 <CommonOutlinedInput
                   label="Search..."
                   width="100%"
@@ -2540,68 +2557,43 @@ export default function Leads({
                 />
               </div>
             </Col>
-            {permissions.includes("Region-Wise Filtering") && (
-              <Col flex="0.8 1 0%">
+            {isLargeScreen && (
+              <Col
+                flex={isVeryLargeScreen ? "0 1 220px" : "0 1 190px"}
+                style={{ minWidth: "140px" }}
+              >
                 <CommonSelectField
+                  width="100%"
                   height="33px"
-                  label="Select Region"
+                  label="Lead Temp."
                   labelMarginTop="0px"
                   labelFontSize="11px"
-                  options={regionOptions}
+                  options={LEAD_TEMP_OPTIONS}
                   onChange={(e) => {
-                    const value = e.target.value;
-                    setSelectedRegion(value);
-                    setSelectedBranchId(null);
-                    setSelectedUserId([]);
-                    setPagination({ page: 1, limit: pagination.limit });
+                    setLeadStatusId(e.target.value);
                     fetchAllLeadsData({
+                      leadStatusId: e.target.value,
                       pageNumber: 1,
-                      regionParam: value,
-                      branchParam: null,
                     });
-                    if (value) {
-                      getUsersData(value, null);
-                      getBranchesData(value);
-                    } else {
-                      setBranchFilterOptions([]);
-                      setSubUsers(downlineUsers);
-                    }
                   }}
-                  value={selectedRegion}
+                  value={leadStatusId}
                   disableClearable={false}
                 />
               </Col>
             )}
-            {permissions.includes("Branch-Wise Filtering") && (
-              <Col flex="0.8 1 0%">
-                <CommonSelectField
-                  height="33px"
-                  label="Select Branch"
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={branchFilterOptions}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setSelectedBranchId(value);
-                    setSelectedUserId([]);
-                    getUsersData(selectedRegion, value);
-                    setPagination({ page: 1, limit: pagination.limit });
-                    fetchAllLeadsData({
-                      pageNumber: 1,
-                      branchParam: value,
-                    });
-                  }}
-                  value={selectedBranchId}
-                  disableClearable={false}
-                  disabled={selectedRegion == 3 ? true : false}
-                />
-              </Col>
-            )}
-
             {permissions.includes("User-Wise Filtering") && (
               <>
                 {leadBucketName != "Open Leads" && (
-                  <Col flex="1.2 1 0%">
+                  <Col
+                    flex={
+                      isLargeScreen
+                        ? isVeryLargeScreen
+                          ? "0 1 260px"
+                          : "0 1 220px"
+                        : "1 1 200px"
+                    }
+                    style={{ minWidth: "160px" }}
+                  >
                     <style>{`
                     .leads_user_select_container .MuiOutlinedInput-root {
                       flex-wrap: nowrap !important;
@@ -2613,7 +2605,10 @@ export default function Leads({
                     }
                   `}</style>
                     <div style={{ width: "100%" }}>
-                      <div className="overallduecustomers_filterContainer">
+                      <div
+                        className="overallduecustomers_filterContainer"
+                        style={{ marginBottom: "0px" }}
+                      >
                         <div
                           className="leads_user_select_container"
                           style={{ flex: 1, minWidth: 0 }}
@@ -2645,40 +2640,180 @@ export default function Leads({
                             align="center"
                             style={{ whiteSpace: "nowrap" }}
                           >
-                            <Tooltip
+                            <Popover
                               placement="bottomLeft"
-                              color="#fff"
-                              title={
-                                <>
+                              trigger="click"
+                              overlayInnerStyle={{
+                                padding: 0,
+                                borderRadius: "12px",
+                                boxShadow:
+                                  "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
+                                border: "1px solid #e2e8f0",
+                              }}
+                              content={
+                                <div
+                                  style={{
+                                    width: "260px",
+                                    display: "flex",
+                                    flexDirection: "column",
+                                  }}
+                                >
+                                  <div
+                                    style={{
+                                      padding: "10px 14px",
+                                      borderBottom: "1px solid #f1f5f9",
+                                      display: "flex",
+                                      justifyContent: "space-between",
+                                      alignItems: "center",
+                                      backgroundColor: "#f8fafc",
+                                      borderTopLeftRadius: "12px",
+                                      borderTopRightRadius: "12px",
+                                    }}
+                                  >
+                                    <span
+                                      style={{
+                                        fontWeight: 600,
+                                        fontSize: "12.5px",
+                                        color: "#0f172a",
+                                      }}
+                                    >
+                                      Executive Lead Counts
+                                    </span>
+                                    {!leadExeCountLoading && (
+                                      <span
+                                        style={{
+                                          fontSize: "11px",
+                                          fontWeight: 600,
+                                          color: "#5b69ca",
+                                          backgroundColor: "#eef2ff",
+                                          padding: "2px 8px",
+                                          borderRadius: "999px",
+                                        }}
+                                      >
+                                        {leadCountByExecutives.length}
+                                      </span>
+                                    )}
+                                  </div>
+
                                   {leadExeCountLoading ? (
-                                    <div className="leadsmanager_executivecount_loader_container">
+                                    <div
+                                      style={{
+                                        padding: "24px",
+                                        display: "flex",
+                                        justifyContent: "center",
+                                        alignItems: "center",
+                                      }}
+                                    >
                                       <Spin size="small" />
+                                    </div>
+                                  ) : leadCountByExecutives.length === 0 ? (
+                                    <div
+                                      style={{
+                                        padding: "18px 14px",
+                                        textAlign: "center",
+                                        fontSize: "12px",
+                                        color: "#94a3b8",
+                                      }}
+                                    >
+                                      No executive data found
                                     </div>
                                   ) : (
                                     <div
                                       style={{
-                                        maxHeight: "140px",
+                                        maxHeight: "220px",
                                         overflowY: "auto",
-                                        whiteSpace: "pre-line",
-                                        lineHeight: "24px",
+                                        padding: "6px",
                                       }}
                                     >
                                       {leadCountByExecutives.map(
                                         (item, index) => {
+                                          const count = Number(
+                                            item.lead_count || 0,
+                                          );
                                           return (
-                                            <p className="leadsmanager_executivecount_text">
-                                              {`${index + 1}. ${item.user_name} - ${
-                                                item.lead_count
-                                              }`}
-                                            </p>
+                                            <div
+                                              key={`${item.user_name}-${index}`}
+                                              style={{
+                                                display: "flex",
+                                                alignItems: "center",
+                                                justifyContent: "space-between",
+                                                gap: "8px",
+                                                padding: "6px 8px",
+                                                borderRadius: "8px",
+                                                borderBottom:
+                                                  index <
+                                                  leadCountByExecutives.length -
+                                                    1
+                                                    ? "1px solid #f8fafc"
+                                                    : "none",
+                                              }}
+                                            >
+                                              <div
+                                                style={{
+                                                  display: "flex",
+                                                  alignItems: "center",
+                                                  gap: "8px",
+                                                  minWidth: 0,
+                                                }}
+                                              >
+                                                <span
+                                                  style={{
+                                                    width: "20px",
+                                                    height: "20px",
+                                                    borderRadius: "6px",
+                                                    backgroundColor: "#f1f5f9",
+                                                    color: "#64748b",
+                                                    fontSize: "10.5px",
+                                                    fontWeight: 600,
+                                                    display: "inline-flex",
+                                                    alignItems: "center",
+                                                    justifyContent: "center",
+                                                    flexShrink: 0,
+                                                  }}
+                                                >
+                                                  {index + 1}
+                                                </span>
+                                                <span
+                                                  style={{
+                                                    fontSize: "12px",
+                                                    fontWeight: 500,
+                                                    color: "#1e293b",
+                                                    overflow: "hidden",
+                                                    textOverflow: "ellipsis",
+                                                    whiteSpace: "nowrap",
+                                                  }}
+                                                  title={item.user_name}
+                                                >
+                                                  {item.user_name}
+                                                </span>
+                                              </div>
+                                              <span
+                                                style={{
+                                                  fontSize: "11px",
+                                                  fontWeight: 600,
+                                                  padding: "2px 8px",
+                                                  borderRadius: "999px",
+                                                  backgroundColor:
+                                                    count > 0
+                                                      ? "#eef2ff"
+                                                      : "#f1f5f9",
+                                                  color:
+                                                    count > 0
+                                                      ? "#5b69ca"
+                                                      : "#64748b",
+                                                  flexShrink: 0,
+                                                }}
+                                              >
+                                                {count}
+                                              </span>
+                                            </div>
                                           );
                                         },
                                       )}
                                     </div>
                                   )}
-                                </>
+                                </div>
                               }
-                              trigger={["click"]}
                               onOpenChange={(value) => {
                                 setExecutiveCountTooltip(value);
                                 if (value === false) {
@@ -2689,7 +2824,7 @@ export default function Leads({
                               <Button className="leadsmanager_executivecount_iconcontainer">
                                 <MdFormatListNumbered size={14} />
                               </Button>
-                            </Tooltip>
+                            </Popover>
                           </Flex>
                         </div>
                       </div>
@@ -2699,7 +2834,7 @@ export default function Leads({
               </>
             )}
 
-            <Col flex="1.5 1 0%">
+            <Col flex={isLargeScreen ? "0 1 270px" : "0 1 250px"}>
               <CommonMuiCustomDatePicker
                 label={
                   leadBucketName === "Followup Leads"
@@ -2771,7 +2906,7 @@ export default function Leads({
                         Advanced Filters
                       </span>
                       <Badge
-                        count={leadSubSourceFilterId == 3 ? 5 : 4}
+                        count={isLargeScreen ? 2 : 3}
                         style={{
                           backgroundColor: "#3b82f6",
                           boxShadow: "0 0 0 2px #f8fafc",
@@ -2856,44 +2991,6 @@ export default function Leads({
                         />{" "}
                       </div>
 
-                      <div style={{ width: "100%" }}>
-                        <CommonSelectField
-                          width="100%"
-                          height="35px"
-                          label="Select Lead Sub Source"
-                          labelMarginTop="0px"
-                          labelFontSize="12px"
-                          options={leadSubSourceOptions?.map((item) => ({
-                            id: item.sub_category_id,
-                            name: item.sub_category,
-                          }))}
-                          onChange={(e) => {
-                            setLeadSubSourceFilterId(e.target.value);
-                            setSelectedOrigin(null);
-                            dispatch(
-                              storeLeadFilterValues({
-                                lead_sub_source: e.target.value,
-                                origin: null,
-                                pageNumber: 1,
-                                pageLimit: pagination.limit,
-                              }),
-                            );
-                            fetchAllLeadsData({
-                              lead_sub_source: e.target.value,
-                              origin: null,
-                              pageNumber: 1,
-                            });
-                          }}
-                          value={leadSubSourceFilterId}
-                          disableClearable={false}
-                          disabled={
-                            leadSourceFilterId == 2 ||
-                            leadSourceFilterId == 3 ||
-                            leadSourceFilterId == 6
-                          }
-                        />
-                      </div>
-
                       {leadSubSourceFilterId == 3 && (
                         <div style={{ width: "100%" }}>
                           <CommonSelectField
@@ -2951,25 +3048,27 @@ export default function Leads({
                           />
                         </div>
                       )}
-                      <div style={{ width: "100%" }}>
-                        <CommonSelectField
-                          width="100%"
-                          height="35px"
-                          label="Lead Temp."
-                          labelMarginTop="0px"
-                          labelFontSize="12px"
-                          options={LEAD_TEMP_OPTIONS}
-                          onChange={(e) => {
-                            setLeadStatusId(e.target.value);
-                            fetchAllLeadsData({
-                              leadStatusId: e.target.value,
-                              pageNumber: 1,
-                            });
-                          }}
-                          value={leadStatusId}
-                          disableClearable={false}
-                        />
-                      </div>
+                      {!isLargeScreen && (
+                        <div style={{ width: "100%" }}>
+                          <CommonSelectField
+                            width="100%"
+                            height="35px"
+                            label="Lead Temp."
+                            labelMarginTop="0px"
+                            labelFontSize="12px"
+                            options={LEAD_TEMP_OPTIONS}
+                            onChange={(e) => {
+                              setLeadStatusId(e.target.value);
+                              fetchAllLeadsData({
+                                leadStatusId: e.target.value,
+                                pageNumber: 1,
+                              });
+                            }}
+                            value={leadStatusId}
+                            disableClearable={false}
+                          />
+                        </div>
+                      )}
                       {/* <div style={{ width: "100%" }}>
                         <CommonSelectField
                           width="100%"
@@ -3046,25 +3145,13 @@ export default function Leads({
           </Row>
         </Col>
         <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={
-            (isShowEdit === false
-              ? { 3: 4, 2: 5, 1: 6, 0: 12 }
-              : { 3: 2, 2: 4, 1: 6, 0: 12 })[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-          xxl={
-            { 3: 6, 2: 4, 1: 8, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
+          flex={isLargeScreen ? "none" : "0 0 100%"}
+          style={{
+            display: "flex",
+            justifyContent: "flex-end",
+            alignItems: "center",
+            gap: "12px",
+          }}
         >
           <div
             style={{
@@ -3397,53 +3484,58 @@ export default function Leads({
         </div>
       )}
 
-      {["All", "Valid Leads", "Eligible Leads", "Interested Leads"].includes(
-        leadBucketName,
-      ) &&
-        permissions.includes("Show Region Summary") && (
-          <div className="livelead_today_summary_container">
-            <p className="livelead_today_label">Region Summary</p>
-
-            <div className="livelead_badge_item online">
-              <div
-                className="livelead_badge_dot"
-                style={{ backgroundColor: "#3c9111" }}
-              />
-              <p className="livelead_badge_text">
-                Hub{" "}
-                <span className="livelead_badge_count">
-                  {allLeadsRegionCounts?.hub_leads ?? "-"}
-                </span>
-              </p>
-            </div>
-
-            <div className="livelead_badge_item classroom">
-              <div
-                className="livelead_badge_dot"
-                style={{ backgroundColor: "#1e90ff" }}
-              />
-              <p className="livelead_badge_text">
-                Chennai{" "}
-                <span className="livelead_badge_count">
-                  {allLeadsRegionCounts?.chennai_leads ?? "-"}
-                </span>
-              </p>
-            </div>
-
-            <div className="livelead_badge_item corporate">
-              <div
-                className="livelead_badge_dot"
-                style={{ backgroundColor: "#607d8b" }}
-              />
-              <p className="livelead_badge_text">
-                Bangalore{" "}
-                <span className="livelead_badge_count">
-                  {allLeadsRegionCounts?.bangalore_leads ?? "-"}
-                </span>
-              </p>
-            </div>
-          </div>
-        )}
+      {[
+        "All",
+        "Valid Leads",
+        "Eligible Leads",
+        "Interested Leads",
+        "Joinings",
+        "Open Leads",
+      ].includes(leadBucketName) && (
+        <RegionBranchSummaryCard
+          permissions={permissions}
+          regionAndBranchWiseCounts={regionAndBranchWiseCounts}
+          selectedRegionId={selectedRegion}
+          selectedBranchId={selectedBranchId}
+          style={{ marginTop: "14px", marginBottom: "8px" }}
+          onSelectRegion={(nextRegion) => {
+            setSelectedRegion(nextRegion);
+            setSelectedBranchId(null);
+            setSelectedUserId([]);
+            setPagination({ page: 1, limit: pagination.limit });
+            getUsersData(nextRegion, null);
+            getBranchesData(nextRegion);
+            fetchAllLeadsData({
+              pageNumber: 1,
+              regionParam: nextRegion,
+              branchParam: null,
+            });
+          }}
+          onSelectBranch={(nextBranch) => {
+            setSelectedBranchId(nextBranch);
+            setSelectedUserId([]);
+            setPagination({ page: 1, limit: pagination.limit });
+            getUsersData(selectedRegion, nextBranch);
+            fetchAllLeadsData({
+              pageNumber: 1,
+              branchParam: nextBranch,
+            });
+          }}
+          onClearFilter={() => {
+            setSelectedRegion(null);
+            setSelectedBranchId(null);
+            setSelectedUserId([]);
+            setBranchFilterOptions([]);
+            setSubUsers(downlineUsers);
+            setPagination({ page: 1, limit: pagination.limit });
+            fetchAllLeadsData({
+              pageNumber: 1,
+              regionParam: null,
+              branchParam: null,
+            });
+          }}
+        />
+      )}
 
       {leadBucketName === "Followup Leads" && (
         <div style={{ marginTop: "15px", padding: "0 5px" }}>

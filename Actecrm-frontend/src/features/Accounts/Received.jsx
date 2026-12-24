@@ -12,6 +12,7 @@ import {
   Upload,
   Divider,
   Modal,
+  Grid,
 } from "antd";
 import CommonOutlinedInput from "../Common/CommonOutlinedInput";
 import { IoIosClose } from "react-icons/io";
@@ -19,6 +20,7 @@ import { CiSearch } from "react-icons/ci";
 import { FiFilter } from "react-icons/fi";
 import { DownloadOutlined } from "@ant-design/icons";
 import CommonMultiSelectField from "../Common/CommonMultiSelectField";
+import RegionBranchSummaryCard from "../Common/RegionBranchSummaryCard";
 import {
   formatToBackendIST,
   getPreviousYearDec26ToCurrentYearDec25,
@@ -60,11 +62,16 @@ export default function Received({
   allTableColumns,
   refreshTableColumns,
 }) {
+  const screens = Grid.useBreakpoint();
+  const isVeryLargeScreen = Boolean(screens.xxl);
   const mounted = useRef(false);
   const financeVerifyRef = useRef();
   const searchTimeoutRef = useRef(null);
   const [paymentType, setPaymentType] = useState("NEW");
   const [statusCount, setStatusCount] = useState({});
+  const [regionAndBranchWiseCounts, setRegionAndBranchWiseCounts] = useState(
+    [],
+  );
 
   useEffect(() => {
     if (filterData && mounted.current && allDownliners.length > 0) {
@@ -660,13 +667,25 @@ export default function Received({
 
     const from_date = formatToBackendIST(startDate);
     const to_date = formatToBackendIST(endDate);
+    const getLoginUserDetails = localStorage.getItem("loginUserDetails");
+    const convertAsJson = JSON.parse(getLoginUserDetails || "{}");
+    const login_user_id = convertAsJson?.user_id || "";
 
     const payload = {
       ...(payment_type && { payment_type }),
       start_date: moment(from_date).format("YYYY-MM-DD"),
       end_date: moment(to_date).format("YYYY-MM-DD"),
       ...(searchvalue && { search_filter: searchvalue }),
-      ...(regionId && { region_id: regionId }),
+      ...(permissions.length > 0 &&
+      !permissions.includes("View Datas Across All Regions")
+        ? {
+            region_id: login_user_id.startsWith("CHN")
+              ? 1
+              : login_user_id.startsWith("BNG")
+                ? 2
+                : 3,
+          }
+        : regionId && { region_id: regionId }),
       ...(branchId && { branch_id: branchId }),
       user_ids: downliners,
       page: pageNumber,
@@ -678,6 +697,7 @@ export default function Received({
       setReceivedPaymentsData(response?.data?.result?.data || []);
       const status_count = response?.data?.result?.status_count || {};
       setStatusCount(status_count);
+      setRegionAndBranchWiseCounts(response?.data?.result?.branch_counts || []);
       setTotalAmountOfReceived(
         response?.data?.result?.total_paid_amount || null,
       );
@@ -694,6 +714,7 @@ export default function Received({
       setLoading(false);
     } catch (error) {
       setReceivedPaymentsData([]);
+      setRegionAndBranchWiseCounts([]);
       setTotalAmountOfReceived(null);
       setLoading(false);
       console.log("received payments error", error);
@@ -943,32 +964,19 @@ export default function Received({
   return (
     <div>
       <Row
+        justify="space-between"
         style={{
           alignItems: "center",
           marginTop: "22px",
         }}
+        gutter={12}
       >
-        <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={
-            { 3: 22, 2: 20, 1: 18, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-          xxl={
-            { 3: 18, 2: 20, 1: 16, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-        >
+        <Col flex="1 1 0%" style={{ minWidth: 0 }}>
           <Row gutter={12} align="middle" wrap={false}>
-            <Col flex="1 1 0%">
+            <Col
+              flex={isVeryLargeScreen ? "0 1 260px" : "0 1 220px"}
+              style={{ minWidth: "140px" }}
+            >
               <div
                 className="overallduecustomers_filterContainer"
                 style={{ marginBottom: "0px" }}
@@ -1011,78 +1019,15 @@ export default function Received({
                 />
               </div>
             </Col>
-
-            {permissions.includes("Region-Wise Filtering") && (
-              <Col flex="0.8 1 0%">
-                <CommonSelectField
-                  height="33px"
-                  label="Select Region"
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={regionOptions}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setSelectedRegionId(value);
-                    setSelectedBranchId(null);
-                    setSelectedUserId([]);
-                    setPagination({
-                      page: 1,
-                    });
-                    fetchReceivedPaymentsData({
-                      regionId: value,
-                      branchId: null,
-                      downliners: defaultAllDownliners,
-                      page: 1,
-                    });
-                    if (value) {
-                      getUsersData(value, null);
-                      getBranchesData(value);
-                    } else {
-                      setBranchOptions([]);
-                      setSubUsers(downlineUsers);
-                    }
-                  }}
-                  value={selectedRegionId}
-                  disableClearable={false}
-                />
-              </Col>
-            )}
-
-            {permissions.includes("Branch-Wise Filtering") && (
-              <Col flex="0.8 1 0%">
-                <CommonSelectField
-                  height="33px"
-                  label="Select Branch"
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={branchOptions}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setSelectedBranchId(value);
-                    setSelectedUserId([]);
-                    getUsersData(selectedRegionId, value);
-                    setPagination({
-                      page: 1,
-                    });
-                    fetchReceivedPaymentsData({
-                      branchId: value,
-                      downliners: defaultAllDownliners,
-                      page: 1,
-                    });
-                  }}
-                  value={selectedBranchId}
-                  disableClearable={false}
-                  disabled={selectedRegionId == 3 ? true : false}
-                />
-              </Col>
-            )}
-
             {permissions.includes("User-Wise Filtering") && (
-              <Col flex="1 1 0%">
+              <Col
+                flex={isVeryLargeScreen ? "0 1 250px" : "0 1 210px"}
+                style={{ minWidth: "140px" }}
+              >
                 <CommonMultiSelectField
-                  height="34px"
+                  height="33px"
                   label="Select User"
-                  labelMarginTop="1px"
+                  labelMarginTop="0px"
                   labelFontSize="11px"
                   width={"100%"}
                   options={subUsers}
@@ -1093,7 +1038,7 @@ export default function Received({
               </Col>
             )}
 
-            <Col flex="1.5 1 0%">
+            <Col flex={isVeryLargeScreen ? "0 1 330px" : "0 1 290px"}>
               <div style={{ position: "relative" }}>
                 {/* <p className="accounts_datepicket_label">Entry Date</p> */}
                 <CommonMuiCustomDatePicker
@@ -1117,23 +1062,7 @@ export default function Received({
           </Row>
         </Col>
         <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={
-            { 3: 2, 2: 4, 1: 6, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-          xxl={
-            { 3: 6, 2: 4, 1: 8, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
+          flex="none"
           style={{
             display: "flex",
             justifyContent: "flex-end",
@@ -1164,237 +1093,131 @@ export default function Received({
         </Col>
       </Row>
 
-      {permissions.includes("Show Region Summary") ? (
-        <>
-          <Row style={{ marginBottom: "20px" }}>
-            <Col
-              span={24}
-              style={{ display: "flex", gap: "16px", alignItems: "center" }}
-            >
-              <Flex
-                gap="middle"
-                wrap="wrap"
-                align="center"
-                style={{ marginTop: "18px" }}
-              >
-                {[
-                  {
-                    label: "New",
-                    value: "NEW",
-                    baseColor: "#0f8753",
-                    count: statusCount?.new_payment || 0,
-                  },
-                  {
-                    label: "Repayment",
-                    value: "REPAYMENT",
-                    baseColor: "#ffa502",
-                    count: statusCount?.re_payment || 0,
-                  },
-                  {
-                    label: "Rejected",
-                    value: "REJECTED",
-                    baseColor: "#e11d48",
-                    count: statusCount?.rejected || 0,
-                  },
-                ].map((bucket) => {
-                  const isActive = paymentType === bucket.value;
-                  const baseColor = bucket.baseColor;
-                  return (
-                    <div
-                      key={bucket.label}
-                      onClick={() => {
-                        if (paymentType == bucket?.value) {
-                          return;
-                        }
-                        setPaymentType(bucket.value);
-                        setPagination({ ...pagination, page: 1 });
-                        fetchReceivedPaymentsData({
-                          payment_type: bucket.value,
-                          pageNumber: 1,
-                        });
-                      }}
-                      className={`leadmanager_bucket ${isActive ? "active" : ""}`}
-                      style={{
-                        border: `1px solid ${isActive ? baseColor : baseColor + "66"}`,
-                        backgroundColor: isActive
-                          ? baseColor
-                          : baseColor + "15",
-                        color: isActive ? "#fff" : baseColor,
-                        minWidth: "max-content",
-                      }}
-                    >
-                      {bucket.label}{" "}
-                      {bucket.count !== null && `( ${bucket.count} )`}
-                    </div>
-                  );
-                })}
-              </Flex>
-            </Col>
-          </Row>
-
-          <Row style={{ marginTop: "16px", marginBottom: "20px" }}>
-            <Col span={12}>
-              <div
-                className="livelead_today_summary_container"
-                style={{ marginTop: "0px" }}
-              >
-                <p className="livelead_today_label">Region Summary</p>
-
-                <div className="livelead_badge_item online">
-                  <div
-                    className="livelead_badge_dot"
-                    style={{ backgroundColor: "#3c9111" }}
-                  />
-                  <p className="livelead_badge_text">
-                    Hub{" "}
-                    <span className="livelead_badge_count">
-                      {statusCount?.hub ?? "-"}
-                    </span>
-                  </p>
+      <Row style={{ marginTop: "16px", marginBottom: "14px" }} align="middle">
+        <Col
+          span={12}
+          style={{ display: "flex", gap: "16px", alignItems: "center" }}
+        >
+          <Flex gap="middle" wrap="wrap" align="center">
+            {[
+              {
+                label: "New",
+                value: "NEW",
+                baseColor: "#0f8753",
+                count: statusCount?.new_payment || 0,
+              },
+              {
+                label: "Repayment",
+                value: "REPAYMENT",
+                baseColor: "#ffa502",
+                count: statusCount?.re_payment || 0,
+              },
+              {
+                label: "Rejected",
+                value: "REJECTED",
+                baseColor: "#e11d48",
+                count: statusCount?.rejected || 0,
+              },
+            ].map((bucket) => {
+              const isActive = paymentType === bucket.value;
+              const baseColor = bucket.baseColor;
+              return (
+                <div
+                  key={bucket.label}
+                  onClick={() => {
+                    if (paymentType == bucket?.value) {
+                      return;
+                    }
+                    setPaymentType(bucket.value);
+                    setPagination({ ...pagination, page: 1 });
+                    fetchReceivedPaymentsData({
+                      payment_type: bucket.value,
+                      pageNumber: 1,
+                    });
+                  }}
+                  className={`leadmanager_bucket ${isActive ? "active" : ""}`}
+                  style={{
+                    border: `1px solid ${isActive ? baseColor : baseColor + "66"}`,
+                    backgroundColor: isActive ? baseColor : baseColor + "15",
+                    color: isActive ? "#fff" : baseColor,
+                    minWidth: "max-content",
+                  }}
+                >
+                  {bucket.label}{" "}
+                  {bucket.count !== null && `( ${bucket.count} )`}
                 </div>
-
-                <div className="livelead_badge_item classroom">
-                  <div
-                    className="livelead_badge_dot"
-                    style={{ backgroundColor: "#1e90ff" }}
-                  />
-                  <p className="livelead_badge_text">
-                    Chennai{" "}
-                    <span className="livelead_badge_count">
-                      {statusCount?.chennai ?? "-"}
-                    </span>
-                  </p>
-                </div>
-
-                <div className="livelead_badge_item corporate">
-                  <div
-                    className="livelead_badge_dot"
-                    style={{ backgroundColor: "#607d8b" }}
-                  />
-                  <p className="livelead_badge_text">
-                    Bangalore{" "}
-                    <span className="livelead_badge_count">
-                      {statusCount?.bangalore ?? "-"}
-                    </span>
-                  </p>
-                </div>
-                {/* <div className="livelead_badge_item total">
-            <div
-              className="livelead_badge_dot"
-              style={{ backgroundColor: "#5b69ca" }}
-            />
-            <p className="livelead_badge_text">
-              Total{" "}
-              <span className="livelead_badge_count">
-                {allLeadsRegionCounts?.total || 0}
-              </span>
-            </p>
-          </div> */}
-              </div>
-            </Col>
-            <Col
-              span={12}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "flex-end",
-              }}
-            >
-              <div
-                className="overall_pending_amount_card"
-                style={{ padding: "8px 16px" }}
-              >
-                <span className="overall_pending_amount_label">
-                  Total Amount to Be Verified:
-                </span>
-                <span className="overall_pending_amount_value">
-                  ₹{Number(totalAmountOfReceived)?.toLocaleString("en-IN") || 0}
-                </span>
-              </div>
-            </Col>
-          </Row>
-        </>
-      ) : (
-        <Row style={{ marginTop: "16px", marginBottom: "20px" }}>
-          <Col
-            span={12}
-            style={{ display: "flex", gap: "16px", alignItems: "center" }}
+              );
+            })}
+          </Flex>
+        </Col>
+        <Col
+          span={12}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "flex-end",
+          }}
+        >
+          <div
+            className="overall_pending_amount_card"
+            style={{ padding: "8px 16px" }}
           >
-            <Flex gap="middle" wrap="wrap" align="center">
-              {[
-                {
-                  label: "New",
-                  value: "NEW",
-                  baseColor: "#0f8753",
-                  count: statusCount?.new_payment || 0,
-                },
-                {
-                  label: "Repayment",
-                  value: "REPAYMENT",
-                  baseColor: "#ffa502",
-                  count: statusCount?.re_payment || 0,
-                },
-                {
-                  label: "Rejected",
-                  value: "REJECTED",
-                  baseColor: "#e11d48",
-                  count: statusCount?.rejected || 0,
-                },
-              ].map((bucket) => {
-                const isActive = paymentType === bucket.value;
-                const baseColor = bucket.baseColor;
-                return (
-                  <div
-                    key={bucket.label}
-                    onClick={() => {
-                      if (paymentType == bucket?.value) {
-                        return;
-                      }
-                      setPaymentType(bucket.value);
-                      setPagination({ ...pagination, page: 1 });
-                      fetchReceivedPaymentsData({
-                        payment_type: bucket.value,
-                        pageNumber: 1,
-                      });
-                    }}
-                    className={`leadmanager_bucket ${isActive ? "active" : ""}`}
-                    style={{
-                      border: `1px solid ${isActive ? baseColor : baseColor + "66"}`,
-                      backgroundColor: isActive ? baseColor : baseColor + "15",
-                      color: isActive ? "#fff" : baseColor,
-                      minWidth: "max-content",
-                    }}
-                  >
-                    {bucket.label}{" "}
-                    {bucket.count !== null && `( ${bucket.count} )`}
-                  </div>
-                );
-              })}
-            </Flex>
-          </Col>
+            <span className="overall_pending_amount_label">
+              Total Amount to Be Verified:
+            </span>
+            <span className="overall_pending_amount_value">
+              ₹{Number(totalAmountOfReceived)?.toLocaleString("en-IN") || 0}
+            </span>
+          </div>
+        </Col>
+      </Row>
 
-          <Col
-            span={12}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "flex-end",
-            }}
-          >
-            <div
-              className="overall_pending_amount_card"
-              style={{ padding: "8px 16px" }}
-            >
-              <span className="overall_pending_amount_label">
-                Total Amount to Be Verified:
-              </span>
-              <span className="overall_pending_amount_value">
-                ₹{Number(totalAmountOfReceived)?.toLocaleString("en-IN") || 0}
-              </span>
-            </div>
-          </Col>
-        </Row>
-      )}
+      <RegionBranchSummaryCard
+        permissions={permissions}
+        regionAndBranchWiseCounts={regionAndBranchWiseCounts}
+        selectedRegionId={selectedRegionId}
+        selectedBranchId={selectedBranchId}
+        style={{ marginTop: "6px", marginBottom: "16px" }}
+        onSelectRegion={(nextRegion) => {
+          setSelectedRegionId(nextRegion);
+          setSelectedBranchId(null);
+          setSelectedUserId([]);
+          setPagination({ page: 1 });
+          getUsersData(nextRegion, null);
+          getBranchesData(nextRegion);
+          fetchReceivedPaymentsData({
+            regionId: nextRegion,
+            branchId: null,
+            downliners: defaultAllDownliners,
+            page: 1,
+          });
+        }}
+        onSelectBranch={(nextBranch) => {
+          setSelectedBranchId(nextBranch);
+          setSelectedUserId([]);
+          setPagination({ page: 1 });
+          getUsersData(selectedRegionId, nextBranch);
+          fetchReceivedPaymentsData({
+            branchId: nextBranch,
+            downliners: defaultAllDownliners,
+            page: 1,
+          });
+        }}
+        onClearFilter={() => {
+          setSelectedRegionId(null);
+          setSelectedBranchId(null);
+          setSelectedUserId([]);
+          setBranchOptions([]);
+          setSubUsers(downlineUsers);
+          setPagination({ page: 1 });
+          fetchReceivedPaymentsData({
+            regionId: null,
+            branchId: null,
+            downliners: defaultAllDownliners,
+            page: 1,
+          });
+        }}
+      />
 
       <div>
         <CommonTable

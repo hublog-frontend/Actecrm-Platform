@@ -41,6 +41,7 @@ import PrismaZoom from "react-prismazoom";
 import AssignTicket from "./AssignTicket";
 import TicketHistory from "./TicketHistory";
 import CommonTextArea from "../Common/CommonTextArea";
+import ScrollableTabContainer from "../Common/ScrollableTabContainer";
 import { CommonMessage } from "../Common/CommonMessage";
 import { useSelector } from "react-redux";
 import CommonSelectField from "../Common/CommonSelectField";
@@ -72,7 +73,7 @@ export default function Tickets() {
 
   // ----------usestates----------------
   const [categoryOptions, setCategoryOptions] = useState([]);
-  const [categoryId, setCategoryId] = useState("");
+  const [categoryId, setCategoryId] = useState(null);
   const [loginUserId, setLoginUserId] = useState("");
   const [subUsers, setSubUsers] = useState([]);
   const [selectedUserId, setSelectedUserId] = useState(null);
@@ -725,7 +726,8 @@ export default function Tickets() {
   }, []);
 
   const rerunTicketsFilters = (stateData) => {
-    const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+    const todayStr = moment().format("YYYY-MM-DD");
+    const todayDates = [todayStr, todayStr];
 
     const receivedStartDateFromNotification = stateData?.startDate || null;
     const receivedEndDateFromNotification = stateData?.endDate || null;
@@ -736,16 +738,16 @@ export default function Tickets() {
         receivedEndDateFromNotification,
       ]);
     } else {
-      setSelectedDates(PreviousAndCurrentDate);
+      setSelectedDates(todayDates);
     }
 
     fetchTicketsData({
       startDate: receivedStartDateFromNotification
         ? receivedStartDateFromNotification
-        : PreviousAndCurrentDate[0],
+        : todayDates[0],
       endDate: receivedEndDateFromNotification
         ? receivedEndDateFromNotification
-        : PreviousAndCurrentDate[1],
+        : todayDates[1],
       user_id: null,
       status: "",
       categoryId: null,
@@ -1034,8 +1036,9 @@ export default function Tickets() {
   };
 
   const handleRefresh = () => {
-    const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-    setSelectedDates(PreviousAndCurrentDate);
+    const todayStr = moment().format("YYYY-MM-DD");
+    const todayDates = [todayStr, todayStr];
+    setSelectedDates(todayDates);
     setStatus("");
     setSelectedUserId(null);
     setCategoryId(null);
@@ -1046,8 +1049,8 @@ export default function Tickets() {
       totalPages: 0,
     });
     fetchTicketsData({
-      startDate: PreviousAndCurrentDate[0],
-      endDate: PreviousAndCurrentDate[1],
+      startDate: todayDates[0],
+      endDate: todayDates[1],
       user_id: null,
       status: "",
       categoryId: null,
@@ -1058,10 +1061,10 @@ export default function Tickets() {
 
   return (
     <div>
-      <Row>
-        <Col xs={24} sm={24} md={24} lg={12}>
-          <Row gutter={16}>
-            <Col span={10}>
+      <Row justify="space-between" align="middle" gutter={[12, 10]}>
+        <Col xs={24} sm={24} md={24} lg={18} xxl={16}>
+          <Row gutter={[12, 10]} align="middle">
+            <Col flex="0 1 200px" style={{ minWidth: "150px" }}>
               <CommonSelectField
                 height="33px"
                 label="Select User"
@@ -1073,8 +1076,29 @@ export default function Tickets() {
                 disableClearable={false}
               />
             </Col>
-            <Col span={10}>
+            <Col flex="0 1 200px" style={{ minWidth: "150px" }}>
+              <CommonSelectField
+                height="33px"
+                label="Select Category"
+                labelMarginTop="0px"
+                labelFontSize="11px"
+                options={categoryOptions}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setCategoryId(value || null);
+                  setPagination({ ...pagination, page: 1 });
+                  fetchTicketsData({
+                    categoryId: value || null,
+                    pageNumber: 1,
+                  });
+                }}
+                value={categoryId}
+                disableClearable={false}
+              />
+            </Col>
+            <Col flex="0 1 280px">
               <CommonMuiCustomDatePicker
+                width={"100%"}
                 value={selectedDates}
                 onDateChange={(dates) => {
                   setSelectedDates(dates);
@@ -1093,7 +1117,8 @@ export default function Tickets() {
           xs={24}
           sm={24}
           md={24}
-          lg={12}
+          lg={6}
+          xxl={8}
           style={{
             display: "flex",
             justifyContent: "flex-end",
@@ -1112,330 +1137,91 @@ export default function Tickets() {
         </Col>
       </Row>
 
-      <Row>
-        <Col span={17}>
-          <div className="customers_scroll_wrapper">
-            <button
-              onClick={() => scroll(-600)}
-              className="customer_statusscroll_button"
-            >
-              <IoMdArrowDropleft size={25} />
-            </button>
-            <div className="customers_status_mainContainer" ref={scrollRef}>
-              {" "}
-              {/* <div
-                className={
-                  status === ""
-                    ? "trainers_active_all_container"
-                    : "trainers_all_container"
-                }
-                onClick={() => {
-                  if (status === "") {
-                    return;
-                  }
-                  setStatus("");
-                  setPagination({ ...pagination, page: 1 });
-                  getTicketsData(
-                    selectedDates[0],
-                    selectedDates[1],
-                    loginUserId,
-                    "",
-                    1,
-                    pagination.limit,
-                  );
-                }}
-              >
-                <p>
-                  All{" "}
-                  {`( ${
-                    statusCounts &&
-                    statusCounts.total !== undefined &&
-                    statusCounts.total !== null
-                      ? statusCounts.total
-                      : "-"
-                  } )`}
-                </p>
-              </div> */}
-              <Dropdown
-                trigger={["hover"]}
-                placement="bottomLeft"
-                menu={{
-                  items: [
-                    {
-                      key: "clear",
-                      label: (
-                        <div
-                          style={{
-                            padding: "2px 12px",
-                            height: "25px",
-                            fontSize: "13px",
-                          }}
-                        >
-                          All
-                        </div>
-                      ),
-                      onClick: () => {
-                        setStatus("");
-                        setCategoryId(null);
-                        setPagination({ ...pagination, page: 1 });
-                        fetchTicketsData({
-                          status: "",
-                          categoryId: null,
-                          pageNumber: 1,
-                        });
-                      },
-                    },
-                    ...categoryOptions.map((item, index) => ({
-                      key: item.id || index,
-                      label: (
-                        <div
-                          style={{
-                            padding: "2px 12px",
-                            height: "25px",
-                            fontSize: "13px",
-                          }}
-                        >
-                          {`${item.name} ( ${item.count || 0} )`}
-                        </div>
-                      ),
-                      onClick: () => {
-                        setCategoryId(item.id);
-                        setStatus("");
-                        setPagination({ ...pagination, page: 1 });
-                        fetchTicketsData({
-                          status: "",
-                          categoryId: item.id,
-                          pageNumber: 1,
-                        });
-                      },
-                    })),
-                  ],
-                }}
-              >
-                <button
-                  className={
-                    status === ""
-                      ? "trainers_active_all_container"
-                      : "trainers_all_container"
-                  }
+      <Row
+        justify="space-between"
+        align="middle"
+        gutter={[12, 10]}
+        style={{ marginTop: "6px" }}
+      >
+        <Col flex="1 1 0%" style={{ minWidth: 0 }}>
+          <ScrollableTabContainer>
+            {[
+              {
+                label: "All",
+                value: "",
+                countKey: "total",
+                activeClass: "trainers_active_all_container",
+                inactiveClass: "trainers_all_container",
+              },
+              {
+                label: "Awaiting Sub User",
+                value: "Awaiting Employee",
+                countKey: "awaiting_employee",
+                activeClass: "customers_active_classschedule_container",
+                inactiveClass: "customers_classschedule_container",
+              },
+              {
+                label: "Assigned",
+                value: "Assigned",
+                countKey: "assigned",
+                activeClass: "customers_active_assigntrainers_container",
+                inactiveClass: "customers_assigntrainers_container",
+              },
+              {
+                label: "Hold",
+                value: "Hold",
+                countKey: "hold",
+                activeClass: "trainers_active_verifypending_container",
+                inactiveClass: "customers_studentvefity_container",
+              },
+              {
+                label: "Close Request",
+                value: "Close Request",
+                countKey: "close_request",
+                activeClass: "customers_active_verifytrainers_container",
+                inactiveClass: "customers_verifytrainers_container",
+              },
+              {
+                label: "Overdue",
+                value: "Overdue",
+                countKey: "overdue",
+                activeClass: "customers_active_escalated_container",
+                inactiveClass: "customers_escalated_container",
+              },
+              {
+                label: "Closed",
+                value: "Closed",
+                countKey: "closed",
+                activeClass: "trainers_active_verifiedtrainers_container",
+                inactiveClass: "customers_completed_container",
+              },
+            ].map((tab) => {
+              const isActive = status === tab.value;
+              const rawCount = statusCounts?.[tab.countKey];
+              const count =
+                rawCount !== undefined && rawCount !== null ? rawCount : "-";
+              return (
+                <div
+                  key={tab.label}
+                  className={isActive ? tab.activeClass : tab.inactiveClass}
                   onClick={() => {
-                    setStatus("");
+                    if (isActive) return;
+                    setStatus(tab.value);
                     setPagination({ ...pagination, page: 1 });
                     fetchTicketsData({
-                      status: "",
+                      status: tab.value,
                       pageNumber: 1,
                     });
                   }}
-                  style={{ cursor: "pointer" }}
                 >
-                  <p
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "6px",
-                    }}
-                  >
-                    All{" "}
-                    {`( ${
-                      statusCounts &&
-                      statusCounts.total !== undefined &&
-                      statusCounts.total !== null
-                        ? statusCounts.total
-                        : "-"
-                    } )`}{" "}
-                    {categoryId &&
-                      ` - ${categoryOptions.find((c) => c.id == categoryId)?.name}`}{" "}
-                    <FaCaretDown />
-                  </p>
-                </button>
-              </Dropdown>
-              <div
-                className={
-                  status === "Awaiting Employee"
-                    ? "customers_active_classschedule_container"
-                    : "customers_classschedule_container"
-                }
-                onClick={() => {
-                  if (status === "Awaiting Employee") {
-                    return;
-                  }
-                  setStatus("Awaiting Employee");
-                  setPagination({ ...pagination, page: 1 });
-                  fetchTicketsData({
-                    status: "Awaiting Employee",
-                    pageNumber: 1,
-                  });
-                }}
-              >
-                <p>
-                  Awaiting Sub User{" "}
-                  {`(  ${
-                    statusCounts &&
-                    statusCounts.awaiting_employee !== undefined &&
-                    statusCounts.awaiting_employee !== null
-                      ? statusCounts.awaiting_employee
-                      : "-"
-                  }
- )`}
-                </p>
-              </div>
-              <div
-                className={
-                  status === "Assigned"
-                    ? "customers_active_assigntrainers_container"
-                    : "customers_assigntrainers_container"
-                }
-                onClick={() => {
-                  if (status === "Assigned") {
-                    return;
-                  }
-                  setStatus("Assigned");
-                  setPagination({ ...pagination, page: 1 });
-                  fetchTicketsData({
-                    status: "Assigned",
-                    pageNumber: 1,
-                  });
-                }}
-              >
-                <p>
-                  Assigned{" "}
-                  {`(  ${
-                    statusCounts &&
-                    statusCounts.assigned !== undefined &&
-                    statusCounts.assigned !== null
-                      ? statusCounts.assigned
-                      : "-"
-                  }
- )`}
-                </p>
-              </div>
-              <div
-                className={
-                  status === "Hold"
-                    ? "trainers_active_verifypending_container"
-                    : "customers_studentvefity_container"
-                }
-                onClick={() => {
-                  if (status === "Hold") {
-                    return;
-                  }
-                  setStatus("Hold");
-                  setPagination({ ...pagination, page: 1 });
-                  fetchTicketsData({
-                    status: "Hold",
-                    pageNumber: 1,
-                  });
-                }}
-              >
-                <p>
-                  Hold{" "}
-                  {`( ${
-                    statusCounts &&
-                    statusCounts.hold !== undefined &&
-                    statusCounts.hold !== null
-                      ? statusCounts.hold
-                      : "-"
-                  } )`}
-                </p>
-              </div>
-              <div
-                className={
-                  status === "Close Request"
-                    ? "customers_active_verifytrainers_container"
-                    : "customers_verifytrainers_container"
-                }
-                onClick={() => {
-                  if (status === "Close Request") {
-                    return;
-                  }
-                  setStatus("Close Request");
-                  setPagination({ ...pagination, page: 1 });
-                  fetchTicketsData({
-                    status: "Close Request",
-                    pageNumber: 1,
-                  });
-                }}
-              >
-                <p>
-                  Close Request{" "}
-                  {`( ${
-                    statusCounts &&
-                    statusCounts.close_request !== undefined &&
-                    statusCounts.close_request !== null
-                      ? statusCounts.close_request
-                      : "-"
-                  } )`}
-                </p>
-              </div>
-              <div
-                className={
-                  status === "Overdue"
-                    ? "customers_active_escalated_container"
-                    : "customers_escalated_container"
-                }
-                onClick={() => {
-                  if (status === "Overdue") {
-                    return;
-                  }
-                  setStatus("Overdue");
-                  setPagination({ ...pagination, page: 1 });
-                  fetchTicketsData({
-                    status: "Overdue",
-                    pageNumber: 1,
-                  });
-                }}
-              >
-                <p>
-                  Overdue{" "}
-                  {`( ${
-                    statusCounts &&
-                    statusCounts.overdue !== undefined &&
-                    statusCounts.overdue !== null
-                      ? statusCounts.overdue
-                      : "-"
-                  } )`}
-                </p>
-              </div>
-              <div
-                className={
-                  status === "Closed"
-                    ? "trainers_active_verifiedtrainers_container"
-                    : "customers_completed_container"
-                }
-                onClick={() => {
-                  if (status === "Closed") {
-                    return;
-                  }
-                  setStatus("Closed");
-                  setPagination({ ...pagination, page: 1 });
-                  fetchTicketsData({
-                    status: "Closed",
-                    pageNumber: 1,
-                  });
-                }}
-              >
-                <p>
-                  Closed{" "}
-                  {`( ${
-                    statusCounts &&
-                    statusCounts.closed !== undefined &&
-                    statusCounts.closed !== null
-                      ? statusCounts.closed
-                      : "-"
-                  } )`}
-                </p>
-              </div>
-            </div>
-            <button
-              onClick={() => scroll(900)}
-              className="customer_statusscroll_button"
-            >
-              <IoMdArrowDropright size={25} />
-            </button>
-          </div>
+                  <p>{`${tab.label} ( ${count} )`}</p>
+                </div>
+              );
+            })}
+          </ScrollableTabContainer>
         </Col>
         <Col
-          span={7}
+          flex="none"
           style={{
             display: "flex",
             justifyContent: "flex-end",
@@ -1456,7 +1242,7 @@ export default function Tickets() {
         </Col>
       </Row>
 
-      <div style={{ marginTop: "12px" }}>
+      <div style={{ marginTop: "8px" }}>
         <CommonTable
           key={refresh}
           scroll={{

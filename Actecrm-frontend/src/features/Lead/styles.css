@@ -169,13 +169,23 @@
 }
 
 .leadsmanager_executivecount_iconcontainer {
-  border-radius: 0px !important;
-  border-top-right-radius: 3px !important;
-  border-bottom-right-radius: 3px !important;
-  border-color: rgb(128 128 128 / 44%) !important;
-  height: 33px;
-  padding: 6px !important;
-  color: #333 !important;
+  border-radius: 0px 4px 4px 0px !important;
+  border-color: rgba(0, 0, 0, 0.23) !important;
+  background-color: #f8faff !important;
+  height: 33px !important;
+  width: 34px !important;
+  padding: 0px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: #5b69ca !important;
+  transition: all 0.2s ease !important;
+}
+
+.leadsmanager_executivecount_iconcontainer:hover {
+  background-color: #eef2ff !important;
+  border-color: #5b69ca !important;
+  color: #4f46e5 !important;
 }
 
 .leadsmanager_executivecount_text {
@@ -1444,276 +1454,155 @@
 }
 
 /* Lead Manager Tabs */
-.addlead_tab_inactivebutton {
+.addlead_tab_inactivebutton,
+.addlead_tab_activebutton,
+.livelead_tab_inactivebutton,
+.livelead_tab_activebutton,
+.assignleads_tab_inactivebutton,
+.assignleads_tab_activebutton,
+.allleads_tab_inactivebutton,
+.allleads_tab_activebutton,
+.validleads_tab_inactivebutton,
+.validleads_tab_activebutton,
+.eligibleleads_tab_inactivebutton,
+.eligibleleads_tab_activebutton,
+.interestedleads_tab_inactivebutton,
+.interestedleads_tab_activebutton,
+.joinings_tab_inactivebutton,
+.joinings_tab_activebutton,
+.open_leads_tab_inactivebutton,
+.open_leads_tab_activebutton,
+.followupleads_tab_inactivebutton,
+.followupleads_tab_activebutton {
   border-radius: 6px;
+  padding: 5px 16px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+}
+
+.validleads_tab_inactivebutton,
+.eligibleleads_tab_inactivebutton,
+.interestedleads_tab_inactivebutton,
+.followupleads_tab_inactivebutton {
+  font-weight: 500;
+}
+
+.addlead_tab_activebutton,
+.livelead_tab_activebutton,
+.assignleads_tab_activebutton,
+.allleads_tab_activebutton,
+.validleads_tab_activebutton,
+.eligibleleads_tab_activebutton,
+.interestedleads_tab_activebutton,
+.joinings_tab_activebutton,
+.open_leads_tab_activebutton,
+.followupleads_tab_activebutton {
+  color: #ffffff;
+}
+
+.addlead_tab_inactivebutton {
   border: 1px solid #5b6aca65;
   background-color: #5b69ca1a;
   color: #5b69ca;
-  padding: 5px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
 }
-
 .addlead_tab_activebutton {
-  border-radius: 6px;
   border: 1px solid #5b69ca;
   background-color: #5b69ca;
-  color: #ffffff;
-  padding: 5px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
 }
 
 .livelead_tab_inactivebutton {
-  border-radius: 6px;
   border: 1px solid #00796b5e;
   background-color: #00796b1a;
   color: #00796b;
-  padding: 5px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
 }
-
 .livelead_tab_activebutton {
-  border-radius: 6px;
   border: 1px solid #00796b;
   background-color: #00796b;
-  color: #ffffff;
-  padding: 5px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
 }
 
 .assignleads_tab_inactivebutton {
-  border-radius: 6px;
   border: 1px solid #d32f2f5b;
   background-color: #d32f2f1a;
   color: #d32f2f;
-  padding: 5px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
 }
-
 .assignleads_tab_activebutton {
-  border-radius: 6px;
   border: 1px solid #d32f2f;
   background-color: #d32f2f;
-  color: #ffffff;
-  padding: 5px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
 }
 
 .allleads_tab_inactivebutton {
-  border-radius: 6px;
   border: 1px solid #0959d96a;
   background-color: #0959d91a;
   color: #0959d9;
-  padding: 5px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
 }
-
 .allleads_tab_activebutton {
-  border-radius: 6px;
   border: 1px solid #0959d9;
   background-color: #0959d9;
-  color: #ffffff;
-  padding: 5px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
 }
 
 .validleads_tab_inactivebutton {
-  border-radius: 6px;
   border: 1px solid #22c55e6f;
   background-color: #22c55e17;
   color: #22c55e;
-  padding: 5px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
 }
-
 .validleads_tab_activebutton {
-  border-radius: 6px;
-  /* border: 1px solid #2ed573;
-  background-color: #2ed573; */
+  border: 1px solid #22c55e;
   background-color: #22c55e;
-  border-color: #22c55e;
-  color: #ffffff;
-  padding: 5px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
 }
 
 .eligibleleads_tab_inactivebutton {
-  border-radius: 6px;
   border: 1px solid #f67e076b;
   background-color: #f67f071a;
   color: #f67f07;
-  padding: 5px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
 }
-
 .eligibleleads_tab_activebutton {
-  border-radius: 6px;
   border: 1px solid #f67f07;
   background-color: #f67f07;
-  color: #ffffff;
-  padding: 5px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
 }
 
 .interestedleads_tab_inactivebutton {
-  border-radius: 6px;
   border: 1px solid #722ed165;
   background-color: #722ed11a;
   color: #722ed1;
-  padding: 5px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
 }
-
 .interestedleads_tab_activebutton {
-  border-radius: 6px;
   border: 1px solid #722ed1;
   background-color: #722ed1;
-  color: #ffffff;
-  padding: 5px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
 }
 
 .joinings_tab_inactivebutton {
-  border-radius: 6px;
   border: 1px solid #3c911162;
   background-color: #3c91111a;
   color: #3c9111;
-  padding: 5px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
 }
-
 .joinings_tab_activebutton {
-  border-radius: 6px;
   border: 1px solid #3c9111;
   background-color: #3c9111;
-  color: #ffffff;
-  padding: 5px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
 }
 
 .open_leads_tab_inactivebutton {
-  border-radius: 6px;
-  border: 1px solid #607d8b85;
-  background-color: #607d8b11;
+  border: 1px solid #607d8b9d;
+  background-color: #607d8b1c;
   color: #607d8b;
-  padding: 5px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
 }
-
 .open_leads_tab_activebutton {
-  border-radius: 6px;
   border: 1px solid #607d8b;
   background-color: #607d8b;
-  color: #ffffff;
-  padding: 5px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
+}
+
+.followupleads_tab_inactivebutton {
+  border: 1px solid #0284c765;
+  background-color: #0284c71a;
+  color: #0284c7;
+}
+.followupleads_tab_activebutton {
+  border: 1px solid #0284c7;
+  background-color: #0284c7;
 }
 
 .livelead_onlinetraining_container {
@@ -2141,35 +2030,7 @@
   transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.followupleads_tab_inactivebutton {
-  border-radius: 6px;
-  border: 1px solid #0284c765;
-  background-color: #0284c71a;
-  color: #0284c7;
-  padding: 5px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
-}
-
-.followupleads_tab_activebutton {
-  border-radius: 6px;
-  border: 1px solid #0284c7;
-  background-color: #0284c7;
-  color: #ffffff;
-  padding: 5px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
-}
+/* followupleads_tab_* rules consolidated under Lead Manager Tabs above */
 .viewlead_followup_history_sublabel {
   font-size: 11px;
   color: gray;
@@ -3239,6 +3100,7 @@
 .leads_stage_card .interestedleads_tab_inactivebutton {
   padding: 5px 11px !important;
   font-size: 11px !important;
+  font-weight: 600;
   border-radius: 7px !important;
   height: auto !important;
   line-height: 1.35 !important;
@@ -3281,7 +3143,9 @@
   font-size: 9.5px;
   font-weight: 700;
   line-height: 1;
-  box-shadow: 0 0 0 2px #ffffff, 0 1px 3px rgba(15, 23, 42, 0.2);
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 1px 3px rgba(15, 23, 42, 0.2);
   pointer-events: none;
   z-index: 2;
 }
