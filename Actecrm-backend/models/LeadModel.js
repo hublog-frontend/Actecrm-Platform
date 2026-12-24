@@ -3763,17 +3763,15 @@ const LeadModel = {
         }
       };
 
-      // 1. Live (website_leads) count query
+      // 1. Live (website_leads) count query (grouped by branch for single-pass branch_counts)
       let countLiveQuery = `SELECT
+                        wb.id AS user_branch_id,
+                        wb.region_id AS user_region_id,
                         COUNT(*) AS total
                     FROM
                         website_leads AS l
-                    ${
-                      hasRegionBranchFilter
-                        ? `LEFT JOIN users AS wu ON wu.user_id = l.assigned_to
-                           LEFT JOIN branches AS wb ON wb.id = wu.branch_id`
-                        : ""
-                    }
+                    LEFT JOIN users AS wu ON wu.user_id = l.assigned_to
+                    LEFT JOIN branches AS wb ON wb.id = wu.branch_id
                     WHERE
                         l.status = 'Pending'
                         AND l.is_junk = 0
@@ -3782,14 +3780,6 @@ const LeadModel = {
                         AND l.assigned_to IS NOT NULL`;
       const countLiveQueryParams = [];
 
-      if (region) {
-        countLiveQuery += ` AND wb.region_id = ?`;
-        countLiveQueryParams.push(region);
-      }
-      if (branch) {
-        countLiveQuery += ` AND wb.id = ?`;
-        countLiveQueryParams.push(branch);
-      }
       if (searchValue) {
         countLiveQuery += `
         AND (
@@ -3813,8 +3803,9 @@ const LeadModel = {
         countLiveQuery += ` AND l.assigned_date >= ? AND l.assigned_date < DATE_ADD(?, INTERVAL 1 DAY)`;
         countLiveQueryParams.push(start_date, end_date);
       }
+      countLiveQuery += ` GROUP BY wb.id, wb.region_id`;
 
-      // 2. Single-pass conditional aggregation for Open, Assigned (lead_master), Taken, Consigned, All Shared
+      // 2. Single-pass conditional aggregation for Open, Assigned (lead_master), Taken, Consigned, All Shared (grouped by assigned_branch_id)
       const lmCountParams = [];
       pushOpenAccessParams(lmCountParams); // open_count
       pushAssignedAccessParams(lmCountParams); // assigned_lm_count
@@ -3823,14 +3814,6 @@ const LeadModel = {
       pushAllSharedAccessParams(lmCountParams); // all_shared_lm_count
 
       let lmSharedWhere = "";
-      if (region) {
-        lmSharedWhere += ` AND b.region_id = ?`;
-        lmCountParams.push(region);
-      }
-      if (branch) {
-        lmSharedWhere += ` AND l.assigned_branch_id = ?`;
-        lmCountParams.push(branch);
-      }
       if (searchValue) {
         lmSharedWhere += `
         AND (
@@ -3848,6 +3831,8 @@ const LeadModel = {
 
       const lmBucketCountsQuery = `
         SELECT
+          COALESCE(l.assigned_branch_id, u_asg.branch_id, l.branch_id) AS user_branch_id,
+          b.region_id AS user_region_id,
           IFNULL(SUM(CASE WHEN l.assigned_to IS NULL AND IFNULL(l.is_acknowledged, 0) = 0${openAccessCond} THEN 1 ELSE 0 END), 0) AS open_count,
           IFNULL(SUM(CASE WHEN l.assigned_to IS NOT NULL AND IFNULL(l.is_acknowledged, 0) = 0${assignedAccessCond} THEN 1 ELSE 0 END), 0) AS assigned_lm_count,
           IFNULL(SUM(CASE WHEN IFNULL(l.is_acknowledged, 0) = 1${assignedAccessCond} THEN 1 ELSE 0 END), 0) AS taken_count,
@@ -3855,9 +3840,11 @@ const LeadModel = {
           IFNULL(SUM(CASE WHEN 1 = 1${allSharedAccessCond} THEN 1 ELSE 0 END), 0) AS all_shared_lm_count
         FROM lead_master AS l
         ${searchValue ? "LEFT JOIN technologies AS t ON l.primary_course_id = t.id" : ""}
-        ${hasRegionBranchFilter ? "LEFT JOIN branches AS b ON b.id = l.assigned_branch_id" : ""}
+        LEFT JOIN users AS u_asg ON u_asg.user_id = l.assigned_to
+        LEFT JOIN branches AS b ON b.id = COALESCE(l.assigned_branch_id, u_asg.branch_id, l.branch_id)
         WHERE l.is_reassigned = 1
         ${lmSharedWhere}
+        GROUP BY COALESCE(l.assigned_branch_id, u_asg.branch_id, l.branch_id), b.region_id
       `;
 
       // 3. Build data query
@@ -3976,7 +3963,7 @@ const LeadModel = {
                     0 AS lead_entry_type,
                     l.is_acknowledged,
                     b.name AS assigned_branch_name,
-                    l.assigned_branch_id,
+                    COALESCE(l.assigned_branch_id, u.branch_id, l.branch_id) AS assigned_branch_id,
                     r.name AS assigned_region_name,
                     r.id AS assigned_region_id,
                     l.is_self_assigned,
@@ -4004,7 +3991,7 @@ const LeadModel = {
                 LEFT JOIN users AS ack_u ON
                     ack_u.user_id = l.acknowledged_by
                 LEFT JOIN branches AS b ON
-                    b.id = l.assigned_branch_id
+                    b.id = COALESCE(l.assigned_branch_id, u.branch_id, l.branch_id)
                 LEFT JOIN region AS r ON
                     r.id = b.region_id
                 LEFT JOIN customers AS c ON
@@ -4035,7 +4022,7 @@ const LeadModel = {
           p.push(region);
         }
         if (branch) {
-          q += ` AND l.assigned_branch_id = ?`;
+          q += ` AND COALESCE(l.assigned_branch_id, u.branch_id, l.branch_id) = ?`;
           p.push(branch);
         }
         if (searchValue) {
@@ -4128,19 +4115,21 @@ const LeadModel = {
         WHERE l.is_reassigned = 1
       `;
 
-      // 4. Execute counts + data query in parallel
+      // 4. Execute counts + data query + branch catalog in parallel
       const [
         [liveCountRows],
         [lmBucketRows],
         [rows],
         [overallLiveRows],
         [overallLmRows],
+        branchCatalog,
       ] = await Promise.all([
         pool.query(countLiveQuery, countLiveQueryParams),
         pool.query(lmBucketCountsQuery, lmCountParams),
         dataPromise,
         pool.query(overallLivePendingQuery, overallLivePendingParams),
         pool.query(overallLmPendingQuery, overallLmPendingParams),
+        getBranchCatalog(),
       ]);
 
       const overall_open_count = Number(
@@ -4151,13 +4140,137 @@ const LeadModel = {
         Number(overallLmRows[0]?.overall_assigned_lm_count || 0);
       const overall_pending_count = overall_open_count + overall_assigned_count;
 
-      const website_leads_count = Number(liveCountRows[0]?.total || 0);
-      const open_count = Number(lmBucketRows[0]?.open_count || 0);
-      const assigned_lm_count = Number(lmBucketRows[0]?.assigned_lm_count || 0);
-      const taken_count = Number(lmBucketRows[0]?.taken_count || 0);
-      const consigned_count = Number(lmBucketRows[0]?.consigned_count || 0);
-      const all_shared_lm_count = Number(
-        lmBucketRows[0]?.all_shared_lm_count || 0,
+      const filterRegionId = region ? Number(region) : null;
+      const filterBranchId = branch ? Number(branch) : null;
+
+      let website_leads_count = 0;
+      const liveBranchMap = new Map();
+      (liveCountRows || []).forEach((row) => {
+        const rowBranchId =
+          row.user_branch_id != null ? Number(row.user_branch_id) : null;
+        const rowRegionId =
+          row.user_region_id != null ? Number(row.user_region_id) : null;
+        const cnt = Number(row.total || 0);
+
+        if (rowBranchId !== null) {
+          liveBranchMap.set(
+            rowBranchId,
+            (liveBranchMap.get(rowBranchId) || 0) + cnt,
+          );
+        }
+
+        const matchesRegion =
+          filterRegionId === null || rowRegionId === filterRegionId;
+        const matchesBranch =
+          filterBranchId === null || rowBranchId === filterBranchId;
+
+        if (matchesRegion && matchesBranch) {
+          website_leads_count += cnt;
+        }
+      });
+
+      let open_count = 0;
+      let assigned_lm_count = 0;
+      let taken_count = 0;
+      let consigned_count = 0;
+      let all_shared_lm_count = 0;
+      const lmBranchMap = new Map();
+
+      (lmBucketRows || []).forEach((row) => {
+        const rowBranchId =
+          row.user_branch_id != null ? Number(row.user_branch_id) : null;
+        const rowRegionId =
+          row.user_region_id != null ? Number(row.user_region_id) : null;
+        const openCnt = Number(row.open_count || 0);
+        const assignedLmCnt = Number(row.assigned_lm_count || 0);
+        const takenCnt = Number(row.taken_count || 0);
+        const consignedCnt = Number(row.consigned_count || 0);
+        const allSharedLmCnt = Number(row.all_shared_lm_count || 0);
+
+        if (rowBranchId !== null) {
+          const prev = lmBranchMap.get(rowBranchId) || {
+            open: 0,
+            assigned_lm: 0,
+            taken: 0,
+            consigned: 0,
+            all_shared_lm: 0,
+          };
+          lmBranchMap.set(rowBranchId, {
+            open: prev.open + openCnt,
+            assigned_lm: prev.assigned_lm + assignedLmCnt,
+            taken: prev.taken + takenCnt,
+            consigned: prev.consigned + consignedCnt,
+            all_shared_lm: prev.all_shared_lm + allSharedLmCnt,
+          });
+        }
+
+        const matchesRegion =
+          filterRegionId === null || rowRegionId === filterRegionId;
+        const matchesBranch =
+          filterBranchId === null || rowBranchId === filterBranchId;
+
+        if (matchesRegion && matchesBranch) {
+          open_count += openCnt;
+          assigned_lm_count += assignedLmCnt;
+          taken_count += takenCnt;
+          consigned_count += consignedCnt;
+          all_shared_lm_count += allSharedLmCnt;
+        }
+      });
+
+      const branchCountMap = new Map();
+      const allBranchIds = new Set([
+        ...liveBranchMap.keys(),
+        ...lmBranchMap.keys(),
+      ]);
+      allBranchIds.forEach((bId) => {
+        const liveCnt = liveBranchMap.get(bId) || 0;
+        const lm = lmBranchMap.get(bId) || {
+          open: 0,
+          assigned_lm: 0,
+          taken: 0,
+          consigned: 0,
+          all_shared_lm: 0,
+        };
+
+        let cnt = 0;
+        if (activeBucket === "Open") {
+          cnt = lm.open;
+        } else if (activeBucket === "Taken") {
+          cnt = lm.taken;
+        } else if (activeBucket === "Consigned") {
+          cnt = lm.consigned;
+        } else if (activeBucket === "Assigned") {
+          if (normalizedSource === "website_leads" || normalizedSource === "1") {
+            cnt = liveCnt;
+          } else if (
+            normalizedSource === "lead_master" ||
+            normalizedSource === "0"
+          ) {
+            cnt = lm.assigned_lm;
+          } else {
+            cnt = liveCnt + lm.assigned_lm;
+          }
+        } else {
+          // All Shared
+          if (normalizedSource === "website_leads" || normalizedSource === "1") {
+            cnt = liveCnt;
+          } else if (
+            normalizedSource === "lead_master" ||
+            normalizedSource === "0"
+          ) {
+            cnt = lm.all_shared_lm;
+          } else {
+            cnt = liveCnt + lm.all_shared_lm;
+          }
+        }
+        branchCountMap.set(bId, cnt);
+      });
+
+      const branch_counts = buildBranchCounts(
+        branchCatalog,
+        branchCountMap,
+        region,
       );
 
       const assigned_count = website_leads_count + assigned_lm_count;
@@ -4224,6 +4337,7 @@ const LeadModel = {
         overall_open_count,
         overall_assigned_count,
         overall_pending_count,
+        branch_counts,
         data: formattedData,
         pagination: {
           total: parseInt(total_count, 10),
@@ -7059,12 +7173,13 @@ WHERE 1 = 1
 )`;
 
       let regionQuery = `SELECT
+                             aub.id AS user_branch_id,
+                             aur.id AS user_region_id,
                              COUNT(l.id) AS total_count,
-    
-                  
                                 SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%'  THEN 1 ELSE 0 END) AS chennai_region,
                                 SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%'  THEN 1 ELSE 0 END) AS bangalore_region,
-                                SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%'  THEN 1 ELSE 0 END) AS hub_region
+                                SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%'  THEN 1 ELSE 0 END) AS hub_region,
+                                SUM(CASE WHEN (l.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%' OR l.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%' OR l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%') THEN 1 ELSE 0 END) AS region_branch_count
                                         FROM lead_master AS l
                      LEFT JOIN users AS au ON au.user_id = l.assigned_to
         LEFT JOIN branches AS aub ON aub.id = au.branch_id
@@ -7118,19 +7233,15 @@ WHERE 1 = 1
       if (region) {
         getQuery += ` AND aur.id = ?`;
         countQuery += ` AND aur.id = ?`;
-        regionQuery += ` AND aur.id = ?`;
         queryParams.push(region);
         countParams.push(region);
-        regionParams.push(region);
       }
 
       if (branch) {
         getQuery += ` AND aub.id = ?`;
         countQuery += ` AND aub.id = ?`;
-        regionQuery += ` AND aub.id = ?`;
         queryParams.push(branch);
         countParams.push(branch);
-        regionParams.push(branch);
       }
 
       // search filter
@@ -7158,6 +7269,8 @@ WHERE 1 = 1
         );
       }
 
+      regionQuery += ` GROUP BY aub.id, aur.id`;
+
       // Apply pagination
       const pageNumber = parseInt(page, 10) || 1;
       const limitNumber = parseInt(limit, 10) || 10;
@@ -7168,18 +7281,57 @@ WHERE 1 = 1
       queryParams.push(limitNumber, offset);
 
       // Fetch all required data concurrently
-      const [[countResult], [result], [regionResult]] = await Promise.all([
-        pool.query(countQuery, countParams),
-        pool.query(getQuery, queryParams),
-        pool.query(regionQuery, regionParams),
-      ]);
+      const [[countResult], [result], [regionResult], branchCatalog] =
+        await Promise.all([
+          pool.query(countQuery, countParams),
+          pool.query(getQuery, queryParams),
+          pool.query(regionQuery, regionParams),
+          getBranchCatalog(),
+        ]);
 
-      // Get total count
+      // Get total count & roll up region/branch counts
       const total = countResult[0]?.total || 0;
-      const chennai = regionResult[0]?.chennai_region || 0;
-      const bangalore = regionResult[0]?.bangalore_region || 0;
-      const hub = regionResult[0]?.hub_region || 0;
-      const total_count = regionResult[0]?.total_count || 0;
+      const branchCountMap = new Map();
+      let chennai = 0;
+      let bangalore = 0;
+      let hub = 0;
+      let total_count = 0;
+
+      const filterRegionId = region ? Number(region) : null;
+      const filterBranchId = branch ? Number(branch) : null;
+
+      (regionResult || []).forEach((row) => {
+        if (row.user_branch_id != null) {
+          const bId = Number(row.user_branch_id);
+          branchCountMap.set(
+            bId,
+            (branchCountMap.get(bId) || 0) +
+              Number(row.region_branch_count || 0),
+          );
+        }
+
+        const matchesRegion =
+          filterRegionId === null ||
+          (row.user_region_id != null &&
+            Number(row.user_region_id) === filterRegionId);
+        const matchesBranch =
+          filterBranchId === null ||
+          (row.user_branch_id != null &&
+            Number(row.user_branch_id) === filterBranchId);
+
+        if (matchesRegion && matchesBranch) {
+          total_count += Number(row.total_count || 0);
+          chennai += Number(row.chennai_region || 0);
+          bangalore += Number(row.bangalore_region || 0);
+          hub += Number(row.hub_region || 0);
+        }
+      });
+
+      const branch_counts = buildBranchCounts(
+        branchCatalog,
+        branchCountMap,
+        region,
+      );
 
       // Return customer result
 
@@ -7195,6 +7347,7 @@ WHERE 1 = 1
         bangalore_region: parseInt(bangalore),
         hub_region: parseInt(hub),
         total_count: parseInt(total_count),
+        branch_counts,
       };
     } catch (error) {
       throw new Error(error.message);
