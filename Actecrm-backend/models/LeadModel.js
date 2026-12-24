@@ -3086,29 +3086,34 @@ const LeadModel = {
       // REGION / TRAINING FILTER
       // =========================================================
 
-      if (prefix === CONSTANT_STATUS.ONLINE) {
-        const onlineCondition = `
-        (
-          LOWER(wl.training) LIKE '%online%'
-          OR LOWER(wl.training) LIKE '%corporate%'
-        )
-      `;
+      // TEMPORARILY DISABLED:
+      // Previously, Online users could see Online/Corporate leads,
+      // while Chennai and Bangalore users could see Classroom leads.
+      // Now, all users can view all training types.
 
-        getQuery += ` AND ${onlineCondition}`;
-        bucketCountQuery += ` AND ${onlineCondition}`;
-      }
+      // if (prefix === CONSTANT_STATUS.ONLINE) {
+      //   const onlineCondition = `
+      //   (
+      //     LOWER(wl.training) LIKE '%online%'
+      //     OR LOWER(wl.training) LIKE '%corporate%'
+      //   )
+      // `;
 
-      if (
-        prefix === CONSTANT_STATUS.BANGALORE ||
-        prefix === CONSTANT_STATUS.CHENNAI
-      ) {
-        const classroomCondition = `
-        LOWER(wl.training) LIKE '%class%'
-      `;
+      //   getQuery += ` AND ${onlineCondition}`;
+      //   bucketCountQuery += ` AND ${onlineCondition}`;
+      // }
 
-        getQuery += ` AND ${classroomCondition}`;
-        bucketCountQuery += ` AND ${classroomCondition}`;
-      }
+      // if (
+      //   prefix === CONSTANT_STATUS.BANGALORE ||
+      //   prefix === CONSTANT_STATUS.CHENNAI
+      // ) {
+      //   const classroomCondition = `
+      //   LOWER(wl.training) LIKE '%class%'
+      // `;
+
+      //   getQuery += ` AND ${classroomCondition}`;
+      //   bucketCountQuery += ` AND ${classroomCondition}`;
+      // }
 
       // =========================================================
       // PAGINATION
