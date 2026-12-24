@@ -8,6 +8,63 @@ const FOLLOWUP_STATUS_PILLS = [
   "Not Responding",
 ];
 
+// Lightweight 5-minute cache for static region + branch metadata (~15 rows)
+const BRANCH_CATALOG_TTL_MS = 5 * 60 * 1000;
+let branchCatalogCache = { data: null, expiresAt: 0 };
+
+const getBranchCatalog = async () => {
+  const now = Date.now();
+  if (branchCatalogCache.data && now < branchCatalogCache.expiresAt) {
+    return branchCatalogCache.data;
+  }
+  const [rows] = await pool.query(
+    `SELECT
+       r.id AS region_id,
+       r.name AS region_name,
+       b.id AS branch_id,
+       b.name AS branch_name,
+       b.is_active
+     FROM branches AS b
+     INNER JOIN region AS r ON r.id = b.region_id
+     ORDER BY r.id ASC, b.id ASC`,
+  );
+  branchCatalogCache = {
+    data: rows || [],
+    expiresAt: now + BRANCH_CATALOG_TTL_MS,
+  };
+  return branchCatalogCache.data;
+};
+
+const buildBranchCounts = (branchCatalog, branchCountMap, region_id) => {
+  const filterRegionId = region_id ? Number(region_id) : null;
+  const regionBranchMap = {};
+  (branchCatalog || []).forEach((b) => {
+    const bId = Number(b.branch_id);
+    const rId = Number(b.region_id);
+    const branchCount = branchCountMap.get(bId) || 0;
+
+    if (Number(b.is_active) !== 1 && branchCount === 0) return;
+
+    if (!regionBranchMap[rId]) {
+      regionBranchMap[rId] = {
+        region_id: b.region_id,
+        region_name: b.region_name,
+        total_count: 0,
+        branches: [],
+      };
+    }
+    regionBranchMap[rId].total_count += branchCount;
+    if (filterRegionId === null || rId === filterRegionId) {
+      regionBranchMap[rId].branches.push({
+        branch_id: b.branch_id,
+        branch_name: b.branch_name,
+        count: branchCount,
+      });
+    }
+  });
+  return Object.values(regionBranchMap);
+};
+
 const FollowupModel = {
   getFollowupsDashboardData: async ({
     user_ids = [],
@@ -26,10 +83,13 @@ const FollowupModel = {
       const normalizedUserIds = Array.isArray(user_ids)
         ? user_ids.filter(Boolean)
         : [];
-      const hasRegionOrBranch = Boolean(region_id || branch_id);
       const hasSearch = Boolean(search && String(search).trim() !== "");
 
-      const buildScopeFilters = (clauses, paramsArr) => {
+      const buildScopeFilters = (
+        clauses,
+        paramsArr,
+        includeRegionBranch = true,
+      ) => {
         if (user_id) {
           clauses.push(
             `l.assigned_to = ? AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`,
@@ -43,12 +103,12 @@ const FollowupModel = {
           paramsArr.push(...normalizedUserIds);
         }
 
-        if (region_id) {
+        if (includeRegionBranch && region_id) {
           clauses.push(`aur.id = ?`);
           paramsArr.push(region_id);
         }
 
-        if (branch_id) {
+        if (includeRegionBranch && branch_id) {
           clauses.push(`aub.id = ?`);
           paramsArr.push(branch_id);
         }
@@ -72,72 +132,108 @@ const FollowupModel = {
         return clauses.length > 0 ? ` AND ${clauses.join(" AND ")}` : "";
       };
 
-      const scopeJoinsSql = hasRegionOrBranch
-        ? `
+      const fullBranchJoinsSql = `
           LEFT JOIN users AS au ON au.user_id = l.assigned_to
           LEFT JOIN branches AS aub ON aub.id = au.branch_id
           LEFT JOIN region AS aur ON aur.id = aub.region_id
-        `
-        : "";
+        `;
 
-      // 1. Date-wise KPI Summary (Total Followups, Handled, Un-Handled)
-      const kpiParams = [];
-      const kpiScopeWhere = buildScopeFilters([], kpiParams);
-      const kpiDateWhere =
+      const scopeJoinsSql = region_id
+        ? fullBranchJoinsSql
+        : branch_id
+          ? `
+          LEFT JOIN users AS au ON au.user_id = l.assigned_to
+          LEFT JOIN branches AS aub ON aub.id = au.branch_id
+        `
+          : "";
+
+      // Single grouped scan of lead_follow_up_history to find each lead's latest row (unhandled) & latest updated row
+      // Replaces per-row correlated NOT EXISTS and correlated MAX(id) subqueries
+      const latestUnhandledSubquery = `
+        SELECT
+          lead_id,
+          MAX(id) AS max_id,
+          MAX(CASE WHEN is_updated = 1 THEN id END) AS max_updated_id
+        FROM lead_follow_up_history
+        GROUP BY lead_id
+        HAVING max_updated_id IS NULL OR max_id > max_updated_id
+      `;
+
+      // 1. Handled KPI Count (pure is_updated = 1 scan, no OR / no correlated NOT EXISTS)
+      const handledParams = [];
+      const handledScopeWhere = buildScopeFilters([], handledParams, true);
+      const handledDateWhere =
         from_date && to_date
           ? ` AND lf.next_follow_up_date >= ? AND lf.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY)`
           : "";
       if (from_date && to_date) {
-        kpiParams.push(from_date, to_date);
+        handledParams.push(from_date, to_date);
       }
 
-      const kpiSql = `
+      const handledSql = `
+        SELECT COUNT(*) AS handled_count
+        FROM lead_follow_up_history AS lf
+        INNER JOIN lead_master AS l ON l.id = lf.lead_id
+        ${scopeJoinsSql}
+        WHERE lf.is_updated = 1
+          AND NOT EXISTS (SELECT 1 FROM customers AS c WHERE c.lead_id = l.id)
+          ${handledScopeWhere}
+          ${handledDateWhere}
+      `;
+
+      // 2. Single-pass Unhandled KPI + Overdue + Status Pill Counts + Branch Counts
+      const combinedParams = [];
+      let pillDateExpr = "1 = 1";
+      let kpiDateExpr = "1 = 1";
+      let combinedDateOrOverdueWhere = "";
+
+      if (from_date && to_date) {
+        pillDateExpr = `((lh.next_follow_up_date >= ? AND lh.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY)) OR (lh.today_followup_date >= ? AND lh.today_followup_date < DATE_ADD(?, INTERVAL 1 DAY)))`;
+        kpiDateExpr = `(lh.next_follow_up_date >= ? AND lh.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY))`;
+        combinedParams.push(from_date, to_date, from_date, to_date);
+        combinedParams.push(from_date, to_date);
+      }
+
+      const combinedScopeWhere = buildScopeFilters([], combinedParams, false);
+
+      if (from_date && to_date) {
+        combinedDateOrOverdueWhere = ` AND (
+          (lh.next_follow_up_date >= ? AND lh.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY))
+          OR (lh.today_followup_date >= ? AND lh.today_followup_date < DATE_ADD(?, INTERVAL 1 DAY))
+          OR lh.next_follow_up_date < CURDATE()
+        )`;
+        combinedParams.push(from_date, to_date, from_date, to_date);
+      }
+
+      const combinedUnhandledSql = `
         SELECT
-          COUNT(*) AS total_followups,
-          SUM(CASE WHEN lf.is_updated = 1 THEN 1 ELSE 0 END) AS handled_count,
-          SUM(CASE WHEN lf.is_updated = 0 THEN 1 ELSE 0 END) AS unhandled_count
-        FROM lead_follow_up_history AS lf
-        INNER JOIN lead_master AS l ON l.id = lf.lead_id
-        LEFT JOIN customers AS c ON c.lead_id = l.id
-        ${scopeJoinsSql}
-        WHERE c.id IS NULL
-          AND (
-            lf.is_updated = 1
-            OR (
-              lf.is_updated = 0
-              AND NOT EXISTS (
-                SELECT 1 FROM lead_follow_up_history AS newer
-                WHERE newer.lead_id = lf.lead_id AND newer.id > lf.id
-              )
-            )
-          )
-          ${kpiScopeWhere}
-          ${kpiDateWhere}
+          IFNULL(ula.name, 'No Status') AS status_name,
+          aub.id AS user_branch_id,
+          aur.id AS user_region_id,
+          SUM(CASE WHEN ${pillDateExpr} THEN 1 ELSE 0 END) AS pill_total,
+          SUM(CASE WHEN ${kpiDateExpr} THEN 1 ELSE 0 END) AS unhandled_total,
+          SUM(CASE WHEN lh.next_follow_up_date < CURDATE() THEN 1 ELSE 0 END) AS overdue_total
+        FROM (${latestUnhandledSubquery}) AS ml
+        INNER JOIN lead_follow_up_history AS lh ON lh.id = ml.max_id
+        INNER JOIN lead_master AS l ON l.id = ml.lead_id
+        ${fullBranchJoinsSql}
+        LEFT JOIN lead_follow_up_history AS luh ON luh.id = ml.max_updated_id
+        LEFT JOIN lead_action AS ula ON ula.id = luh.lead_action_id
+        WHERE lh.is_updated = 0
+          AND NOT EXISTS (SELECT 1 FROM customers AS c WHERE c.lead_id = l.id)
+          ${combinedScopeWhere}
+          ${combinedDateOrOverdueWhere}
+        GROUP BY ula.name, aub.id, aur.id
       `;
 
-      // 1B. Overdue = latest unhandled followups before the current date (independent of date range)
-      const overdueParams = [];
-      const overdueScopeWhere = buildScopeFilters([], overdueParams);
-      const overdueSql = `
-        SELECT COUNT(*) AS overdue_count
-        FROM lead_follow_up_history AS lf
-        INNER JOIN lead_master AS l ON l.id = lf.lead_id
-        LEFT JOIN customers AS c ON c.lead_id = l.id
-        ${scopeJoinsSql}
-        WHERE lf.is_updated = 0
-          AND NOT EXISTS (
-            SELECT 1 FROM lead_follow_up_history AS newer
-            WHERE newer.lead_id = lf.lead_id AND newer.id > lf.id
-          )
-          AND c.id IS NULL
-          AND lf.next_follow_up_date < CURDATE()
-          ${overdueScopeWhere}
-      `;
-
-      // 2. Followup Leads Filter + Status Pill Counts (single pass, no duplicate count query)
-      const buildFollowupWhere = (paramsArr, includeActionFilter) => {
+      // 2B. Fast 2-step pagination: fetch only the page's lead_ids & lh.id first (zero correlated subqueries)
+      const buildFollowupWhere = (
+        paramsArr,
+        includeActionFilter,
+        includeRegionBranch = true,
+      ) => {
         const clauses = [];
-        buildScopeFilters(clauses, paramsArr);
+        buildScopeFilters(clauses, paramsArr, includeRegionBranch);
 
         if (from_date && to_date) {
           clauses.push(`(
@@ -155,74 +251,100 @@ const FollowupModel = {
         return clauses.length > 0 ? ` AND ${clauses.join(" AND ")}` : "";
       };
 
-      const baseFromSql = `
-        FROM lead_follow_up_history AS lh
-        INNER JOIN lead_master AS l ON l.id = lh.lead_id
-        LEFT JOIN customers AS c ON c.lead_id = l.id
-        ${scopeJoinsSql}
-        LEFT JOIN lead_follow_up_history AS luh ON luh.id = (
-          SELECT MAX(lfh_u.id)
-          FROM lead_follow_up_history AS lfh_u
-          WHERE lfh_u.lead_id = l.id AND lfh_u.is_updated = 1
-        )
-        LEFT JOIN lead_action AS ula ON ula.id = luh.lead_action_id
-        WHERE lh.is_updated = 0
-          AND NOT EXISTS (
-            SELECT 1 FROM lead_follow_up_history AS newer
-            WHERE newer.lead_id = lh.lead_id AND newer.id > lh.id
-          )
-          AND c.id IS NULL
-      `;
-
-      const pillParams = [];
-      const pillWhere = buildFollowupWhere(pillParams, false);
-      const statusPillSql = `
-        SELECT
-          IFNULL(ula.name, 'No Status') AS status_name,
-          COUNT(*) AS total
-        ${baseFromSql}
-        ${pillWhere}
-        GROUP BY ula.name
-      `;
-
-      // 2B. Fast 2-step pagination: fetch only the page's lead_ids & lh.id first
       const pageNumber = Math.max(1, parseInt(page, 10) || 1);
       const limitNumber = Math.max(1, Math.min(200, parseInt(limit, 10) || 10));
       const offset = (pageNumber - 1) * limitNumber;
 
+      const needsActionJoin = Boolean(
+        action_filter && action_filter !== "all",
+      );
       const idsParams = [];
-      const idsWhere = buildFollowupWhere(idsParams, true);
+      const idsWhere = buildFollowupWhere(idsParams, true, true);
       const pageIdsSql = `
         SELECT
           l.id AS lead_id,
-          lh.id AS lead_history_id,
-          luh.id AS last_updated_history_id
-        ${baseFromSql}
-        ${idsWhere}
+          lh.id AS lead_history_id
+        FROM (${latestUnhandledSubquery}) AS ml
+        INNER JOIN lead_follow_up_history AS lh ON lh.id = ml.max_id
+        INNER JOIN lead_master AS l ON l.id = ml.lead_id
+        ${scopeJoinsSql}
+        LEFT JOIN lead_follow_up_history AS luh ON luh.id = ml.max_updated_id
+        ${needsActionJoin ? "LEFT JOIN lead_action AS ula ON ula.id = luh.lead_action_id" : ""}
+        WHERE lh.is_updated = 0
+          AND NOT EXISTS (SELECT 1 FROM customers AS c WHERE c.lead_id = l.id)
+          ${idsWhere}
         ORDER BY luh.next_follow_up_date ASC, lh.next_follow_up_date ASC, l.id DESC
         LIMIT ? OFFSET ?
       `;
 
-      const [[[kpiRow]], [[overdueRow]], [pillRows], [pageIdRows]] =
+      const [[[handledRow]], [combinedRows], [pageIdRows], branchCatalog] =
         await Promise.all([
-          pool.query(kpiSql, kpiParams),
-          pool.query(overdueSql, overdueParams),
-          pool.query(statusPillSql, pillParams),
+          pool.query(handledSql, handledParams),
+          pool.query(combinedUnhandledSql, combinedParams),
           pool.query(pageIdsSql, [...idsParams, limitNumber, offset]),
+          getBranchCatalog(),
         ]);
 
-      // Build status pill counts & derive totalRows without a separate COUNT(*) query
+      // Roll up status pill counts, branch_counts, unhandled_count & overdue_count in one pass
       const statusCounts = { all: 0 };
       FOLLOWUP_STATUS_PILLS.forEach((s) => {
         statusCounts[s] = 0;
       });
-      pillRows.forEach((r) => {
-        const cnt = Number(r.total || 0);
-        statusCounts.all += cnt;
-        if (r.status_name) {
-          statusCounts[r.status_name] = cnt;
+      const branchCountMap = new Map();
+      const filterRegionId = region_id ? Number(region_id) : null;
+      const filterBranchId = branch_id ? Number(branch_id) : null;
+      const normalizedActionFilter =
+        action_filter && action_filter !== "all"
+          ? String(action_filter).toLowerCase()
+          : null;
+
+      let unhandledCount = 0;
+      let overdueCount = 0;
+
+      combinedRows.forEach((r) => {
+        const pillCnt = Number(r.pill_total || 0);
+        const unhandledCnt = Number(r.unhandled_total || 0);
+        const overdueCnt = Number(r.overdue_total || 0);
+
+        if (pillCnt > 0) {
+          const matchesAction =
+            normalizedActionFilter === null ||
+            (r.status_name &&
+              String(r.status_name).toLowerCase() === normalizedActionFilter);
+
+          if (matchesAction && r.user_branch_id != null) {
+            const bId = Number(r.user_branch_id);
+            branchCountMap.set(bId, (branchCountMap.get(bId) || 0) + pillCnt);
+          }
+        }
+
+        const matchesRegion =
+          filterRegionId === null ||
+          (r.user_region_id != null &&
+            Number(r.user_region_id) === filterRegionId);
+        const matchesBranch =
+          filterBranchId === null ||
+          (r.user_branch_id != null &&
+            Number(r.user_branch_id) === filterBranchId);
+
+        if (matchesRegion && matchesBranch) {
+          unhandledCount += unhandledCnt;
+          overdueCount += overdueCnt;
+          if (pillCnt > 0) {
+            statusCounts.all += pillCnt;
+            if (r.status_name) {
+              statusCounts[r.status_name] =
+                (statusCounts[r.status_name] || 0) + pillCnt;
+            }
+          }
         }
       });
+
+      const branch_counts = buildBranchCounts(
+        branchCatalog,
+        branchCountMap,
+        region_id,
+      );
 
       const totalRows =
         action_filter && action_filter !== "all"
@@ -293,10 +415,8 @@ const FollowupModel = {
         rows = detailRows;
       }
 
-      const totalFollowups = Number(kpiRow?.total_followups || 0);
-      const overdueCount = Number(overdueRow?.overdue_count || 0);
-      const handledCount = Number(kpiRow?.handled_count || 0);
-      const unhandledCount = Number(kpiRow?.unhandled_count || 0);
+      const handledCount = Number(handledRow?.handled_count || 0);
+      const totalFollowups = handledCount + unhandledCount;
 
       return {
         summary: {
@@ -306,6 +426,7 @@ const FollowupModel = {
           unhandled_count: unhandledCount,
         },
         status_counts: statusCounts,
+        branch_counts,
         data: rows,
         pagination: {
           total: totalRows,
