@@ -1413,30 +1413,38 @@ WHERE c.id = ?`;
       `;
       const bucketsCountParams = [...statusParams, ...pageFilter.params];
 
-      // 3. Slimmed Region & Mode query (retains INNER JOIN technologies & lead_master semantics)
+      // 3. Slimmed Region, Mode & Branch query (single pass grouped by branch; retains INNER JOIN technologies & lead_master semantics)
       const regionParams = [];
       const cmRegionCond = bucket ? ` AND cm.name = ?` : "";
       if (bucket) {
-        regionParams.push(bucket, bucket, bucket);
+        regionParams.push(bucket, bucket, bucket, bucket);
       }
       let regionQuery = `
         SELECT
+          su.branch_id AS user_branch_id,
+          b.region_id AS user_region_id,
           COUNT(c.id) AS total_count,
           SUM(CASE WHEN cm.name = 'Online' THEN 1 ELSE 0 END) AS online_mode,
           SUM(CASE WHEN cm.name = 'Classroom' THEN 1 ELSE 0 END) AS classroom_mode,
           SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%'${cmRegionCond} THEN 1 ELSE 0 END) AS chennai_region,
           SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%'${cmRegionCond} THEN 1 ELSE 0 END) AS bangalore_region,
-          SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%'${cmRegionCond} THEN 1 ELSE 0 END) AS hub_region
+          SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%'${cmRegionCond} THEN 1 ELSE 0 END) AS hub_region,
+          SUM(
+            CASE
+              WHEN (
+                l.assigned_to LIKE '%${CONSTANT_STATUS.CHENNAI}%'
+                OR l.assigned_to LIKE '%${CONSTANT_STATUS.BANGALORE}%'
+                OR l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%'
+              )${cmRegionCond}
+              THEN 1
+              ELSE 0
+            END
+          ) AS region_branch_count
         FROM customers AS c
         INNER JOIN technologies AS t ON t.id = c.enrolled_course
         INNER JOIN lead_master AS l ON l.id = c.lead_id
-        ${
-          needsBranchHierarchy
-            ? `LEFT JOIN users AS su ON su.user_id = l.assigned_to
-               LEFT JOIN branches AS b ON su.branch_id = b.id
-               LEFT JOIN region AS re ON b.region_id = re.id`
-            : ""
-        }
+        LEFT JOIN users AS su ON su.user_id = l.assigned_to
+        LEFT JOIN branches AS b ON su.branch_id = b.id
         LEFT JOIN class_mode AS cm ON c.mode_of_class = cm.id
         WHERE 1 = 1 AND ${placementStatusCondition}
       `;
@@ -1455,14 +1463,6 @@ WHERE c.id = ?`;
         regionQuery += ` AND COALESCE(c.date_of_joining, c.created_date) >= ? AND COALESCE(c.date_of_joining, c.created_date) < DATE_ADD(?, INTERVAL 1 DAY)`;
         regionParams.push(from_date, to_date);
       }
-      if (region_id) {
-        regionQuery += ` AND re.id = ?`;
-        regionParams.push(region_id);
-      }
-      if (branch_id) {
-        regionQuery += ` AND b.id = ?`;
-        regionParams.push(branch_id);
-      }
       if (search_filter) {
         regionQuery += ` AND (c.name LIKE ? OR c.phone LIKE ? OR c.email LIKE ? OR c.student_id LIKE ?)`;
         const searchLike = `%${search_filter}%`;
@@ -1472,12 +1472,14 @@ WHERE c.id = ?`;
         regionQuery += statusWhere;
         regionParams.push(...statusParams);
       }
+      regionQuery += ` GROUP BY su.branch_id, b.region_id`;
 
       // Execute Phase 1 + Aggregation queries concurrently
       const parallelQueries = [
         pool.query(pageIdsQuery, pageIdsParams),
         pool.query(bucketsCountSelect, bucketsCountParams),
         pool.query(regionQuery, regionParams),
+        getBranchCatalog(),
       ];
 
       if (!canFoldSubBuckets) {
@@ -1504,6 +1506,7 @@ WHERE c.id = ?`;
         [pageIdRows],
         [bucketsCountRows],
         [regionResult],
+        branchCatalog,
         separateSubBucketTuple,
       ] = await Promise.all(parallelQueries);
 
@@ -1700,14 +1703,73 @@ WHERE c.id = ?`;
         Others: bucketRow?.Others ?? 0,
       };
 
-      // Get total count
+      // Roll up filtered mode/region totals + unfiltered per-branch counts from single pass
       const total = bucketRow?.filtered_total || 0;
-      const onlineMode = regionResult[0]?.online_mode || 0;
-      const classroomMode = regionResult[0]?.classroom_mode || 0;
-      const chennai = regionResult[0]?.chennai_region || 0;
-      const bangalore = regionResult[0]?.bangalore_region || 0;
-      const hub = regionResult[0]?.hub_region || 0;
-      const total_count = regionResult[0]?.total_count || 0;
+      let onlineMode = 0;
+      let classroomMode = 0;
+      let chennai = 0;
+      let bangalore = 0;
+      let hub = 0;
+      let total_count = 0;
+      const branchCountMap = new Map();
+      const filterRegionId = region_id ? Number(region_id) : null;
+      const filterBranchId = branch_id ? Number(branch_id) : null;
+
+      (regionResult || []).forEach((row) => {
+        const rowBranchId =
+          row.user_branch_id != null ? Number(row.user_branch_id) : null;
+        const rowRegionId =
+          row.user_region_id != null ? Number(row.user_region_id) : null;
+
+        if (rowBranchId !== null) {
+          branchCountMap.set(
+            rowBranchId,
+            (branchCountMap.get(rowBranchId) || 0) +
+              Number(row.region_branch_count || 0),
+          );
+        }
+
+        const matchesRegion =
+          filterRegionId === null || rowRegionId === filterRegionId;
+        const matchesBranch =
+          filterBranchId === null || rowBranchId === filterBranchId;
+
+        if (matchesRegion && matchesBranch) {
+          total_count += Number(row.total_count || 0);
+          onlineMode += Number(row.online_mode || 0);
+          classroomMode += Number(row.classroom_mode || 0);
+          chennai += Number(row.chennai_region || 0);
+          bangalore += Number(row.bangalore_region || 0);
+          hub += Number(row.hub_region || 0);
+        }
+      });
+
+      const regionBranchMap = {};
+      (branchCatalog || []).forEach((b) => {
+        const bId = Number(b.branch_id);
+        const rId = Number(b.region_id);
+        const branchCount = branchCountMap.get(bId) || 0;
+
+        if (Number(b.is_active) !== 1 && branchCount === 0) return;
+
+        if (!regionBranchMap[rId]) {
+          regionBranchMap[rId] = {
+            region_id: b.region_id,
+            region_name: b.region_name,
+            total_count: 0,
+            branches: [],
+          };
+        }
+        regionBranchMap[rId].total_count += branchCount;
+        if (filterRegionId === null || rId === filterRegionId) {
+          regionBranchMap[rId].branches.push({
+            branch_id: b.branch_id,
+            branch_name: b.branch_name,
+            count: branchCount,
+          });
+        }
+      });
+      const region_branch_counts = Object.values(regionBranchMap);
 
       // Return customer result
       const res = result.map((item) => {
@@ -1737,6 +1799,7 @@ WHERE c.id = ?`;
         bangalore_region: parseInt(bangalore),
         hub_region: parseInt(hub),
         total_count: parseInt(total_count),
+        branch_counts: region_branch_counts,
       };
     } catch (error) {
       throw new Error(error.message);

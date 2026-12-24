@@ -2,6 +2,33 @@ const pool = require("../config/dbconfig");
 const { CONSTANT_STATUS } = require("../constants/constant");
 const EmailModel = require("./EmailModel");
 
+// Lightweight 5-minute cache for static region + branch metadata (~15 rows)
+const BRANCH_CATALOG_TTL_MS = 5 * 60 * 1000;
+let branchCatalogCache = { data: null, expiresAt: 0 };
+
+const getBranchCatalog = async () => {
+  const now = Date.now();
+  if (branchCatalogCache.data && now < branchCatalogCache.expiresAt) {
+    return branchCatalogCache.data;
+  }
+  const [rows] = await pool.query(
+    `SELECT
+       r.id AS region_id,
+       r.name AS region_name,
+       b.id AS branch_id,
+       b.name AS branch_name,
+       b.is_active
+     FROM branches AS b
+     INNER JOIN region AS r ON r.id = b.region_id
+     ORDER BY r.id ASC, b.id ASC`,
+  );
+  branchCatalogCache = {
+    data: rows || [],
+    expiresAt: now + BRANCH_CATALOG_TTL_MS,
+  };
+  return branchCatalogCache.data;
+};
+
 const trainerPaymentModal = {
   getStudents: async (trainer_id, commercial_type, batch_id) => {
     try {
@@ -1407,6 +1434,7 @@ const trainerPaymentModal = {
       const countParams = [];
       const statusParams = [];
       const regionParams = [];
+      const branchCountsParams = [];
       const commercialTypeParams = [];
 
       // =========================================================
@@ -1657,6 +1685,38 @@ const trainerPaymentModal = {
 
       WHERE 1 = 1
     `;
+
+      // =========================================================
+      // BRANCH COUNTS QUERY (unfiltered by region_id / branch_id; WITH ROLLUP gives exact deduplicated region total_count)
+      // =========================================================
+      let branchCountsQuery = `
+      SELECT
+        sr.id AS user_region_id,
+        sb.id AS user_branch_id,
+        COUNT(DISTINCT tpm.id) AS branch_count,
+        COALESCE(SUM(tpt.commercial), 0) AS branch_amount
+      FROM trainer_payment_master tpm
+      LEFT JOIN trainer_payment_trans tpt
+        ON tpt.payment_master_id = tpm.id
+      LEFT JOIN trainer_mapping tm
+        ON tm.id = tpt.trainer_mapping_id
+      LEFT JOIN customers c
+        ON c.id = tm.customer_id
+      LEFT JOIN lead_master l
+        ON l.id = c.lead_id
+      LEFT JOIN users se
+        ON se.user_id = l.assigned_to
+      LEFT JOIN branches sb
+        ON sb.id = se.branch_id
+      LEFT JOIN region sr
+        ON sr.id = sb.region_id
+      LEFT JOIN technologies tech
+        ON tech.id = c.enrolled_course
+      WHERE 1 = 1
+        AND sr.id IS NOT NULL
+        AND sb.id IS NOT NULL
+    `;
+
       let commercialTypeCountQuery = `
       SELECT
         COUNT(
@@ -1723,12 +1783,14 @@ const trainerPaymentModal = {
         countQuery += condition;
         statusCountQuery += condition;
         regionCountQuery += condition;
+        branchCountsQuery += condition;
         commercialTypeCountQuery += condition;
 
         queryParams.push(start_date, end_date);
         countParams.push(start_date, end_date);
         statusParams.push(start_date, end_date);
         regionParams.push(start_date, end_date);
+        branchCountsParams.push(start_date, end_date);
         commercialTypeParams.push(start_date, end_date);
       }
 
@@ -1750,6 +1812,7 @@ const trainerPaymentModal = {
           countQuery += condition;
           //statusCountQuery += condition;
           regionCountQuery += condition;
+          branchCountsQuery += condition;
           commercialTypeCountQuery += condition;
         } else {
           condition = `
@@ -1760,12 +1823,14 @@ const trainerPaymentModal = {
           countQuery += condition;
           // statusCountQuery += condition;
           regionCountQuery += condition;
+          branchCountsQuery += condition;
           commercialTypeCountQuery += condition;
 
           queryParams.push(status);
           countParams.push(status);
           // statusParams.push(status);
           regionParams.push(status);
+          branchCountsParams.push(status);
           commercialTypeParams.push(status);
         }
       }
@@ -1782,12 +1847,14 @@ const trainerPaymentModal = {
         countQuery += condition;
         statusCountQuery += condition;
         regionCountQuery += condition;
+        branchCountsQuery += condition;
         commercialTypeCountQuery += condition;
 
         queryParams.push(trainer_id);
         countParams.push(trainer_id);
         statusParams.push(trainer_id);
         regionParams.push(trainer_id);
+        branchCountsParams.push(trainer_id);
         commercialTypeParams.push(trainer_id);
       }
 
@@ -1814,12 +1881,14 @@ const trainerPaymentModal = {
         countQuery += condition;
         statusCountQuery += condition;
         regionCountQuery += condition;
+        branchCountsQuery += condition;
         commercialTypeCountQuery += condition;
 
         queryParams.push(training_mode);
         countParams.push(training_mode);
         statusParams.push(training_mode);
         regionParams.push(training_mode);
+        branchCountsParams.push(training_mode);
         commercialTypeParams.push(training_mode);
       }
 
@@ -1835,11 +1904,13 @@ const trainerPaymentModal = {
         countQuery += condition;
         //statusCountQuery += condition;
         regionCountQuery += condition;
+        branchCountsQuery += condition;
 
         queryParams.push(commercial_type);
         countParams.push(commercial_type);
         //statusParams.push(commercial_type);
         regionParams.push(commercial_type);
+        branchCountsParams.push(commercial_type);
       }
 
       // =========================================================
@@ -1925,6 +1996,7 @@ const trainerPaymentModal = {
         countQuery += condition;
         statusCountQuery += condition;
         regionCountQuery += condition;
+        branchCountsQuery += condition;
         commercialTypeCountQuery += condition;
 
         queryParams.push(
@@ -1952,6 +2024,14 @@ const trainerPaymentModal = {
         );
 
         regionParams.push(
+          searchValue,
+          searchValue,
+          searchValue,
+          searchValue,
+          searchValue,
+        );
+
+        branchCountsParams.push(
           searchValue,
           searchValue,
           searchValue,
@@ -2025,6 +2105,10 @@ const trainerPaymentModal = {
         queryParams.push(limitNumber, offset);
       }
 
+      branchCountsQuery += `
+      GROUP BY sr.id, sb.id WITH ROLLUP
+    `;
+
       // =========================================================
       // EXECUTE MASTER + COUNTS
       // =========================================================
@@ -2034,13 +2118,68 @@ const trainerPaymentModal = {
         [regionResult],
         [commercialTypeResult],
         [masterRows],
+        [branchCountRows],
+        branchCatalog,
       ] = await Promise.all([
         pool.query(countQuery, countParams),
         pool.query(statusCountQuery, statusParams),
         pool.query(regionCountQuery, regionParams),
         pool.query(commercialTypeCountQuery, commercialTypeParams),
         pool.query(getQuery, queryParams),
+        pool.query(branchCountsQuery, branchCountsParams),
+        getBranchCatalog(),
       ]);
+
+      // Build region-wise branch_counts (always shows all regions; when region_id is passed, populates branches only for that region)
+      const branchStatsMap = new Map();
+      const regionStatsMap = new Map();
+      (branchCountRows || []).forEach((row) => {
+        const rId =
+          row.user_region_id != null ? Number(row.user_region_id) : null;
+        const bId =
+          row.user_branch_id != null ? Number(row.user_branch_id) : null;
+        if (rId !== null && bId !== null) {
+          branchStatsMap.set(bId, {
+            count: Number(row.branch_count || 0),
+            amount: Number(row.branch_amount || 0),
+          });
+        } else if (rId !== null && bId === null) {
+          regionStatsMap.set(rId, {
+            count: Number(row.branch_count || 0),
+            amount: Number(row.branch_amount || 0),
+          });
+        }
+      });
+
+      const filterRegionId = region_id ? Number(region_id) : null;
+      const regionBranchMap = {};
+      (branchCatalog || []).forEach((b) => {
+        const bId = Number(b.branch_id);
+        const rId = Number(b.region_id);
+        const bStats = branchStatsMap.get(bId) || { count: 0, amount: 0 };
+
+        if (Number(b.is_active) !== 1 && bStats.count === 0) return;
+
+        if (!regionBranchMap[rId]) {
+          const rStats = regionStatsMap.get(rId) || { count: 0, amount: 0 };
+          regionBranchMap[rId] = {
+            region_id: b.region_id,
+            region_name: b.region_name,
+            total_count: rStats.count,
+            total_amount: rStats.amount,
+            branches: [],
+          };
+        }
+        if (filterRegionId === null || rId === filterRegionId) {
+          regionBranchMap[rId].branches.push({
+            branch_id: b.branch_id,
+            branch_name: b.branch_name,
+            count: bStats.count,
+            amount: bStats.amount,
+          });
+        }
+      });
+      const branch_counts = Object.values(regionBranchMap);
 
       // =========================================================
       // IF NO MASTER DATA
@@ -2050,6 +2189,7 @@ const trainerPaymentModal = {
           data: [],
           statusCount: statusResult[0] || {},
           regionCount: regionResult[0] || {},
+          branch_counts,
           commercialTypeCount: commercialTypeResult[0] || {},
           pagination:
             page && limit
@@ -2379,6 +2519,7 @@ const trainerPaymentModal = {
           blr_count: 0,
           blr_amount: 0,
         },
+        branch_counts,
         commercialTypeCount: commercialTypeResult[0] || {
           Pay_Per_Head_Count: 0,
           Batch_Count: 0,

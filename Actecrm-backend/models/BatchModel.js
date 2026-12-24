@@ -1,6 +1,63 @@
 const pool = require("../config/dbconfig");
 const { CONSTANT_STATUS } = require("../constants/constant");
 
+// Lightweight 5-minute cache for static region + branch metadata (~15 rows)
+const BRANCH_CATALOG_TTL_MS = 5 * 60 * 1000;
+let branchCatalogCache = { data: null, expiresAt: 0 };
+
+const getBranchCatalog = async () => {
+  const now = Date.now();
+  if (branchCatalogCache.data && now < branchCatalogCache.expiresAt) {
+    return branchCatalogCache.data;
+  }
+  const [rows] = await pool.query(
+    `SELECT
+       r.id AS region_id,
+       r.name AS region_name,
+       b.id AS branch_id,
+       b.name AS branch_name,
+       b.is_active
+     FROM branches AS b
+     INNER JOIN region AS r ON r.id = b.region_id
+     ORDER BY r.id ASC, b.id ASC`,
+  );
+  branchCatalogCache = {
+    data: rows || [],
+    expiresAt: now + BRANCH_CATALOG_TTL_MS,
+  };
+  return branchCatalogCache.data;
+};
+
+const buildBranchCounts = (branchCatalog, branchCountMap, region_id) => {
+  const filterRegionId = region_id ? Number(region_id) : null;
+  const regionBranchMap = {};
+  (branchCatalog || []).forEach((b) => {
+    const bId = Number(b.branch_id);
+    const rId = Number(b.region_id);
+    const branchCount = branchCountMap.get(bId) || 0;
+
+    if (Number(b.is_active) !== 1 && branchCount === 0) return;
+
+    if (!regionBranchMap[rId]) {
+      regionBranchMap[rId] = {
+        region_id: b.region_id,
+        region_name: b.region_name,
+        total_count: 0,
+        branches: [],
+      };
+    }
+    regionBranchMap[rId].total_count += branchCount;
+    if (filterRegionId === null || rId === filterRegionId) {
+      regionBranchMap[rId].branches.push({
+        branch_id: b.branch_id,
+        branch_name: b.branch_name,
+        count: branchCount,
+      });
+    }
+  });
+  return Object.values(regionBranchMap);
+};
+
 const BatchModel = {
   createBatch: async (
     batch_name,
@@ -226,8 +283,58 @@ const BatchModel = {
     type,
   ) => {
     try {
-      const batchParams = [];
-      let batchQuery = `SELECT
+      const baseWhereParts = [`WHERE 1 = 1 AND bm.is_active = 1`];
+      const baseParams = [];
+
+      if (batch_id) {
+        baseWhereParts.push(`AND bm.id = ?`);
+        baseParams.push(batch_id);
+      }
+
+      if (trainer_id) {
+        baseWhereParts.push(`AND bm.trainer_id = ?`);
+        baseParams.push(trainer_id);
+      }
+
+      if (start_date && end_date) {
+        baseWhereParts.push(`
+          AND (
+            (
+              bm.start_date IS NOT NULL
+              AND bm.end_date IS NOT NULL
+              AND CAST(bm.start_date AS DATE) <= ?
+              AND CAST(bm.end_date AS DATE) >= ?
+            )
+            OR
+            (
+              bm.start_date IS NULL
+              AND bm.end_date IS NULL
+              AND bm.created_date >= ?
+              AND bm.created_date < DATE_ADD(?, INTERVAL 1 DAY)
+            )
+          )`);
+        baseParams.push(end_date, start_date, start_date, end_date);
+      }
+
+      if (type) {
+        baseWhereParts.push(`AND bm.type = ?`);
+        baseParams.push(type);
+      }
+
+      const batchWhereParts = [...baseWhereParts];
+      const batchParams = [...baseParams];
+
+      if (region_id) {
+        batchWhereParts.push(`AND bm.region_id = ?`);
+        batchParams.push(region_id);
+      }
+
+      if (branch_id) {
+        batchWhereParts.push(`AND bm.branch_id = ?`);
+        batchParams.push(branch_id);
+      }
+
+      const batchQuery = `SELECT
                             bm.id AS batch_id,
                             bm.batch_number,
                             bm.batch_name,
@@ -259,56 +366,30 @@ const BatchModel = {
                             t.id = bm.trainer_id
                         LEFT JOIN technologies tg ON tg.id = bm.course_id
                         LEFT JOIN batches bs ON bs.id = bm.batch_timing_id
-                        WHERE 1 = 1 AND bm.is_active = 1`;
+                        ${batchWhereParts.join(" ")}
+                        ORDER BY bm.id DESC`;
 
-      if (batch_id) {
-        batchQuery += ` AND bm.id = ?`;
-        batchParams.push(batch_id);
-      }
+      const hasRegionOrBranchFilter = Boolean(region_id || branch_id);
+      const branchCountsPromise = hasRegionOrBranchFilter
+        ? pool.query(
+            `SELECT
+               bm.branch_id AS user_branch_id,
+               COUNT(*) AS branch_count
+             FROM batch_master AS bm
+             INNER JOIN region AS r ON r.id = bm.region_id
+             INNER JOIN branches AS b ON b.id = bm.branch_id
+             ${baseWhereParts.join(" ")}
+             GROUP BY bm.branch_id`,
+            baseParams,
+          )
+        : Promise.resolve([null]);
 
-      if (trainer_id) {
-        batchQuery += ` AND bm.trainer_id = ?`;
-        batchParams.push(trainer_id);
-      }
-
-      if (start_date && end_date) {
-        batchQuery += `
-          AND (
-            (
-              bm.start_date IS NOT NULL
-              AND bm.end_date IS NOT NULL
-              AND CAST(bm.start_date AS DATE) <= ?
-              AND CAST(bm.end_date AS DATE) >= ?
-            )
-            OR
-            (
-              bm.start_date IS NULL
-              AND bm.end_date IS NULL
-              AND bm.created_date >= ?
-              AND bm.created_date < DATE_ADD(?, INTERVAL 1 DAY)
-            )
-          )`;
-        batchParams.push(end_date, start_date, start_date, end_date);
-      }
-
-      if (region_id) {
-        batchQuery += ` AND bm.region_id = ?`;
-        batchParams.push(region_id);
-      }
-
-      if (branch_id) {
-        batchQuery += ` AND bm.branch_id = ?`;
-        batchParams.push(branch_id);
-      }
-
-      if (type) {
-        batchQuery += ` AND bm.type = ?`;
-        batchParams.push(type);
-      }
-
-      batchQuery += ` ORDER BY bm.id DESC`;
-
-      const [batches] = await pool.query(batchQuery, batchParams);
+      const [[batches], [unfilteredBranchRows], branchCatalog] =
+        await Promise.all([
+          pool.query(batchQuery, batchParams),
+          branchCountsPromise,
+          getBranchCatalog(),
+        ]);
 
       // Compute region counts directly from batches (same WHERE/INNER JOINs as batchQuery)
       const regionCount = {
@@ -317,11 +398,37 @@ const BatchModel = {
         bangalore_region: 0,
         hub_region: 0,
       };
+      const branchCountMap = new Map();
+
       for (const b of batches) {
         if (b.region_name === "Chennai") regionCount.chennai_region += 1;
-        else if (b.region_name === "Bangalore") regionCount.bangalore_region += 1;
+        else if (b.region_name === "Bangalore")
+          regionCount.bangalore_region += 1;
         else if (b.region_name === "Hub") regionCount.hub_region += 1;
+
+        if (!hasRegionOrBranchFilter && b.branch_id != null) {
+          const bId = Number(b.branch_id);
+          branchCountMap.set(bId, (branchCountMap.get(bId) || 0) + 1);
+        }
       }
+
+      if (hasRegionOrBranchFilter) {
+        (unfilteredBranchRows || []).forEach((row) => {
+          if (row.user_branch_id != null) {
+            const bId = Number(row.user_branch_id);
+            branchCountMap.set(
+              bId,
+              (branchCountMap.get(bId) || 0) + Number(row.branch_count || 0),
+            );
+          }
+        });
+      }
+
+      const branch_counts = buildBranchCounts(
+        branchCatalog,
+        branchCountMap,
+        region_id,
+      );
 
       const batchIds = [...new Set(batches.map((b) => b.batch_id))];
       const customerMap = new Map();
@@ -351,6 +458,11 @@ const BatchModel = {
               bangalore_region: 0,
               hub_region: 0,
             },
+            branch_counts: buildBranchCounts(
+              branchCatalog,
+              new Map(),
+              region_id,
+            ),
           };
         }
 
@@ -465,6 +577,7 @@ const BatchModel = {
           bangalore_region: Number(regionCount.bangalore_region) || 0,
           hub_region: Number(regionCount.hub_region) || 0,
         },
+        branch_counts,
       };
     } catch (error) {
       throw new Error(error.message);
