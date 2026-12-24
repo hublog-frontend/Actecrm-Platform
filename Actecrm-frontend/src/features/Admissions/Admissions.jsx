@@ -29,7 +29,7 @@ import {
   getBranches,
   getUsers,
 } from "../ApiService/action";
-import { getPreviousYearDec26ToCurrentYearDec25 } from "../Common/Validation";
+import { getTodayToToday } from "../Common/Validation";
 import { FaRegEye } from "react-icons/fa";
 import { RedoOutlined } from "@ant-design/icons";
 import moment from "moment";
@@ -870,8 +870,8 @@ export default function Admissions() {
   const getAllDownlineUsersData = async (user_id, isRefresh = false) => {
     const getLoginUserDetails = localStorage.getItem("loginUserDetails");
     const convertAsJson = JSON.parse(getLoginUserDetails);
-    const PreviousAndCurrentDate = getPreviousYearDec26ToCurrentYearDec25();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getTodayToToday();
+    setSelectedDates(DefaultStartDateAndEndDate);
 
     try {
       const response = await getAllDownlineUsers(
@@ -885,8 +885,8 @@ export default function Admissions() {
       setAllDownliners(downliners_ids);
       setDefaultAllDownliners(downliners_ids);
       fetchAdmissionsData({
-        startDate: PreviousAndCurrentDate[0],
-        endDate: PreviousAndCurrentDate[1],
+        startDate: DefaultStartDateAndEndDate[0],
+        endDate: DefaultStartDateAndEndDate[1],
         searchvalue: null,
         bucket: null,
         regionId: null,
@@ -1249,9 +1249,10 @@ export default function Admissions() {
     setSelectedRegionId(null);
     setBranchOptions([]);
     setSelectedBranchId(null);
+    setActiveStage("General Info");
     setSubUsers(downlineUsers);
-    const PreviousAndCurrentDate = getPreviousYearDec26ToCurrentYearDec25();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getTodayToToday();
+    setSelectedDates(DefaultStartDateAndEndDate);
     setPagination({
       page: 1,
     });

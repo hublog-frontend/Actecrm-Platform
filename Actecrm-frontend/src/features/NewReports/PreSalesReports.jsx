@@ -4405,8 +4405,8 @@ export default function PreSalesReports({
 
   const handleRefresh = () => {
     setIsRefreshing(true);
-    const PreviousAndCurrentDate = getThisMonthDateRange();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getThisMonthDateRange();
+    setSelectedDates(DefaultStartDateAndEndDate);
 
     const roleConfig = getRoleBasedRegionConfig();
     setSelectedRegionId(roleConfig.regionId);
@@ -4422,8 +4422,8 @@ export default function PreSalesReports({
     }
 
     fetchSalesUsersData({
-      startDate: PreviousAndCurrentDate[0],
-      endDate: PreviousAndCurrentDate[1],
+      startDate: DefaultStartDateAndEndDate[0],
+      endDate: DefaultStartDateAndEndDate[1],
       regionId: roleConfig.regionId,
       branchId: null,
       user_ids: [],

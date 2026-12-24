@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Button, Tooltip, Row, Col, Popover, Badge } from "antd";
+import { Button, Tooltip, Row, Col, Popover, Badge, Grid } from "antd";
 import { CiSearch } from "react-icons/ci";
 import { IoIosClose } from "react-icons/io";
 import { FiFilter } from "react-icons/fi";
@@ -16,9 +16,10 @@ import {
   getTechnologies,
   getUsers,
 } from "../ApiService/action";
-import { getCurrentandPreviousweekDate } from "../Common/Validation";
+import { getTodayToToday } from "../Common/Validation";
 import { useSelector } from "react-redux";
 import CommonOutlinedInput from "../Common/CommonOutlinedInput";
+import RegionBranchSummaryCard from "../Common/RegionBranchSummaryCard";
 import CommonSelectField from "../Common/CommonSelectField";
 import CommonMultiSelectField from "../Common/CommonMultiSelectField";
 import CommonMuiCustomDatePicker from "../Common/CommonMuiCustomDatePicker";
@@ -55,6 +56,12 @@ export default function MarketingLeads({ courseOptions }) {
   const [selectedRegionId, setSelectedRegionId] = useState(null);
   const [selectedBranchId, setSelectedBranchId] = useState(null);
   const [branchOptions, setBranchOptions] = useState([]);
+  const screens = Grid.useBreakpoint();
+  const isLargeScreen = Boolean(screens.lg);
+  const isVeryLargeScreen = Boolean(screens.xxl);
+  const [regionAndBranchWiseCounts, setRegionAndBranchWiseCounts] = useState(
+    [],
+  );
   const [allRegionsCounts, setAllRegionCounts] = useState({
     hub_region: 0,
     chennai_region: 0,
@@ -283,8 +290,8 @@ export default function MarketingLeads({ courseOptions }) {
     const getLoginUserDetails = localStorage.getItem("loginUserDetails");
     const convertAsJson = JSON.parse(getLoginUserDetails);
     setLoginUserId(convertAsJson?.user_id);
-    const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getTodayToToday();
+    setSelectedDates(DefaultStartDateAndEndDate);
 
     try {
       const response = await getAllDownlineUsers(
@@ -297,8 +304,8 @@ export default function MarketingLeads({ courseOptions }) {
       setAllDownliners(downliners_ids);
       setDefaultAllDownliners(downliners_ids);
       fetchLeadsData({
-        startDate: PreviousAndCurrentDate[0],
-        endDate: PreviousAndCurrentDate[1],
+        startDate: DefaultStartDateAndEndDate[0],
+        endDate: DefaultStartDateAndEndDate[1],
         searchvalue: null,
         technology: null,
         regionId: null,
@@ -353,7 +360,22 @@ export default function MarketingLeads({ courseOptions }) {
         : {}),
       start_date: startDate,
       end_date: endDate,
-      ...(regionId && { region: regionId }),
+      ...(permissions.length > 0 &&
+      !permissions.includes("View Datas Across All Regions")
+        ? {
+            region: (
+              JSON.parse(localStorage.getItem("loginUserDetails") || "{}")
+                ?.user_id || ""
+            ).startsWith("CHN")
+              ? 1
+              : (
+                    JSON.parse(localStorage.getItem("loginUserDetails") || "{}")
+                      ?.user_id || ""
+                  ).startsWith("BNG")
+                ? 2
+                : 3,
+          }
+        : regionId && { region: regionId }),
       ...(branchId && { branch: branchId }),
       user_ids: downliners,
       page: pageNumber,
@@ -372,6 +394,7 @@ export default function MarketingLeads({ courseOptions }) {
       }));
 
       setLeadsData(updatedData);
+      setRegionAndBranchWiseCounts(response?.data?.data?.branch_counts || []);
       setAllRegionCounts({
         hub_region: response?.data?.data?.hub_region || 0,
         chennai_region: response?.data?.data?.chennai_region || 0,
@@ -386,6 +409,7 @@ export default function MarketingLeads({ courseOptions }) {
       });
     } catch (error) {
       setLeadsData([]);
+      setRegionAndBranchWiseCounts([]);
       setAllRegionCounts({
         hub_region: 0,
         chennai_region: 0,
@@ -569,8 +593,8 @@ export default function MarketingLeads({ courseOptions }) {
     setSubUsers(downlineUsers);
     setSelectedRows([]);
     setSelectedRowKeys([]);
-    const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getTodayToToday();
+    setSelectedDates(DefaultStartDateAndEndDate);
     setPagination({
       page: 1,
     });
@@ -591,28 +615,22 @@ export default function MarketingLeads({ courseOptions }) {
         </div>
       </div>
 
-      <Row align="middle" gutter={[12, 12]}>
+      <Row align="middle" justify="space-between" gutter={[12, 10]}>
         <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={
-            { 3: 22, 2: 20, 1: 18, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-          xxl={
-            { 3: 18, 2: 20, 1: 16, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
+          flex={isLargeScreen ? "1 1 0%" : "0 0 100%"}
+          style={{ minWidth: 0 }}
         >
-          <Row gutter={12} align="middle" wrap={false}>
-            <Col flex="1 1 180px">
+          <Row gutter={[10, 10]} align="middle" wrap={!isLargeScreen}>
+            <Col
+              flex={
+                isLargeScreen
+                  ? isVeryLargeScreen
+                    ? "0 1 240px"
+                    : "0 1 190px"
+                  : "1 1 180px"
+              }
+              style={{ minWidth: "140px" }}
+            >
               <div
                 className="overallduecustomers_filterContainer"
                 style={{ marginBottom: "0px" }}
@@ -621,7 +639,7 @@ export default function MarketingLeads({ courseOptions }) {
                 <CommonOutlinedInput
                   label={"Search..."}
                   width="100%"
-                  height="32px"
+                  height="33px"
                   labelFontSize="11px"
                   icon={
                     searchValue ? (
@@ -656,94 +674,43 @@ export default function MarketingLeads({ courseOptions }) {
               </div>
             </Col>
 
-            {windowsWidth > 1440 && (
-              <Col flex="1 1 150px">
-                <CommonMultiSelectField
-                  height="34px"
-                  label="Technology"
-                  labelMarginTop="1px"
-                  labelFontSize="11px"
-                  options={technologiesData}
-                  value={selectedTechnology}
-                  onChange={handleSelectTechnology}
-                  onBlur={handleSelectTechnologyBlur}
-                />
-              </Col>
-            )}
-
-            {windowsWidth > 1255 &&
-              permissions.includes("Region-Wise Filtering") && (
-                <Col flex="1 1 140px">
-                  <CommonSelectField
-                    height="33px"
-                    label="Select Region"
-                    labelMarginTop="0px"
-                    labelFontSize="11px"
-                    options={regionOptions}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      setSelectedRegionId(value);
-                      setSelectedBranchId(null);
-                      setSelectedUserId([]);
-                      setPagination({
-                        page: 1,
-                      });
-                      fetchLeadsData({
-                        regionId: value,
-                        branchId: null,
-                        downliners: defaultAllDownliners,
-                        pageNumber: 1,
-                      });
-                      if (value) {
-                        getUsersData(value, null);
-                        getBranchesData(value);
-                      } else {
-                        setBranchOptions([]);
-                        setSubUsers(downlineUsers);
-                      }
-                    }}
-                    value={selectedRegionId}
-                    disableClearable={false}
-                  />
-                </Col>
-              )}
-
-            {windowsWidth > 1255 &&
-              permissions.includes("Branch-Wise Filtering") && (
-                <Col flex="1 1 140px">
-                  <CommonSelectField
-                    height="33px"
-                    label="Select Branch"
-                    labelMarginTop="0px"
-                    labelFontSize="11px"
-                    options={branchOptions}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      setSelectedBranchId(value);
-                      setSelectedUserId([]);
-                      getUsersData(selectedRegionId, value);
-                      setPagination({
-                        page: 1,
-                      });
-                      fetchLeadsData({
-                        branchId: value,
-                        downliners: defaultAllDownliners,
-                        pageNumber: 1,
-                      });
-                    }}
-                    value={selectedBranchId}
-                    disableClearable={false}
-                    disabled={selectedRegionId == 3 ? true : false}
-                  />
-                </Col>
-              )}
+            <Col
+              flex={
+                isLargeScreen
+                  ? isVeryLargeScreen
+                    ? "0 1 220px"
+                    : "0 1 190px"
+                  : "1 1 180px"
+              }
+              style={{ minWidth: "140px" }}
+            >
+              <CommonMultiSelectField
+                height="33px"
+                label="Technology"
+                labelMarginTop="0px"
+                labelFontSize="11px"
+                options={technologiesData}
+                value={selectedTechnology}
+                onChange={handleSelectTechnology}
+                onBlur={handleSelectTechnologyBlur}
+              />
+            </Col>
 
             {permissions.includes("User-Wise Filtering") && (
-              <Col flex="1 1 150px">
+              <Col
+                flex={
+                  isLargeScreen
+                    ? isVeryLargeScreen
+                      ? "0 1 220px"
+                      : "0 1 190px"
+                    : "1 1 180px"
+                }
+                style={{ minWidth: "140px" }}
+              >
                 <CommonMultiSelectField
-                  height="34px"
+                  height="33px"
                   label="Select User"
-                  labelMarginTop="1px"
+                  labelMarginTop="0px"
                   labelFontSize="11px"
                   options={subUsers}
                   onChange={handleSelectUser}
@@ -753,7 +720,7 @@ export default function MarketingLeads({ courseOptions }) {
               </Col>
             )}
 
-            <Col flex="1 1 240px">
+            <Col flex={isVeryLargeScreen ? "0 1 330px" : "0 1 275px"}>
               <CommonMuiCustomDatePicker
                 width="100%"
                 dateFontSize="12px"
@@ -771,190 +738,11 @@ export default function MarketingLeads({ courseOptions }) {
                 }}
               />
             </Col>
-
-            {/* Advanced Filters */}
-            <Col flex="none">
-              {windowsWidth <= 1440 && (
-                <Popover
-                  placement="bottomLeft"
-                  trigger="click"
-                  overlayInnerStyle={{
-                    padding: 0,
-                    borderRadius: "12px",
-                    boxShadow:
-                      "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
-                    border: "1px solid #e2e8f0",
-                  }}
-                  content={
-                    <div
-                      style={{
-                        width: "320px",
-                        maxWidth: "calc(100vw - 32px)",
-                        display: "flex",
-                        flexDirection: "column",
-                      }}
-                    >
-                      <div
-                        style={{
-                          padding: "10px 20px",
-                          borderBottom: "1px solid #f1f5f9",
-                          display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "center",
-                          backgroundColor: "#f8fafc",
-                          borderTopLeftRadius: "12px",
-                          borderTopRightRadius: "12px",
-                        }}
-                      >
-                        <span
-                          style={{
-                            fontWeight: 600,
-                            fontSize: "13px",
-                            color: "#0f172a",
-                          }}
-                        >
-                          Advanced Filters
-                        </span>
-
-                        <Badge
-                          count={3}
-                          style={{
-                            backgroundColor: "#3b82f6",
-                            boxShadow: "0 0 0 2px #f8fafc",
-                          }}
-                        />
-                      </div>
-
-                      <div
-                        style={{
-                          display: "flex",
-                          flexDirection: "column",
-                          gap: "16px",
-                          maxHeight: "420px",
-                          overflowY: "auto",
-                          padding: "20px",
-                        }}
-                      >
-                        {/* Technology: small screens only */}
-                        <CommonMultiSelectField
-                          height="34px"
-                          label="Technology"
-                          labelMarginTop="1px"
-                          labelFontSize="11px"
-                          options={technologiesData}
-                          value={selectedTechnology}
-                          onChange={handleSelectTechnology}
-                          onBlur={handleSelectTechnologyBlur}
-                        />
-
-                        {/* Region and Branch: small screens only */}
-                        {windowsWidth < 1255 &&
-                          permissions.includes("Region-Wise Filtering") && (
-                            <CommonSelectField
-                              height="33px"
-                              label="Select Region"
-                              labelMarginTop="0px"
-                              labelFontSize="11px"
-                              options={regionOptions}
-                              onChange={(e) => {
-                                const value = e.target.value;
-                                setSelectedRegionId(value);
-                                setSelectedBranchId(null);
-                                setSelectedUserId([]);
-                                setPagination({
-                                  page: 1,
-                                });
-                                fetchLeadsData({
-                                  regionId: value,
-                                  branchId: null,
-                                  downliners: defaultAllDownliners,
-                                  pageNumber: 1,
-                                });
-                                if (value) {
-                                  getUsersData(value, null);
-                                  getBranchesData(value);
-                                } else {
-                                  setBranchOptions([]);
-                                  setSubUsers(downlineUsers);
-                                }
-                              }}
-                              value={selectedRegionId}
-                              disableClearable={false}
-                            />
-                          )}
-
-                        {windowsWidth < 1255 &&
-                          permissions.includes("Branch-Wise Filtering") && (
-                            <CommonSelectField
-                              height="33px"
-                              label="Select Branch"
-                              labelMarginTop="0px"
-                              labelFontSize="11px"
-                              options={branchOptions}
-                              onChange={(e) => {
-                                const value = e.target.value;
-                                setSelectedBranchId(value);
-                                setSelectedUserId([]);
-                                getUsersData(selectedRegionId, value);
-                                setPagination({
-                                  page: 1,
-                                });
-                                fetchLeadsData({
-                                  branchId: value,
-                                  downliners: defaultAllDownliners,
-                                  pageNumber: 1,
-                                });
-                              }}
-                              value={selectedBranchId}
-                              disableClearable={false}
-                              disabled={selectedRegionId == 3 ? true : false}
-                            />
-                          )}
-                      </div>
-                    </div>
-                  }
-                >
-                  <Button
-                    icon={<IoFilter size={14} />}
-                    className="leads_advancefilter_button"
-                    style={{
-                      background: "#fff",
-                      borderRadius: "6px",
-                      height: "35px",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "8px",
-                      fontWeight: 500,
-                      fontSize: "12px",
-                      boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
-                    }}
-                  >
-                    Filters
-                  </Button>
-                </Popover>
-              )}
-            </Col>
           </Row>
         </Col>
 
         <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={
-            { 3: 2, 2: 4, 1: 6, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
-          xxl={
-            { 3: 6, 2: 4, 1: 8, 0: 12 }[
-              (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                (permissions.includes("User-Wise Filtering") ? 1 : 0)
-            ]
-          }
+          flex={isLargeScreen ? "none" : "0 0 100%"}
           style={{
             display: "flex",
             justifyContent: "flex-end",
@@ -973,116 +761,83 @@ export default function MarketingLeads({ courseOptions }) {
         </Col>
       </Row>
 
-      {permissions.includes("Show Region Summary") ? (
-        <Row style={{ marginTop: "8px", alignItems: "center" }}>
-          <Col span={12}>
-            <div
-              className="livelead_today_summary_container"
-              style={{ marginTop: "12px" }}
-            >
-              <p className="livelead_today_label">REGION SUMMARY</p>
+      <RegionBranchSummaryCard
+        permissions={permissions}
+        regionAndBranchWiseCounts={regionAndBranchWiseCounts}
+        selectedRegionId={selectedRegionId}
+        selectedBranchId={selectedBranchId}
+        style={{ marginTop: "14px", marginBottom: "6px" }}
+        onSelectRegion={(nextRegion) => {
+          setSelectedRegionId(nextRegion);
+          setSelectedBranchId(null);
+          setSelectedUserId([]);
+          setPagination({ page: 1 });
+          getUsersData(nextRegion, null);
+          getBranchesData(nextRegion);
+          fetchLeadsData({
+            regionId: nextRegion,
+            branchId: null,
+            downliners: defaultAllDownliners,
+            pageNumber: 1,
+          });
+        }}
+        onSelectBranch={(nextBranch) => {
+          setSelectedBranchId(nextBranch);
+          setSelectedUserId([]);
+          setPagination({ page: 1 });
+          getUsersData(selectedRegionId, nextBranch);
+          fetchLeadsData({
+            branchId: nextBranch,
+            downliners: defaultAllDownliners,
+            pageNumber: 1,
+          });
+        }}
+        onClearFilter={() => {
+          setSelectedRegionId(null);
+          setSelectedBranchId(null);
+          setSelectedUserId([]);
+          setBranchOptions([]);
+          setSubUsers(downlineUsers);
+          setPagination({ page: 1 });
+          fetchLeadsData({
+            regionId: null,
+            branchId: null,
+            downliners: defaultAllDownliners,
+            pageNumber: 1,
+          });
+        }}
+      />
 
-              <div className="livelead_badge_item online">
-                <div
-                  className="livelead_badge_dot"
-                  style={{ backgroundColor: "#3c9111" }}
-                />
-                <p className="livelead_badge_text">
-                  Hub{" "}
-                  <span className="livelead_badge_count">
-                    {allRegionsCounts?.hub_region ?? 0}
-                  </span>
-                </p>
-              </div>
-
-              <div className="livelead_badge_item classroom">
-                <div
-                  className="livelead_badge_dot"
-                  style={{ backgroundColor: "#1e90ff" }}
-                />
-                <p className="livelead_badge_text">
-                  Chennai{" "}
-                  <span className="livelead_badge_count">
-                    {allRegionsCounts?.chennai_region ?? 0}
-                  </span>
-                </p>
-              </div>
-
-              <div className="livelead_badge_item classroom">
-                <div
-                  className="livelead_badge_dot"
-                  style={{ backgroundColor: "#5b69ca" }}
-                />
-                <p className="livelead_badge_text">
-                  Bangalore{" "}
-                  <span className="livelead_badge_count">
-                    {allRegionsCounts?.bangalore_region ?? 0}
-                  </span>
-                </p>
-              </div>
-            </div>
-          </Col>
-          <Col
-            span={12}
-            style={{
-              display: "flex",
-              marginTop: "14px",
-              justifyContent: "flex-end",
-              alignItems: "center",
-              gap: "10px",
-            }}
-          >
-            {selectedRowKeys.length > 0 && (
-              <button
-                className="marketing_bulk_whatsapp_button"
-                onClick={handleOpenBulkWhatsApp}
-              >
-                <FaWhatsapp style={{ marginRight: "6px" }} size={15} />
-                Send Bulk WhatsApp {`( ${selectedRowKeys.length} )`}
-              </button>
-            )}
+      <Row style={{ marginTop: "8px", alignItems: "center" }}>
+        <Col
+          span={24}
+          style={{
+            display: "flex",
+            marginTop: "6px",
+            justifyContent: "flex-end",
+            alignItems: "center",
+            gap: "10px",
+          }}
+        >
+          {selectedRowKeys.length > 0 && (
             <button
-              className={"create_whatsapp_template_button"}
-              onClick={() => setIsTemplateModalOpen(true)}
-              style={{ width: "160px" }}
+              className="marketing_bulk_whatsapp_button"
+              onClick={handleOpenBulkWhatsApp}
             >
-              <FaPlus style={{ marginRight: "6px" }} />
-              Create Template
+              <FaWhatsapp style={{ marginRight: "6px" }} size={15} />
+              Send Bulk WhatsApp {`( ${selectedRowKeys.length} )`}
             </button>
-          </Col>
-        </Row>
-      ) : (
-        <Row style={{ marginTop: "8px", alignItems: "center" }}>
-          <Col
-            span={24}
-            style={{
-              display: "flex",
-              marginTop: "14px",
-              justifyContent: "flex-end",
-              alignItems: "center",
-              gap: "10px",
-            }}
+          )}
+          <button
+            className={"create_whatsapp_template_button"}
+            onClick={() => setIsTemplateModalOpen(true)}
+            style={{ width: "160px" }}
           >
-            {selectedRowKeys.length > 0 && (
-              <button
-                className="marketing_bulk_whatsapp_button"
-                onClick={handleOpenBulkWhatsApp}
-              >
-                <FaWhatsapp style={{ marginRight: "6px" }} size={15} />
-                Send Bulk WhatsApp {`( ${selectedRowKeys.length} )`}
-              </button>
-            )}
-            <button
-              className={"create_whatsapp_template_button"}
-              onClick={() => setIsTemplateModalOpen(true)}
-              style={{ width: "160px" }}
-            >
-              <FaPlus style={{ marginRight: "6px" }} />
-              Create Template
-            </button>
-          </Col>
-        </Row>
-      )}
+            <FaPlus style={{ marginRight: "6px" }} />
+            Create Template
+          </button>
+        </Col>
+      </Row>
 
       <div style={{ marginTop: "22px" }}>
         <CommonTable

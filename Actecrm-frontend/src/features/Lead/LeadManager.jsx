@@ -162,7 +162,7 @@ export default function LeadManager() {
           );
         }
       }
-      // const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      // const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       const today = new Date();
       const todayFormatted = moment(today).format("YYYY-MM-DD");
 

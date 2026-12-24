@@ -563,11 +563,11 @@ export default function LiveLead({
 
   // useEffect(() => {
   //   console.log("acccccc", tabName);
-  //   const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-  //   setSelectedDates(PreviousAndCurrentDate);
+  //   const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
+  //   setSelectedDates(DefaultStartDateAndEndDate);
   //   searchRef.current = null;
   //   filterTypeRef.current = 1;
-  //   datesRef.current = PreviousAndCurrentDate;
+  //   datesRef.current = DefaultStartDateAndEndDate;
   //   const initialPagination = { page: 1, limit: 10, total: 0, totalPages: 0 };
   //   paginationRef.current = initialPagination;
   //   if (tabName !== "live_leads") return; // Stop polling
@@ -576,8 +576,8 @@ export default function LiveLead({
   //   // Initial Call
   //   fetchAllLiveLeadsData({
   //     searchvalue: null,
-  //     startDate: PreviousAndCurrentDate[0],
-  //     endDate: PreviousAndCurrentDate[1],
+  //     startDate: DefaultStartDateAndEndDate[0],
+  //     endDate: DefaultStartDateAndEndDate[1],
   //     pageNumber: 1,
   //     limit: 10
   //   });

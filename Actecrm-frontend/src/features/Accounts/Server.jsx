@@ -21,11 +21,7 @@ import CommonTable from "../Common/CommonTable";
 import { FiFilter } from "react-icons/fi";
 import { LuFileClock } from "react-icons/lu";
 import CommonMuiCustomDatePicker from "../Common/CommonMuiCustomDatePicker";
-import {
-  addressValidator,
-  formatToBackendIST,
-  getPreviousYearDec26ToCurrentYearDec25,
-} from "../Common/Validation";
+import { getTodayToToday } from "../Common/Validation";
 import {
   getAllDownlineUsers,
   getBranches,
@@ -514,8 +510,8 @@ export default function Server({ setServerCount }) {
     if (childUsers.length > 0 && !mounted.current) {
       mounted.current = true;
       setSubUsers(downlineUsers);
-      const PreviousAndCurrentDate = getPreviousYearDec26ToCurrentYearDec25();
-      setSelectedDates(PreviousAndCurrentDate);
+      const DefaultStartDateAndEndDate = getTodayToToday();
+      setSelectedDates(DefaultStartDateAndEndDate);
       const getLoginUserDetails = localStorage.getItem("loginUserDetails");
       const convertAsJson = JSON.parse(getLoginUserDetails);
       setLoginUserId(convertAsJson?.user_id);
@@ -551,12 +547,11 @@ export default function Server({ setServerCount }) {
       });
       setAllDownliners(downliners_ids);
       setDefaultAllDownliners(downliners_ids);
-      const PreviousYearDec26ToCurrentDate =
-        getPreviousYearDec26ToCurrentYearDec25();
-      setSelectedDates(PreviousYearDec26ToCurrentDate);
+      const DefaultStartDateAndEndDate = getTodayToToday();
+      setSelectedDates(DefaultStartDateAndEndDate);
       fetchServerRequestsData({
-        startDate: PreviousYearDec26ToCurrentDate[0],
-        endDate: PreviousYearDec26ToCurrentDate[1],
+        startDate: DefaultStartDateAndEndDate[0],
+        endDate: DefaultStartDateAndEndDate[1],
         dateType: "Raise Date",
         regionId: null,
         branchId: null,
@@ -914,7 +909,7 @@ export default function Server({ setServerCount }) {
   };
 
   const handleRefresh = () => {
-    const PreviousAndCurrentDate = getPreviousYearDec26ToCurrentYearDec25();
+    const DefaultStartDateAndEndDate = getTodayToToday();
     setSearchValue("");
     setSelectedUserId([]);
     prevSelectedUserIdRef.current = "[]";
@@ -922,7 +917,7 @@ export default function Server({ setServerCount }) {
     setBranchOptions([]);
     setSelectedBranchId(null);
     setSubUsers(downlineUsers);
-    setSelectedDates(PreviousAndCurrentDate);
+    setSelectedDates(DefaultStartDateAndEndDate);
     setStatus("Awaiting Approval");
     setPagination({
       page: 1,

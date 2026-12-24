@@ -43,7 +43,7 @@ import {
 import {
   customersStatusDisplay,
   formatToBackendIST,
-  getPreviousYearDec26ToCurrentYearDec25,
+  getTodayToToday,
   isWithin30Days,
   modeOfTrainingOptions,
 } from "../Common/Validation";
@@ -2152,7 +2152,7 @@ export default function Customers() {
 
   const rerunCustomerFilters = (stateData, downliners) => {
     console.log("location state dataaa", stateData);
-    const PreviousAndCurrentDate = getPreviousYearDec26ToCurrentYearDec25();
+    const DefaultStartDateAndEndDate = getTodayToToday();
 
     const receivedValueFromDashboard = stateData?.status || null;
     const receivedStartDateFromDashboard = stateData?.startDate || null;
@@ -2191,7 +2191,7 @@ export default function Customers() {
         receivedEndDateFromDashboard,
       ]);
     } else {
-      setSelectedDates(PreviousAndCurrentDate);
+      setSelectedDates(DefaultStartDateAndEndDate);
     }
 
     if (receivedSwapFromNotification) {
@@ -2201,10 +2201,10 @@ export default function Customers() {
     fetchCustomersData({
       startDate: receivedStartDateFromDashboard
         ? receivedStartDateFromDashboard
-        : PreviousAndCurrentDate[0],
+        : DefaultStartDateAndEndDate[0],
       endDate: receivedEndDateFromDashboard
         ? receivedEndDateFromDashboard
-        : PreviousAndCurrentDate[1],
+        : DefaultStartDateAndEndDate[1],
       dateType: "Updated",
       search: null,
       regionId: null,
@@ -2757,8 +2757,8 @@ export default function Customers() {
     setClassGoingSubBucketStatus("");
     setDateFilterType("Updated");
     setIsSwap(false);
-    const PreviousAndCurrentDate = getPreviousYearDec26ToCurrentYearDec25();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getTodayToToday();
+    setSelectedDates(DefaultStartDateAndEndDate);
     setPagination({
       page: 1,
     });
@@ -3083,7 +3083,7 @@ export default function Customers() {
               >
                 <div
                   style={{
-                    width: isVeryLargeScreen ? "300px" : "255px",
+                    width: isVeryLargeScreen ? "300px" : "250px",
                     flexShrink: 0,
                   }}
                 >

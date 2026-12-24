@@ -2173,8 +2173,8 @@ export default function TrainerPaymentReport({
 
   const handleRefresh = () => {
     setIsRefreshing(true);
-    const PreviousAndCurrentDate = getThisMonthDateRange();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getThisMonthDateRange();
+    setSelectedDates(DefaultStartDateAndEndDate);
 
     const roleConfig = getRoleBasedRegionConfig();
     setSelectedRegionId(roleConfig.regionId);
@@ -2187,7 +2187,7 @@ export default function TrainerPaymentReport({
     }
 
     fetchTrainerPaymentData({
-      dates: PreviousAndCurrentDate,
+      dates: DefaultStartDateAndEndDate,
       regionId: roleConfig.regionId,
       branchId: null,
     });

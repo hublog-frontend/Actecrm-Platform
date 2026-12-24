@@ -416,8 +416,8 @@ export default function OverallDueCustomers({
   }, [permissions]);
 
   useEffect(() => {
-    const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
+    setSelectedDates(DefaultStartDateAndEndDate);
     if (childUsers.length > 0 && !mounted.current) {
       mounted.current = true;
       const getLoginUserDetails = localStorage.getItem("loginUserDetails");
@@ -436,10 +436,10 @@ export default function OverallDueCustomers({
         return u.user_id;
       });
       setAllDownliners(downliners_ids);
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       getPendingFeesCustomersData(
-        PreviousAndCurrentDate[0],
-        PreviousAndCurrentDate[1],
+        DefaultStartDateAndEndDate[0],
+        DefaultStartDateAndEndDate[1],
         null,
         downliners_ids,
         1,

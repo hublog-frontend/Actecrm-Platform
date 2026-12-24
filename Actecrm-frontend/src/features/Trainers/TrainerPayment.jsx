@@ -50,7 +50,7 @@ import { SlActionUndo } from "react-icons/sl";
 import {
   bank_sheet_columns,
   formatToBackendIST,
-  getPreviousYearDec26ToCurrentYearDec25,
+  getTodayToToday,
 } from "../Common/Validation";
 import moment from "moment";
 import EllipsisTooltip from "../Common/EllipsisTooltip";
@@ -1581,7 +1581,7 @@ export default function TrainerPayment() {
   }, []);
 
   const rerunTrainerPaymentFilters = (stateData) => {
-    const PreviousAndCurrentDate = getPreviousYearDec26ToCurrentYearDec25();
+    const DefaultStartDateAndEndDate = getTodayToToday();
     setSearchValue("");
     setSelectedRegionId(null);
     setBranchOptions([]);
@@ -1608,7 +1608,7 @@ export default function TrainerPayment() {
         receivedBillRaiseDateFromNotification,
       ]);
     } else {
-      setSelectedDates(PreviousAndCurrentDate);
+      setSelectedDates(DefaultStartDateAndEndDate);
     }
 
     fetchTrainerPaymentsData({
@@ -1622,10 +1622,10 @@ export default function TrainerPayment() {
       dateType: "RaiseDate",
       startDate: receivedBillRaiseDateFromNotification
         ? receivedBillRaiseDateFromNotification
-        : PreviousAndCurrentDate[0],
+        : DefaultStartDateAndEndDate[0],
       endDate: receivedBillRaiseDateFromNotification
         ? receivedBillRaiseDateFromNotification
-        : PreviousAndCurrentDate[1],
+        : DefaultStartDateAndEndDate[1],
       status: receivedStatusValueFromNotification
         ? receivedStatusValueFromNotification
         : "",
@@ -2151,8 +2151,8 @@ export default function TrainerPayment() {
   };
 
   const handleRefresh = () => {
-    const PreviousAndCurrentDate = getPreviousYearDec26ToCurrentYearDec25();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getTodayToToday();
+    setSelectedDates(DefaultStartDateAndEndDate);
     setStatus("");
     setSelectedTrainerId(null);
     setDateFilterType("RaiseDate");
@@ -2172,8 +2172,8 @@ export default function TrainerPayment() {
       branchId: null,
       commercialType: null,
       dateType: "RaiseDate",
-      startDate: PreviousAndCurrentDate[0],
-      endDate: PreviousAndCurrentDate[1],
+      startDate: DefaultStartDateAndEndDate[0],
+      endDate: DefaultStartDateAndEndDate[1],
       status: null,
       pageNumber: 1,
       pageLimit: 10,

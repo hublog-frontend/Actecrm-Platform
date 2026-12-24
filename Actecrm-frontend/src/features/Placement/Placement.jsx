@@ -28,10 +28,7 @@ import {
   getPlacementSupport,
   getTechnologies,
 } from "../ApiService/action";
-import {
-  customersStatusDisplay,
-  getPreviousYearDec26ToCurrentYearDec25,
-} from "../Common/Validation";
+import { customersStatusDisplay, getTodayToToday } from "../Common/Validation";
 import { FaRegEye } from "react-icons/fa";
 import moment from "moment";
 import { CommonMessage } from "../Common/CommonMessage";
@@ -538,8 +535,8 @@ export default function Placement({ setPlacementCount }) {
   const getAllDownlineUsersData = async (user_id, isRefresh = false) => {
     const getLoginUserDetails = localStorage.getItem("loginUserDetails");
     const convertAsJson = JSON.parse(getLoginUserDetails);
-    const PreviousAndCurrentDate = getPreviousYearDec26ToCurrentYearDec25();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getTodayToToday();
+    setSelectedDates(DefaultStartDateAndEndDate);
 
     try {
       const response = await getAllDownlineUsers(
@@ -553,8 +550,8 @@ export default function Placement({ setPlacementCount }) {
       setAllDownliners(downliners_ids);
       setDefaultAllDownliners(downliners_ids);
       fetchPlacementSupportData({
-        startDate: PreviousAndCurrentDate[0],
-        endDate: PreviousAndCurrentDate[1],
+        startDate: DefaultStartDateAndEndDate[0],
+        endDate: DefaultStartDateAndEndDate[1],
         searchvalue: null,
         technology: null,
         bucket: null,
@@ -954,8 +951,8 @@ export default function Placement({ setPlacementCount }) {
     setBranchOptions([]);
     setSelectedBranchId(null);
     setSubUsers(downlineUsers);
-    const PreviousAndCurrentDate = getPreviousYearDec26ToCurrentYearDec25();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getTodayToToday();
+    setSelectedDates(DefaultStartDateAndEndDate);
     setPagination({
       page: 1,
     });

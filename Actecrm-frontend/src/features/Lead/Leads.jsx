@@ -867,7 +867,7 @@ export default function Leads({
         return;
       }
 
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       const getLoginUserDetails = localStorage.getItem("loginUserDetails");
       const convertAsJson = JSON.parse(getLoginUserDetails);
 
@@ -1562,15 +1562,15 @@ export default function Leads({
         return u.user_id;
       });
       setAllDownliners(downliners_ids);
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       fetchAllLeadsData({
         searchvalue: filterValuesFromRedux.searchValue,
         startDate: filterValuesFromRedux.start_date
           ? filterValuesFromRedux.start_date
-          : PreviousAndCurrentDate[0],
+          : DefaultStartDateAndEndDate[0],
         endDate: filterValuesFromRedux.end_date
           ? filterValuesFromRedux.end_date
-          : PreviousAndCurrentDate[1],
+          : DefaultStartDateAndEndDate[1],
         downliners: downliners_ids,
         mode_of_training: filterValuesFromRedux.mode_of_training,
         leadsource: filterValuesFromRedux.lead_source,

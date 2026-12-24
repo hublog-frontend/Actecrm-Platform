@@ -41,8 +41,8 @@ export default function UserwiseLeadsourceReport() {
   useEffect(() => {
     if (childUsers.length > 0 && !mounted.current) {
       mounted.current = true;
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-      setSelectedDates(PreviousAndCurrentDate);
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
+      setSelectedDates(DefaultStartDateAndEndDate);
 
       const getLoginUserDetails = localStorage.getItem("loginUserDetails");
       const convertAsJson = JSON.parse(getLoginUserDetails);
@@ -71,10 +71,10 @@ export default function UserwiseLeadsourceReport() {
       setSaleUsersData([]);
       console.log(error);
     } finally {
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       getTransactionReportData(
-        PreviousAndCurrentDate[0],
-        PreviousAndCurrentDate[1],
+        DefaultStartDateAndEndDate[0],
+        DefaultStartDateAndEndDate[1],
         [activeSaleUsers[0]?.user_id],
       );
     }
@@ -307,16 +307,16 @@ export default function UserwiseLeadsourceReport() {
   };
 
   const handleRefresh = () => {
-    const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
+    setSelectedDates(DefaultStartDateAndEndDate);
     setSelectedUserId(saleUsersData[0]?.user_id);
     setPagination({
       page: 1,
       limit: 100,
     });
     getTransactionReportData(
-      PreviousAndCurrentDate[0],
-      PreviousAndCurrentDate[1],
+      DefaultStartDateAndEndDate[0],
+      DefaultStartDateAndEndDate[1],
       [saleUsersData[0]?.user_id],
     );
   };

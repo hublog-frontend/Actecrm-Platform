@@ -24,7 +24,7 @@ import RegionBranchSummaryCard from "../Common/RegionBranchSummaryCard";
 import {
   customersStatusDisplay,
   formatToBackendIST,
-  getPreviousYearDec26ToCurrentYearDec25,
+  getTodayToToday,
 } from "../Common/Validation";
 import {
   getAllDownlineUsers,
@@ -458,9 +458,8 @@ export default function Receivables({
   };
 
   useEffect(() => {
-    const PreviousYearDec26ToCurrentDate =
-      getPreviousYearDec26ToCurrentYearDec25();
-    setSelectedDates(PreviousYearDec26ToCurrentDate);
+    const DefaultStartDateAndEndDate = getTodayToToday();
+    setSelectedDates(DefaultStartDateAndEndDate);
     if (childUsers.length > 0 && !mounted.current) {
       mounted.current = true;
       const getLoginUserDetails = localStorage.getItem("loginUserDetails");
@@ -501,12 +500,11 @@ export default function Receivables({
       });
       setAllDownliners(downliners_ids);
       setDefaultAllDownliners(downliners_ids);
-      const PreviousYearDec26ToCurrentDate =
-        getPreviousYearDec26ToCurrentYearDec25();
+      const DefaultStartDateAndEndDate = getTodayToToday();
 
       fetchPendingFeesCustomersData({
-        startDate: PreviousYearDec26ToCurrentDate[0],
-        endDate: PreviousYearDec26ToCurrentDate[1],
+        startDate: DefaultStartDateAndEndDate[0],
+        endDate: DefaultStartDateAndEndDate[1],
         searchvalue: "",
         regionId: null,
         branchId: null,
@@ -811,9 +809,8 @@ export default function Receivables({
     setBranchOptions([]);
     setSelectedBranchId(null);
     setSubUsers(downlineUsers);
-    const PreviousYearDec26ToCurrentDate =
-      getPreviousYearDec26ToCurrentYearDec25();
-    setSelectedDates(PreviousYearDec26ToCurrentDate);
+    const DefaultStartDateAndEndDate = getTodayToToday();
+    setSelectedDates(DefaultStartDateAndEndDate);
     getAllDownlineUsersData(loginUserId);
   };
 

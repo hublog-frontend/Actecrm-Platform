@@ -112,8 +112,8 @@ export default function TicketsReport() {
   useEffect(() => {
     if (childUsers.length > 0 && !mounted.current) {
       mounted.current = true;
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-      setSelectedDates(PreviousAndCurrentDate);
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
+      setSelectedDates(DefaultStartDateAndEndDate);
 
       const getLoginUserDetails = localStorage.getItem("loginUserDetails");
       const convertAsJson = JSON.parse(getLoginUserDetails);
@@ -134,10 +134,10 @@ export default function TicketsReport() {
       setUsersData([]);
       console.log(error);
     } finally {
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       getTicketsReportData(
-        PreviousAndCurrentDate[0],
-        PreviousAndCurrentDate[1],
+        DefaultStartDateAndEndDate[0],
+        DefaultStartDateAndEndDate[1],
         null,
       );
     }
@@ -180,15 +180,15 @@ export default function TicketsReport() {
   };
 
   const handleRefresh = () => {
-    const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
+    setSelectedDates(DefaultStartDateAndEndDate);
     setPagination({
       page: 1,
       limit: 100,
     });
     getTicketsReportData(
-      PreviousAndCurrentDate[0],
-      PreviousAndCurrentDate[1],
+      DefaultStartDateAndEndDate[0],
+      DefaultStartDateAndEndDate[1],
       null,
     );
   };

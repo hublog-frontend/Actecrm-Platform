@@ -548,6 +548,12 @@ const formatDate = (date) => {
   return `${year}-${month}-${day}`;
 };
 
+export const getTodayToToday = () => {
+  const today = new Date();
+
+  return [formatDate(today), formatDate(today)];
+};
+
 export const getCurrentandPreviousweekDate = () => {
   const currentDate = new Date();
 

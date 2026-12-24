@@ -1372,10 +1372,15 @@ function AdmissionPdfExportTemplate({
   // ---------------------------------------------------------------------------
   const filteredCoursesList =
     admissionReportData.filteredCourses || admissionReportData.topCourses || [];
-  const companyTopCoursesList =
-    admissionReportData.companyTop10Courses || [];
+  const companyTopCoursesList = admissionReportData.companyTop10Courses || [];
 
-  const renderCoursesTable = (chunk, allList, showGrandTotal, emptyMsg, offset = 0) => {
+  const renderCoursesTable = (
+    chunk,
+    allList,
+    showGrandTotal,
+    emptyMsg,
+    offset = 0,
+  ) => {
     const totalCount = allList.reduce(
       (sum, c) => sum + (Number(c.count) || 0),
       0,
@@ -1391,16 +1396,22 @@ function AdmissionPdfExportTemplate({
       >
         <thead>
           <tr style={{ background: "#0f172a", color: "#ffffff" }}>
-            <th style={{ padding: "6px 6px", textAlign: "center", width: "10%" }}>
+            <th
+              style={{ padding: "6px 6px", textAlign: "center", width: "10%" }}
+            >
               Rank
             </th>
             <th style={{ padding: "6px 6px", textAlign: "left", width: "58%" }}>
               Course Name
             </th>
-            <th style={{ padding: "6px 6px", textAlign: "center", width: "16%" }}>
+            <th
+              style={{ padding: "6px 6px", textAlign: "center", width: "16%" }}
+            >
               Share %
             </th>
-            <th style={{ padding: "6px 6px", textAlign: "right", width: "16%" }}>
+            <th
+              style={{ padding: "6px 6px", textAlign: "right", width: "16%" }}
+            >
               Admissions
             </th>
           </tr>
@@ -1536,7 +1547,8 @@ function AdmissionPdfExportTemplate({
               marginBottom: 5,
             }}
           >
-            2A. Filtered Course Demand Rankings ({filteredCoursesList.length} Courses)
+            2A. Filtered Course Demand Rankings ({filteredCoursesList.length}{" "}
+            Courses)
           </div>
           {renderCoursesTable(
             filteredCoursesList,
@@ -1553,7 +1565,8 @@ function AdmissionPdfExportTemplate({
               marginBottom: 5,
             }}
           >
-            2B. Top 10 Company-Wide Best-Selling Courses ({companyTopCoursesList.length} Courses)
+            2B. Top 10 Company-Wide Best-Selling Courses (
+            {companyTopCoursesList.length} Courses)
           </div>
           {renderCoursesTable(
             companyTopCoursesList,
@@ -3041,8 +3054,8 @@ export default function AdmissionReport({
 
   const handleRefresh = () => {
     setIsRefreshing(true);
-    const PreviousAndCurrentDate = getThisMonthDateRange();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getThisMonthDateRange();
+    setSelectedDates(DefaultStartDateAndEndDate);
 
     const roleConfig = getRoleBasedRegionConfig();
     setSelectedRegionId(roleConfig.regionId);
@@ -3059,8 +3072,8 @@ export default function AdmissionReport({
     }
 
     fetchCounselorUsersData({
-      startDate: PreviousAndCurrentDate[0],
-      endDate: PreviousAndCurrentDate[1],
+      startDate: DefaultStartDateAndEndDate[0],
+      endDate: DefaultStartDateAndEndDate[1],
       mode_of_training: null,
       regionId: roleConfig.regionId,
       branchId: null,
@@ -4474,7 +4487,10 @@ export default function AdmissionReport({
                   : "Overall & Regional Divisions";
 
             return (
-              <div className="presales_section_header" style={{ marginTop: 28 }}>
+              <div
+                className="presales_section_header"
+                style={{ marginTop: 28 }}
+              >
                 <h2 className="presales_section_title">
                   <TbTargetArrow style={{ color: "#059669" }} size={19} />{" "}
                   {sectionTitle}
@@ -4657,7 +4673,10 @@ export default function AdmissionReport({
                                       className="presales_subitem_text"
                                       style={
                                         isHighlightedUser
-                                          ? { fontWeight: 700, color: "#065f46" }
+                                          ? {
+                                              fontWeight: 700,
+                                              color: "#065f46",
+                                            }
                                           : undefined
                                       }
                                     >

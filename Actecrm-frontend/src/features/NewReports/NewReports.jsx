@@ -205,8 +205,8 @@ export default function NewReports() {
   };
 
   const getSaleUsersData = async (sale_role_id) => {
-    const PreviousAndCurrentDate = getThisMonthDateRange();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getThisMonthDateRange();
+    setSelectedDates(DefaultStartDateAndEndDate);
     const payload = {
       roles: [sale_role_id],
       page: 1,
@@ -224,8 +224,8 @@ export default function NewReports() {
       setSaleDownliners(sale_downlines);
 
       fetchNewReportsSummary({
-        startDate: PreviousAndCurrentDate[0],
-        endDate: PreviousAndCurrentDate[1],
+        startDate: DefaultStartDateAndEndDate[0],
+        endDate: DefaultStartDateAndEndDate[1],
         user_ids: sale_downlines.map((su) => su.user_id),
       });
     } catch (error) {
@@ -333,11 +333,11 @@ export default function NewReports() {
   const handleRefresh = () => {
     setIsRefreshing(true);
     setIsLoading(true);
-    const PreviousAndCurrentDate = getThisMonthDateRange();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getThisMonthDateRange();
+    setSelectedDates(DefaultStartDateAndEndDate);
     fetchNewReportsSummary({
-      startDate: PreviousAndCurrentDate[0],
-      endDate: PreviousAndCurrentDate[1],
+      startDate: DefaultStartDateAndEndDate[0],
+      endDate: DefaultStartDateAndEndDate[1],
     });
   };
 

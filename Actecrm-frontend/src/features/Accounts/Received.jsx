@@ -21,10 +21,7 @@ import { FiFilter } from "react-icons/fi";
 import { DownloadOutlined } from "@ant-design/icons";
 import CommonMultiSelectField from "../Common/CommonMultiSelectField";
 import RegionBranchSummaryCard from "../Common/RegionBranchSummaryCard";
-import {
-  formatToBackendIST,
-  getPreviousYearDec26ToCurrentYearDec25,
-} from "../Common/Validation";
+import { formatToBackendIST, getTodayToToday } from "../Common/Validation";
 import {
   getAllDownlineUsers,
   updateTableColumns,
@@ -535,14 +532,13 @@ export default function Received({
   };
 
   useEffect(() => {
-    const PreviousYearDec26ToCurrentDate =
-      getPreviousYearDec26ToCurrentYearDec25();
+    const DefaultStartDateAndEndDate = getTodayToToday();
     const startDate = filterData?.startDate
       ? new Date(filterData.startDate)
-      : PreviousYearDec26ToCurrentDate[0];
+      : DefaultStartDateAndEndDate[0];
     const endDate = filterData?.endDate
       ? new Date(filterData.endDate)
-      : PreviousYearDec26ToCurrentDate[1];
+      : DefaultStartDateAndEndDate[1];
     setSelectedDates([startDate, endDate]);
     if (childUsers.length > 0 && !mounted.current) {
       mounted.current = true;
@@ -582,14 +578,13 @@ export default function Received({
       });
       setAllDownliners(downliners_ids);
       setDefaultAllDownliners(downliners_ids);
-      const PreviousYearDec26ToCurrentDate =
-        getPreviousYearDec26ToCurrentYearDec25();
+      const DefaultStartDateAndEndDate = getTodayToToday();
       const startDate = filterData?.startDate
         ? new Date(filterData.startDate)
-        : PreviousYearDec26ToCurrentDate[0];
+        : DefaultStartDateAndEndDate[0];
       const endDate = filterData?.endDate
         ? new Date(filterData.endDate)
-        : PreviousYearDec26ToCurrentDate[1];
+        : DefaultStartDateAndEndDate[1];
 
       if (is_initial_call) {
         getAccountsOverAllCounts(downliners_ids);
@@ -611,11 +606,10 @@ export default function Received({
   };
 
   const getAccountsOverAllCounts = async (downliners) => {
-    const PreviousYearDec26ToCurrentDate =
-      getPreviousYearDec26ToCurrentYearDec25();
+    const DefaultStartDateAndEndDate = getTodayToToday();
     const payload = {
-      start_date: PreviousYearDec26ToCurrentDate[0],
-      end_date: PreviousYearDec26ToCurrentDate[1],
+      start_date: DefaultStartDateAndEndDate[0],
+      end_date: DefaultStartDateAndEndDate[1],
       user_ids: downliners,
     };
     try {
@@ -948,9 +942,8 @@ export default function Received({
     setSelectedBranchId(null);
     setSubUsers(downlineUsers);
     setPaymentType("NEW");
-    const PreviousYearDec26ToCurrentDate =
-      getPreviousYearDec26ToCurrentYearDec25();
-    setSelectedDates(PreviousYearDec26ToCurrentDate);
+    const DefaultStartDateAndEndDate = getTodayToToday();
+    setSelectedDates(DefaultStartDateAndEndDate);
     getAllDownlineUsersData(loginUserId);
   };
 

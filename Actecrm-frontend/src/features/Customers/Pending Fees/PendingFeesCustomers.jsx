@@ -54,11 +54,11 @@ export default function PendingFeesCustomers() {
       const downliners_ids = downliners.map((u) => {
         return u.user_id;
       });
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       getPendingCustomersCountData(
-        PreviousAndCurrentDate[0],
-        PreviousAndCurrentDate[1],
-        downliners_ids
+        DefaultStartDateAndEndDate[0],
+        DefaultStartDateAndEndDate[1],
+        downliners_ids,
       );
     } catch (error) {
       console.log("all downlines error", error);
@@ -68,7 +68,7 @@ export default function PendingFeesCustomers() {
   const getPendingCustomersCountData = async (
     startdate,
     enddate,
-    downliners
+    downliners,
   ) => {
     const payload = {
       from_date: startdate,

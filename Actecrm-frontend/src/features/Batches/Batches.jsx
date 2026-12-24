@@ -119,15 +119,15 @@ export default function Batches({ mainType }) {
   };
 
   useEffect(() => {
-    const PreviousAndCurrentDate = getPreviousYearDec26ToCurrentYearDec25();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getPreviousYearDec26ToCurrentYearDec25();
+    setSelectedDates(DefaultStartDateAndEndDate);
     fetchBatchesData({
       trainerId: null,
       searchvalue: "",
       regionId: null,
       branchId: null,
-      startDate: PreviousAndCurrentDate[0],
-      endDate: PreviousAndCurrentDate[1],
+      startDate: DefaultStartDateAndEndDate[0],
+      endDate: DefaultStartDateAndEndDate[1],
     });
   }, []);
 
@@ -419,8 +419,8 @@ export default function Batches({ mainType }) {
   };
 
   const handleRefresh = () => {
-    const PreviousAndCurrentDate = getPreviousYearDec26ToCurrentYearDec25();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getPreviousYearDec26ToCurrentYearDec25();
+    setSelectedDates(DefaultStartDateAndEndDate);
     setSelectedTrainerId(null);
     setSelectedTrainerObject(null);
     setTrainerSearchText("");
@@ -433,8 +433,8 @@ export default function Batches({ mainType }) {
       searchvalue: "",
       regionId: null,
       branchId: null,
-      startDate: PreviousAndCurrentDate[0],
-      endDate: PreviousAndCurrentDate[1],
+      startDate: DefaultStartDateAndEndDate[0],
+      endDate: DefaultStartDateAndEndDate[1],
     });
   };
 

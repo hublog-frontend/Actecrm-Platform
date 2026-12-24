@@ -513,15 +513,15 @@ export default function PaymentReport() {
     if (childUsers.length > 0 && !mounted.current) {
       mounted.current = true;
       setSubUsers(downlineUsers);
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-      setSelectedDates(PreviousAndCurrentDate);
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
+      setSelectedDates(DefaultStartDateAndEndDate);
 
       const getLoginUserDetails = localStorage.getItem("loginUserDetails");
       const convertAsJson = JSON.parse(getLoginUserDetails);
       setLoginUserId(convertAsJson?.user_id);
       getPaymentReportData(
-        PreviousAndCurrentDate[0],
-        PreviousAndCurrentDate[1],
+        DefaultStartDateAndEndDate[0],
+        DefaultStartDateAndEndDate[1],
         "Region",
       );
     }
@@ -617,16 +617,16 @@ export default function PaymentReport() {
   };
 
   const handleRefresh = () => {
-    const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
+    setSelectedDates(DefaultStartDateAndEndDate);
     setTypeId("Region");
     setPagination({
       page: 1,
       limit: 100,
     });
     getPaymentReportData(
-      PreviousAndCurrentDate[0],
-      PreviousAndCurrentDate[1],
+      DefaultStartDateAndEndDate[0],
+      DefaultStartDateAndEndDate[1],
       "Region",
     );
   };

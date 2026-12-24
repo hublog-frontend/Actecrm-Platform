@@ -199,16 +199,16 @@ export default function Dashboard() {
       setUserWiseStartDate(startDate);
       setUserWiseEndDate(endDate);
 
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-      setScoreBoardSelectedDates(PreviousAndCurrentDate);
-      setSaleDetailsSelectedDates(PreviousAndCurrentDate);
-      setPerformingSelectedDates(PreviousAndCurrentDate);
-      setFollowupActionsSelectedDates(PreviousAndCurrentDate);
-      setPostSaleSelectedDates(PreviousAndCurrentDate);
-      setUserWiseLeadsDates(PreviousAndCurrentDate);
-      setBranchWiseDates(PreviousAndCurrentDate);
-      setSitesDates(PreviousAndCurrentDate);
-      setRegionWiseDates(PreviousAndCurrentDate);
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
+      setScoreBoardSelectedDates(DefaultStartDateAndEndDate);
+      setSaleDetailsSelectedDates(DefaultStartDateAndEndDate);
+      setPerformingSelectedDates(DefaultStartDateAndEndDate);
+      setFollowupActionsSelectedDates(DefaultStartDateAndEndDate);
+      setPostSaleSelectedDates(DefaultStartDateAndEndDate);
+      setUserWiseLeadsDates(DefaultStartDateAndEndDate);
+      setBranchWiseDates(DefaultStartDateAndEndDate);
+      setSitesDates(DefaultStartDateAndEndDate);
+      setRegionWiseDates(DefaultStartDateAndEndDate);
       console.log("downlineUserssssssssssss", downlineUsers);
 
       setSubUsers(downlineUsers);
@@ -237,7 +237,7 @@ export default function Dashboard() {
   const getDashboardDatesData = async (downliners, isRefresh) => {
     const getLoginUserDetails = localStorage.getItem("loginUserDetails");
     const convertAsJson = JSON.parse(getLoginUserDetails);
-    const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+    const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
     try {
       const response = await getDashboardDates(convertAsJson?.user_id);
       console.log("dashboard dates response", response);
@@ -247,8 +247,8 @@ export default function Dashboard() {
       if (permissions.includes("Score Board")) {
         getScoreBoardData(
           alldashboard_cardsdates,
-          PreviousAndCurrentDate[0],
-          PreviousAndCurrentDate[1],
+          DefaultStartDateAndEndDate[0],
+          DefaultStartDateAndEndDate[1],
           downliners,
           null,
           null,
@@ -258,8 +258,8 @@ export default function Dashboard() {
       } else {
         getSaleDetailsData(
           alldashboard_cardsdates,
-          PreviousAndCurrentDate[0],
-          PreviousAndCurrentDate[1],
+          DefaultStartDateAndEndDate[0],
+          DefaultStartDateAndEndDate[1],
           downliners,
           null,
           null,
@@ -352,12 +352,12 @@ export default function Dashboard() {
       console.log("scoreboard error", error);
     } finally {
       setScoreBoardLoader(false);
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       if (call_api == true) {
         getSaleDetailsData(
           dashboard_dates,
-          PreviousAndCurrentDate[0],
-          PreviousAndCurrentDate[1],
+          DefaultStartDateAndEndDate[0],
+          DefaultStartDateAndEndDate[1],
           downliners,
           region_id,
           selected_user_id,
@@ -379,11 +379,11 @@ export default function Dashboard() {
     isRefresh,
   ) => {
     if (!permissions.includes("Sale Performance")) {
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       getPostSalePerformance(
         dashboard_dates,
-        PreviousAndCurrentDate[0],
-        PreviousAndCurrentDate[1],
+        DefaultStartDateAndEndDate[0],
+        DefaultStartDateAndEndDate[1],
         downliners,
         region_id,
         selected_user_id,
@@ -457,12 +457,12 @@ export default function Dashboard() {
       console.log("sale details error", error);
     } finally {
       setSaleDetailsLoader(false);
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       if (call_api == true) {
         getPostSalePerformance(
           dashboard_dates,
-          PreviousAndCurrentDate[0],
-          PreviousAndCurrentDate[1],
+          DefaultStartDateAndEndDate[0],
+          DefaultStartDateAndEndDate[1],
           downliners,
           region_id,
           selected_user_id,
@@ -484,11 +484,11 @@ export default function Dashboard() {
     isRefresh,
   ) => {
     if (!permissions.includes("Post Sale Performance")) {
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       getUserWiseLeadCountsData(
         dashboard_dates,
-        PreviousAndCurrentDate[0],
-        PreviousAndCurrentDate[1],
+        DefaultStartDateAndEndDate[0],
+        DefaultStartDateAndEndDate[1],
         downliners,
         region_id,
         selected_user_id,
@@ -597,12 +597,12 @@ export default function Dashboard() {
       console.log("post sale error", error);
     } finally {
       setPostSaleLoader(false);
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       if (call_api === true) {
         getUserWiseLeadCountsData(
           dashboard_dates,
-          PreviousAndCurrentDate[0],
-          PreviousAndCurrentDate[1],
+          DefaultStartDateAndEndDate[0],
+          DefaultStartDateAndEndDate[1],
           downliners,
           region_id,
           selected_user_id,
@@ -817,11 +817,11 @@ export default function Dashboard() {
     isRefresh,
   ) => {
     if (!permissions.includes("User-Wise Sales Analysis")) {
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       getBranchWisePerformanceData(
         dashboard_dates,
-        PreviousAndCurrentDate[0],
-        PreviousAndCurrentDate[1],
+        DefaultStartDateAndEndDate[0],
+        DefaultStartDateAndEndDate[1],
         downliners,
         region_id,
         selected_user_id,
@@ -887,12 +887,12 @@ export default function Dashboard() {
       console.log("userwise error", error);
     } finally {
       setUserWiseLoader(false);
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       if (call_api == true) {
         getBranchWisePerformanceData(
           dashboard_dates,
-          PreviousAndCurrentDate[0],
-          PreviousAndCurrentDate[1],
+          DefaultStartDateAndEndDate[0],
+          DefaultStartDateAndEndDate[1],
           downliners,
           region_id,
           selected_user_id,
@@ -918,11 +918,11 @@ export default function Dashboard() {
     isRefresh,
   ) => {
     if (!permissions.includes("Branch-Wise Performance")) {
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       getRegionWisePerformanceData(
         dashboard_dates,
-        PreviousAndCurrentDate[0],
-        PreviousAndCurrentDate[1],
+        DefaultStartDateAndEndDate[0],
+        DefaultStartDateAndEndDate[1],
         downliners,
         region_id,
         selected_user_id,
@@ -1050,12 +1050,12 @@ export default function Dashboard() {
       setBranchWiseTotalFollowUp([]);
     } finally {
       setBranchWiseLoader(false);
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       if (call_api == true) {
         getRegionWisePerformanceData(
           dashboard_dates,
-          PreviousAndCurrentDate[0],
-          PreviousAndCurrentDate[1],
+          DefaultStartDateAndEndDate[0],
+          DefaultStartDateAndEndDate[1],
           downliners,
           region_id,
           selected_user_id,
@@ -1078,11 +1078,11 @@ export default function Dashboard() {
     type,
   ) => {
     if (!permissions.includes("Region-Wise Performance")) {
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       getTopPerformanceData(
         dashboard_dates,
-        PreviousAndCurrentDate[0],
-        PreviousAndCurrentDate[1],
+        DefaultStartDateAndEndDate[0],
+        DefaultStartDateAndEndDate[1],
         downliners,
         region_id,
         selected_user_id,
@@ -1211,12 +1211,12 @@ export default function Dashboard() {
       setRegionWiseTotalFollowUp([]);
     } finally {
       setRegionWiseLoader(false);
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       if (call_api == true) {
         getTopPerformanceData(
           dashboard_dates,
-          PreviousAndCurrentDate[0],
-          PreviousAndCurrentDate[1],
+          DefaultStartDateAndEndDate[0],
+          DefaultStartDateAndEndDate[1],
           downliners,
           region_id,
           selected_user_id,
@@ -1238,8 +1238,8 @@ export default function Dashboard() {
     if (!permissions.includes("Top Performing Channels")) {
       getFollowUpActionData(
         dashboard_dates,
-        PreviousAndCurrentDate[0],
-        PreviousAndCurrentDate[1],
+        DefaultStartDateAndEndDate[0],
+        DefaultStartDateAndEndDate[1],
         downliners,
         region_id,
         selected_user_id,
@@ -1307,12 +1307,12 @@ export default function Dashboard() {
       console.log("scoreboard error", error);
     } finally {
       setPerformanceLoader(false);
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       if (call_api == true) {
         getFollowUpActionData(
           dashboard_dates,
-          PreviousAndCurrentDate[0],
-          PreviousAndCurrentDate[1],
+          DefaultStartDateAndEndDate[0],
+          DefaultStartDateAndEndDate[1],
           downliners,
           region_id,
           selected_user_id,
@@ -1410,12 +1410,12 @@ export default function Dashboard() {
       console.log("scoreboard error", error);
     } finally {
       setFollowupActionsLoader(false);
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       if (call_api == true) {
         getSiteDashboardData(
           dashboard_dates,
-          PreviousAndCurrentDate[0],
-          PreviousAndCurrentDate[1],
+          DefaultStartDateAndEndDate[0],
+          DefaultStartDateAndEndDate[1],
         );
       }
     }
@@ -1491,7 +1491,7 @@ export default function Dashboard() {
   const handleSelectRegionId = (e) => {
     const regionId = e.target.value == "All" ? null : e.target.value;
     setSelectedRegionId(regionId ? regionId : "All");
-    const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+    const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
 
     let filteredDownliners = defaultSubUsers;
 
@@ -1530,8 +1530,8 @@ export default function Dashboard() {
     if (permissions.includes("Score Board")) {
       getScoreBoardData(
         allDashboardCardsDates,
-        PreviousAndCurrentDate[0],
-        PreviousAndCurrentDate[1],
+        DefaultStartDateAndEndDate[0],
+        DefaultStartDateAndEndDate[1],
         allDownliners,
         regionId,
         null,
@@ -1540,8 +1540,8 @@ export default function Dashboard() {
     } else {
       getSaleDetailsData(
         allDashboardCardsDates,
-        PreviousAndCurrentDate[0],
-        PreviousAndCurrentDate[1],
+        DefaultStartDateAndEndDate[0],
+        DefaultStartDateAndEndDate[1],
         allDownliners,
         regionId,
         null,
@@ -1574,7 +1574,7 @@ export default function Dashboard() {
         return u.user_id;
       });
       setAllDownliners(downliners_ids);
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       setScoreBoardLoader(true);
       setSaleDetailsLoader(true);
       setUserWiseLeadsLoader(true);
@@ -1590,8 +1590,8 @@ export default function Dashboard() {
       if (permissions.includes("Score Board")) {
         getScoreBoardData(
           allDashboardCardsDates,
-          PreviousAndCurrentDate[0],
-          PreviousAndCurrentDate[1],
+          DefaultStartDateAndEndDate[0],
+          DefaultStartDateAndEndDate[1],
           downliners_ids,
           selectedRegionId,
           value,
@@ -1600,8 +1600,8 @@ export default function Dashboard() {
       } else {
         getSaleDetailsData(
           allDashboardCardsDates,
-          PreviousAndCurrentDate[0],
-          PreviousAndCurrentDate[1],
+          DefaultStartDateAndEndDate[0],
+          DefaultStartDateAndEndDate[1],
           downliners_ids,
           selectedRegionId,
           value,
@@ -1675,21 +1675,21 @@ export default function Dashboard() {
   };
 
   const handleRefresh = () => {
-    const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-    setScoreBoardSelectedDates(PreviousAndCurrentDate);
-    setSaleDetailsSelectedDates(PreviousAndCurrentDate);
-    setPerformingSelectedDates(PreviousAndCurrentDate);
-    setFollowupActionsSelectedDates(PreviousAndCurrentDate);
-    setPostSaleSelectedDates(PreviousAndCurrentDate);
-    setUserWiseLeadsDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
+    setScoreBoardSelectedDates(DefaultStartDateAndEndDate);
+    setSaleDetailsSelectedDates(DefaultStartDateAndEndDate);
+    setPerformingSelectedDates(DefaultStartDateAndEndDate);
+    setFollowupActionsSelectedDates(DefaultStartDateAndEndDate);
+    setPostSaleSelectedDates(DefaultStartDateAndEndDate);
+    setUserWiseLeadsDates(DefaultStartDateAndEndDate);
 
     setUserWiseLeadsType(1);
     setUserWiseType(1);
-    setBranchWiseDates(PreviousAndCurrentDate);
-    setSitesDates(PreviousAndCurrentDate);
+    setBranchWiseDates(DefaultStartDateAndEndDate);
+    setSitesDates(DefaultStartDateAndEndDate);
     setBranchWiseRegionId(1);
     setBranchWiseTypeId("Leads");
-    setRegionWiseDates(PreviousAndCurrentDate);
+    setRegionWiseDates(DefaultStartDateAndEndDate);
     setRegionWiseType("Leads");
     setRegionWiseConversion([]);
     setRegionWiseJoingingsCount([]);

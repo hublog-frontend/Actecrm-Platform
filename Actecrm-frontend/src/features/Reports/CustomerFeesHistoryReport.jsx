@@ -614,12 +614,12 @@ export default function CustomerFeesHistoryReport() {
   ];
 
   useEffect(() => {
-    const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-    setSelectedDates(PreviousAndCurrentDate);
-    setStartDateAndEndDate(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
+    setSelectedDates(DefaultStartDateAndEndDate);
+    setStartDateAndEndDate(DefaultStartDateAndEndDate);
     getCustomerFeesHistoryData(
-      PreviousAndCurrentDate[0],
-      PreviousAndCurrentDate[1],
+      DefaultStartDateAndEndDate[0],
+      DefaultStartDateAndEndDate[1],
       null,
       "",
     );
@@ -722,14 +722,14 @@ export default function CustomerFeesHistoryReport() {
   const handleRefresh = () => {
     setSearchValue("");
     setFilterType(1);
-    const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
+    setSelectedDates(DefaultStartDateAndEndDate);
     setPagination({
       page: 1,
     });
     getCustomerFeesHistoryData(
-      PreviousAndCurrentDate[0],
-      PreviousAndCurrentDate[1],
+      DefaultStartDateAndEndDate[0],
+      DefaultStartDateAndEndDate[1],
       null,
       "",
     );

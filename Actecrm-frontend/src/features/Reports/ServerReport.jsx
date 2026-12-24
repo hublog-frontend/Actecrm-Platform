@@ -72,14 +72,14 @@ export default function ServerReport() {
   ];
 
   useEffect(() => {
-    const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
+    setSelectedDates(DefaultStartDateAndEndDate);
 
     const getLoginUserDetails = localStorage.getItem("loginUserDetails");
     const convertAsJson = JSON.parse(getLoginUserDetails);
     getServerReportData(
-      PreviousAndCurrentDate[0],
-      PreviousAndCurrentDate[1],
+      DefaultStartDateAndEndDate[0],
+      DefaultStartDateAndEndDate[1],
       null,
     );
   }, []);
@@ -111,16 +111,16 @@ export default function ServerReport() {
   };
 
   const handleRefresh = () => {
-    const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
+    setSelectedDates(DefaultStartDateAndEndDate);
     setTypeId("Server");
     setPagination({
       page: 1,
       limit: 100,
     });
     getServerReportData(
-      PreviousAndCurrentDate[0],
-      PreviousAndCurrentDate[1],
+      DefaultStartDateAndEndDate[0],
+      DefaultStartDateAndEndDate[1],
       null,
     );
   };

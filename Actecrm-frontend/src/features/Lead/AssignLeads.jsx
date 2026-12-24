@@ -9,6 +9,7 @@ import {
   Modal,
   Drawer,
   Checkbox,
+  Grid,
 } from "antd";
 import { IoIosClose } from "react-icons/io";
 import { CiSearch } from "react-icons/ci";
@@ -17,6 +18,7 @@ import { FaRegEye, FaUserCheck } from "react-icons/fa";
 import { LoadingOutlined } from "@ant-design/icons";
 import { DownloadOutlined } from "@ant-design/icons";
 import CommonOutlinedInput from "../Common/CommonOutlinedInput";
+import RegionBranchSummaryCard from "../Common/RegionBranchSummaryCard";
 import CommonDnd from "../Common/CommonDnd";
 import { GiCardPickup } from "react-icons/gi";
 import { PiShareFatBold } from "react-icons/pi";
@@ -79,6 +81,12 @@ export default function AssignLeads({
   const [searchValue, setSearchValue] = useState("");
   const [selectedBucket, setSelectedBucket] = useState("All Shared");
   const [freshSourceFilter, setFreshSourceFilter] = useState("all");
+  const screens = Grid.useBreakpoint();
+  const isLargeScreen = Boolean(screens.lg);
+  const isVeryLargeScreen = Boolean(screens.xxl);
+  const [regionAndBranchWiseCounts, setRegionAndBranchWiseCounts] = useState(
+    [],
+  );
   const [selectedRegion, setSelectedRegion] = useState(null);
   const [selectedBranchId, setSelectedBranchId] = useState(null);
   const [branchFilterOptions, setBranchFilterOptions] = useState([]);
@@ -826,10 +834,10 @@ export default function AssignLeads({
 
   useEffect(() => {
     if (permissions.length >= 1) {
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       setSelectedDates([
-        filterValuesFromRedux.start_date || PreviousAndCurrentDate[0],
-        filterValuesFromRedux.end_date || PreviousAndCurrentDate[1],
+        filterValuesFromRedux.start_date || DefaultStartDateAndEndDate[0],
+        filterValuesFromRedux.end_date || DefaultStartDateAndEndDate[1],
       ]);
       setSearchValue(filterValuesFromRedux.searchValue);
       setPagination({
@@ -870,17 +878,17 @@ export default function AssignLeads({
   };
 
   const fetchAllManualAssignLeadsData = (overrides = {}) => {
-    const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+    const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
     getManualAssignLeadsData(
       overrides.searchvalue !== undefined
         ? overrides.searchvalue
         : filterValuesFromRedux.searchValue,
       overrides.startDate !== undefined
         ? overrides.startDate
-        : filterValuesFromRedux.start_date || PreviousAndCurrentDate[0],
+        : filterValuesFromRedux.start_date || DefaultStartDateAndEndDate[0],
       overrides.endDate !== undefined
         ? overrides.endDate
-        : filterValuesFromRedux.end_date || PreviousAndCurrentDate[1],
+        : filterValuesFromRedux.end_date || DefaultStartDateAndEndDate[1],
       overrides.downliners !== undefined ? overrides.downliners : allDownliners,
       overrides.pageNumber !== undefined
         ? overrides.pageNumber
@@ -960,7 +968,22 @@ export default function AssignLeads({
       ...(!permissions.includes("View All Assigned Leads")
         ? { user_ids: downliners }
         : {}),
-      ...(regionParam ? { region: regionParam } : {}),
+      ...(permissions.length > 0 &&
+      !permissions.includes("View Datas Across All Regions")
+        ? {
+            region: (
+              JSON.parse(localStorage.getItem("loginUserDetails") || "{}")
+                ?.user_id || ""
+            ).startsWith("CHN")
+              ? 1
+              : (
+                    JSON.parse(localStorage.getItem("loginUserDetails") || "{}")
+                      ?.user_id || ""
+                  ).startsWith("BNG")
+                ? 2
+                : 3,
+          }
+        : regionParam && { region: regionParam }),
       ...(branchParam ? { branch: branchParam } : {}),
       ...(bucketName ? { bucket: bucketName } : {}),
       ...((bucketName === "All Shared" || bucketName === "Assigned") &&
@@ -996,6 +1019,7 @@ export default function AssignLeads({
         lead_master,
       });
       setLeadData(data);
+      setRegionAndBranchWiseCounts(response?.data?.data?.branch_counts || []);
       setAssignLeadCount(all_shared);
       if (setAssignedPendingCount) {
         setAssignedPendingCount(overall_pending_count);
@@ -1014,6 +1038,7 @@ export default function AssignLeads({
       );
     } catch (error) {
       setLeadData([]);
+      setRegionAndBranchWiseCounts([]);
       console.log("get manual assign leads error", error);
     } finally {
       setTimeout(() => {
@@ -1071,14 +1096,14 @@ export default function AssignLeads({
       CommonMessage("success", "Lead acknowledged successfully");
       setIsOpenAcknowledgeModal(false);
       setAcknowledgeLeadItem(null);
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       fetchAllManualAssignLeadsData({
         startDate: selectedDates[0]
           ? selectedDates[0]
-          : PreviousAndCurrentDate[0],
+          : DefaultStartDateAndEndDate[0],
         endDate: selectedDates[1]
           ? selectedDates[1]
-          : PreviousAndCurrentDate[1],
+          : DefaultStartDateAndEndDate[1],
       });
       if (refreshLeads) {
         refreshLeads();
@@ -1528,23 +1553,26 @@ export default function AssignLeads({
 
   return (
     <div>
-      <Row align="middle">
+      <Row gutter={[12, 10]} justify="space-between" align="middle">
         <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={
-            permissions.includes("Region-Wise Filtering") &&
-            permissions.includes("Branch-Wise Filtering")
-              ? 18
-              : permissions.includes("Branch-Wise Filtering")
-                ? 15
-                : 11
-          }
+          flex={isLargeScreen ? "1 1 0%" : "0 0 100%"}
+          style={{ minWidth: 0 }}
         >
-          <Row gutter={[12, 10]}>
-            <Col flex="1 1 0%">
-              <div className="overallduecustomers_filterContainer">
+          <Row gutter={[10, 10]} align="middle" wrap={!isLargeScreen}>
+            <Col
+              flex={
+                isLargeScreen
+                  ? isVeryLargeScreen
+                    ? "0 1 250px"
+                    : "0 1 210px"
+                  : "1 1 180px"
+              }
+              style={{ minWidth: "140px" }}
+            >
+              <div
+                className="overallduecustomers_filterContainer"
+                style={{ marginBottom: "0px" }}
+              >
                 <CommonOutlinedInput
                   label={"Search..."}
                   width="100%"
@@ -1588,59 +1616,7 @@ export default function AssignLeads({
                 />
               </div>
             </Col>
-            {permissions.includes("Region-Wise Filtering") && (
-              <Col flex="0.8 1 0%">
-                <CommonSelectField
-                  height="33px"
-                  label="Select Region"
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={regionOptions}
-                  value={selectedRegion}
-                  disableClearable={false}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setSelectedRegion(value);
-                    setSelectedBranchId(null);
-                    setPagination((prev) => ({ ...prev, page: 1 }));
-                    if (value) {
-                      getBranchesFilterData(value);
-                    } else {
-                      setBranchFilterOptions([]);
-                    }
-                    fetchAllManualAssignLeadsData({
-                      pageNumber: 1,
-                      regionParam: value,
-                      branchParam: null,
-                    });
-                  }}
-                />
-              </Col>
-            )}
-            {permissions.includes("Branch-Wise Filtering") && (
-              <Col flex="0.8 1 0%">
-                <CommonSelectField
-                  height="33px"
-                  label="Select Branch"
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={branchFilterOptions}
-                  value={selectedBranchId}
-                  disableClearable={false}
-                  disabled={!selectedRegion || selectedRegion == 3}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setSelectedBranchId(value);
-                    setPagination((prev) => ({ ...prev, page: 1 }));
-                    fetchAllManualAssignLeadsData({
-                      pageNumber: 1,
-                      branchParam: value,
-                    });
-                  }}
-                />
-              </Col>
-            )}
-            <Col flex="1.4 1 0%">
+            <Col flex={isVeryLargeScreen ? "0 1 330px" : "0 1 280px"}>
               <CommonMuiCustomDatePicker
                 width={"100%"}
                 value={selectedDates}
@@ -1667,17 +1643,12 @@ export default function AssignLeads({
           </Row>
         </Col>
         <Col
-          xs={24}
-          sm={24}
-          md={24}
-          lg={
-            permissions.includes("Region-Wise Filtering") &&
-            permissions.includes("Branch-Wise Filtering")
-              ? 6
-              : permissions.includes("Branch-Wise Filtering")
-                ? 9
-                : 13
-          }
+          flex={isLargeScreen ? "none" : "0 0 100%"}
+          style={{
+            display: "flex",
+            justifyContent: "flex-end",
+            alignItems: "center",
+          }}
         >
           <div
             className="livelead_junkbutton_container"
@@ -1746,6 +1717,44 @@ export default function AssignLeads({
           </div>
         </Col>
       </Row>
+
+      <RegionBranchSummaryCard
+        permissions={permissions}
+        regionAndBranchWiseCounts={regionAndBranchWiseCounts}
+        selectedRegionId={selectedRegion}
+        selectedBranchId={selectedBranchId}
+        style={{ marginTop: "14px", marginBottom: "6px" }}
+        onSelectRegion={(nextRegion) => {
+          setSelectedRegion(nextRegion);
+          setSelectedBranchId(null);
+          setPagination((prev) => ({ ...prev, page: 1 }));
+          getBranchesFilterData(nextRegion);
+          fetchAllManualAssignLeadsData({
+            pageNumber: 1,
+            regionParam: nextRegion,
+            branchParam: null,
+          });
+        }}
+        onSelectBranch={(nextBranch) => {
+          setSelectedBranchId(nextBranch);
+          setPagination((prev) => ({ ...prev, page: 1 }));
+          fetchAllManualAssignLeadsData({
+            pageNumber: 1,
+            branchParam: nextBranch,
+          });
+        }}
+        onClearFilter={() => {
+          setSelectedRegion(null);
+          setSelectedBranchId(null);
+          setBranchFilterOptions([]);
+          setPagination((prev) => ({ ...prev, page: 1 }));
+          fetchAllManualAssignLeadsData({
+            pageNumber: 1,
+            regionParam: null,
+            branchParam: null,
+          });
+        }}
+      />
 
       <div
         style={{

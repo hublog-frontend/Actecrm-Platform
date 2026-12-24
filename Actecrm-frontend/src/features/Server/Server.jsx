@@ -30,8 +30,7 @@ import CommonMuiCustomDatePicker from "../Common/CommonMuiCustomDatePicker";
 import {
   addressValidator,
   formatToBackendIST,
-  getCurrentandPreviousweekDate,
-  getPreviousYearDec26ToCurrentYearDec25,
+  getTodayToToday,
   selectValidator,
 } from "../Common/Validation";
 import {
@@ -977,10 +976,10 @@ export default function Server() {
     if (permissions.length > 0 && !mounted.current) {
       mounted.current = true;
       setSubUsers(downlineUsers);
-      const PreviousAndCurrentDate = getPreviousYearDec26ToCurrentYearDec25();
-      setSelectedDates(PreviousAndCurrentDate);
-      const RaisedPreviousAndCurrentDate = getCurrentandPreviousweekDate();
-      setRaisedDates(RaisedPreviousAndCurrentDate);
+      const DefaultStartDateAndEndDate = getTodayToToday();
+      setSelectedDates(DefaultStartDateAndEndDate);
+      const RaisedDefaultStartDateAndEndDate = getTodayToToday();
+      setRaisedDates(RaisedDefaultStartDateAndEndDate);
       const getLoginUserDetails = localStorage.getItem("loginUserDetails");
       const convertAsJson = JSON.parse(getLoginUserDetails);
       setLoginUserId(convertAsJson?.user_id);
@@ -1046,14 +1045,14 @@ export default function Server() {
   };
 
   const rerunServerFilters = (stateData, downliners) => {
-    const PreviousAndCurrentDate = getPreviousYearDec26ToCurrentYearDec25();
+    const DefaultStartDateAndEndDate = getTodayToToday();
 
     const receivedSearchValueFromNotification = stateData?.searchValue || null;
     const receivedStatusValueFromNotification = stateData?.status || "";
     const receivedStartDateFromNotification =
-      stateData?.startDate || PreviousAndCurrentDate[0];
+      stateData?.startDate || DefaultStartDateAndEndDate[0];
     const receivedEndDateFromNotification =
-      stateData?.endDate || PreviousAndCurrentDate[1];
+      stateData?.endDate || DefaultStartDateAndEndDate[1];
 
     if (receivedSearchValueFromNotification) {
       setSearchValue(receivedSearchValueFromNotification);
@@ -1071,7 +1070,7 @@ export default function Server() {
         receivedEndDateFromNotification,
       ]);
     } else {
-      setSelectedDates(PreviousAndCurrentDate);
+      setSelectedDates(DefaultStartDateAndEndDate);
     }
     fetchServerRequestsData({
       startDate: receivedStartDateFromNotification,
@@ -1619,7 +1618,7 @@ export default function Server() {
   };
 
   const handleRefresh = () => {
-    const PreviousAndCurrentDate = getPreviousYearDec26ToCurrentYearDec25();
+    const DefaultStartDateAndEndDate = getTodayToToday();
     setSearchValue("");
     setSelectedUserId([]);
     prevSelectedUserIdRef.current = "[]";
@@ -1628,7 +1627,7 @@ export default function Server() {
     setSelectedBranchId(null);
     setSubUsers(downlineUsers);
     setDateFilterType("");
-    setSelectedDates(PreviousAndCurrentDate);
+    setSelectedDates(DefaultStartDateAndEndDate);
     setStatus("");
     setPagination({
       page: 1,
@@ -1998,7 +1997,7 @@ export default function Server() {
 
       <div
         style={{
-          marginTop: "20px",
+          marginTop: "12px",
         }}
       >
         <CommonTable

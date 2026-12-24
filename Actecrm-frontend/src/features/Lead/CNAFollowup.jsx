@@ -170,8 +170,8 @@ export default function CNAFollowup({ refreshLeadFollowUp, refreshLeads }) {
               text == "High"
                 ? "leadmanager_leadstatus_high_container"
                 : text == "Medium"
-                ? "leadmanager_leadstatus_medium_container"
-                : "leadmanager_leadstatus_low_container"
+                  ? "leadmanager_leadstatus_medium_container"
+                  : "leadmanager_leadstatus_low_container"
             }
           >
             <p>{text}</p>
@@ -221,8 +221,8 @@ export default function CNAFollowup({ refreshLeadFollowUp, refreshLeads }) {
   ];
 
   useEffect(() => {
-    const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
+    setSelectedDates(DefaultStartDateAndEndDate);
     const getLoginUserDetails = localStorage.getItem("loginUserDetails");
     const convertAsJson = JSON.parse(getLoginUserDetails);
 
@@ -243,15 +243,15 @@ export default function CNAFollowup({ refreshLeadFollowUp, refreshLeads }) {
         return u.user_id;
       });
       setAllDownliners(downliners_ids);
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       getFollowupData(
         null,
-        PreviousAndCurrentDate[0],
-        PreviousAndCurrentDate[1],
+        DefaultStartDateAndEndDate[0],
+        DefaultStartDateAndEndDate[1],
         false,
         downliners_ids,
         1,
-        10
+        10,
       );
     } catch (error) {
       console.log("all downlines error", error);
@@ -265,19 +265,19 @@ export default function CNAFollowup({ refreshLeadFollowUp, refreshLeads }) {
     updateStatus,
     downliners,
     pageNumber,
-    limit
+    limit,
   ) => {
     setLoading(true);
     const payload = {
       ...(searchvalue && filterType == 1
         ? { phone: searchvalue }
         : searchvalue && filterType == 2
-        ? { name: searchvalue }
-        : searchvalue && filterType == 3
-        ? { email: searchvalue }
-        : searchvalue && filterType == 4
-        ? { course: searchvalue }
-        : {}),
+          ? { name: searchvalue }
+          : searchvalue && filterType == 3
+            ? { email: searchvalue }
+            : searchvalue && filterType == 4
+              ? { course: searchvalue }
+              : {}),
       from_date: startDate,
       to_date: endDate,
       user_ids: downliners,
@@ -344,7 +344,7 @@ export default function CNAFollowup({ refreshLeadFollowUp, refreshLeads }) {
       false,
       allDownliners,
       page,
-      limit
+      limit,
     );
   };
 
@@ -362,7 +362,7 @@ export default function CNAFollowup({ refreshLeadFollowUp, refreshLeads }) {
         false,
         allDownliners,
         1,
-        pagination.limit
+        pagination.limit,
       );
     }, 300);
   };
@@ -388,7 +388,7 @@ export default function CNAFollowup({ refreshLeadFollowUp, refreshLeads }) {
         false,
         downliners_ids,
         1,
-        10
+        10,
       );
     } catch (error) {
       console.log("all downlines error", error);
@@ -411,7 +411,7 @@ export default function CNAFollowup({ refreshLeadFollowUp, refreshLeads }) {
       updateDetailsByIndex(currentIndex - 1);
       setTimeout(() => {
         const container = document.getElementById(
-          "leadfollowup_leaddetails_heading"
+          "leadfollowup_leaddetails_heading",
         );
         container.scrollIntoView({ behavior: "smooth" });
       }, 100);
@@ -423,7 +423,7 @@ export default function CNAFollowup({ refreshLeadFollowUp, refreshLeads }) {
       updateDetailsByIndex(currentIndex + 1);
       setTimeout(() => {
         const container = document.getElementById(
-          "leadfollowup_leaddetails_heading"
+          "leadfollowup_leaddetails_heading",
         );
         container.scrollIntoView({ behavior: "smooth" });
       }, 100);
@@ -473,7 +473,7 @@ export default function CNAFollowup({ refreshLeadFollowUp, refreshLeads }) {
           true,
           allDownliners,
           1,
-          pagination.limit
+          pagination.limit,
         );
         refreshLeadFollowUp();
         refreshLeads();
@@ -491,7 +491,7 @@ export default function CNAFollowup({ refreshLeadFollowUp, refreshLeads }) {
       CommonMessage(
         "error",
         error?.response?.data?.message ||
-          "Something went wrong. Try again later"
+          "Something went wrong. Try again later",
       );
     }
   };
@@ -524,12 +524,12 @@ export default function CNAFollowup({ refreshLeadFollowUp, refreshLeads }) {
                     filterType == 1
                       ? "Search By Mobile"
                       : filterType == 2
-                      ? "Search By Name"
-                      : filterType == 3
-                      ? "Search by Email"
-                      : filterType == 4
-                      ? "Search by Course"
-                      : ""
+                        ? "Search By Name"
+                        : filterType == 3
+                          ? "Search by Email"
+                          : filterType == 4
+                            ? "Search by Course"
+                            : ""
                   }
                   width="100%"
                   height="33px"
@@ -550,7 +550,7 @@ export default function CNAFollowup({ refreshLeadFollowUp, refreshLeads }) {
                             false,
                             allDownliners,
                             1,
-                            pagination.limit
+                            pagination.limit,
                           );
                         }}
                       >
@@ -600,7 +600,7 @@ export default function CNAFollowup({ refreshLeadFollowUp, refreshLeads }) {
                                 false,
                                 allDownliners,
                                 1,
-                                pagination.limit
+                                pagination.limit,
                               );
                             }
                           }}
@@ -665,7 +665,7 @@ export default function CNAFollowup({ refreshLeadFollowUp, refreshLeads }) {
                     false,
                     allDownliners,
                     1,
-                    pagination.limit
+                    pagination.limit,
                   );
                 }}
               />
@@ -679,7 +679,7 @@ export default function CNAFollowup({ refreshLeadFollowUp, refreshLeads }) {
           scroll={{
             x: nonChangeColumns.reduce(
               (total, col) => total + (col.width || 150),
-              0
+              0,
             ),
           }}
           columns={nonChangeColumns}
@@ -799,7 +799,7 @@ export default function CNAFollowup({ refreshLeadFollowUp, refreshLeads }) {
                 <p className="customerdetails_text">
                   {leadDetails && leadDetails.next_follow_up_date
                     ? moment(leadDetails.next_follow_up_date).format(
-                        "DD/MM/YYYY"
+                        "DD/MM/YYYY",
                       )
                     : "-"}
                 </p>
@@ -928,13 +928,13 @@ export default function CNAFollowup({ refreshLeadFollowUp, refreshLeads }) {
                         <span className="leadfollowup_comment_time">
                           {item.updated_date
                             ? moment(item.updated_date).format(
-                                "YYYY-MM-DD hh:mm:ss A"
+                                "YYYY-MM-DD hh:mm:ss A",
                               )
                             : item.created_date
-                            ? moment(item.created_date).format(
-                                "YYYY-MM-DD hh:mm:ss A"
-                              )
-                            : "-"}
+                              ? moment(item.created_date).format(
+                                  "YYYY-MM-DD hh:mm:ss A",
+                                )
+                              : "-"}
                         </span>
                       </p>
                     </div>
@@ -950,8 +950,8 @@ export default function CNAFollowup({ refreshLeadFollowUp, refreshLeads }) {
                         {item.status == 1
                           ? "Details Shared"
                           : item.status == 2
-                          ? "Details Not Shared"
-                          : "CNA"}
+                            ? "Details Not Shared"
+                            : "CNA"}
                       </p>
                     )}
                   </>

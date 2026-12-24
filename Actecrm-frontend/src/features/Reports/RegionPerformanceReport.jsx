@@ -2,10 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { DownloadOutlined } from "@ant-design/icons";
 import { Row, Col, Tooltip, Button, Spin } from "antd";
 import CommonSelectField from "../Common/CommonSelectField";
-import {
-  RedoOutlined,
-  InfoCircleOutlined,
-} from "@ant-design/icons";
+import { RedoOutlined, InfoCircleOutlined } from "@ant-design/icons";
 import { MdHistory } from "react-icons/md";
 import {
   customizeStartDateAndEndDate,
@@ -189,8 +186,8 @@ export default function RegionPerformanceReport() {
   useEffect(() => {
     if (childUsers.length > 0 && !mounted.current) {
       mounted.current = true;
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-      setSelectedDates(PreviousAndCurrentDate);
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
+      setSelectedDates(DefaultStartDateAndEndDate);
 
       const getLoginUserDetails = localStorage.getItem("loginUserDetails");
       const convertAsJson = JSON.parse(getLoginUserDetails);

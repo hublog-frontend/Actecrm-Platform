@@ -264,15 +264,18 @@ export default function Courses() {
   ];
 
   useEffect(() => {
-    const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-    console.log("PreviousAndCurrentDate", PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
+    console.log("DefaultStartDateAndEndDate", DefaultStartDateAndEndDate);
 
-    setSelectedDates([PreviousAndCurrentDate[0], PreviousAndCurrentDate[1]]);
+    setSelectedDates([
+      DefaultStartDateAndEndDate[0],
+      DefaultStartDateAndEndDate[1],
+    ]);
     getCourseData(
       "",
       null,
-      PreviousAndCurrentDate[0],
-      PreviousAndCurrentDate[1],
+      DefaultStartDateAndEndDate[0],
+      DefaultStartDateAndEndDate[1],
     );
   }, []);
 
@@ -949,18 +952,19 @@ export default function Courses() {
             <Button
               className="leadmanager_refresh_button"
               onClick={() => {
-                const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+                const DefaultStartDateAndEndDate =
+                  getCurrentandPreviousweekDate();
                 setSearchValue("");
                 setSelectedRegionId(null);
                 setSelectedDates([
-                  PreviousAndCurrentDate[0],
-                  PreviousAndCurrentDate[1],
+                  DefaultStartDateAndEndDate[0],
+                  DefaultStartDateAndEndDate[1],
                 ]);
                 getCourseData(
                   "",
                   null,
-                  PreviousAndCurrentDate[0],
-                  PreviousAndCurrentDate[1],
+                  DefaultStartDateAndEndDate[0],
+                  DefaultStartDateAndEndDate[1],
                 );
               }}
             >

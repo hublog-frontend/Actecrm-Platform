@@ -203,7 +203,7 @@ export default function JunkLeads({ setJunkLeadCount }) {
   ];
 
   useEffect(() => {
-    const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
+    const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
     setSelectedDates([
       filterValuesFromRedux.start_date,
       filterValuesFromRedux.end_date,
@@ -220,10 +220,10 @@ export default function JunkLeads({ setJunkLeadCount }) {
       filterValuesFromRedux.searchValue,
       filterValuesFromRedux.start_date
         ? filterValuesFromRedux.start_date
-        : PreviousAndCurrentDate[0],
+        : DefaultStartDateAndEndDate[0],
       filterValuesFromRedux.end_date
         ? filterValuesFromRedux.end_date
-        : PreviousAndCurrentDate[1],
+        : DefaultStartDateAndEndDate[1],
       filterValuesFromRedux.pageNumber,
       filterValuesFromRedux.pageLimit,
     );

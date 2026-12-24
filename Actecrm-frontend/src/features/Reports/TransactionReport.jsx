@@ -288,15 +288,15 @@ export default function TransactionReport() {
   useEffect(() => {
     if (childUsers.length > 0 && !mounted.current) {
       mounted.current = true;
-      const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-      setSelectedDates(PreviousAndCurrentDate);
+      const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
+      setSelectedDates(DefaultStartDateAndEndDate);
 
       const getLoginUserDetails = localStorage.getItem("loginUserDetails");
       const convertAsJson = JSON.parse(getLoginUserDetails);
       setLoginUserId(convertAsJson?.user_id);
       getTransactionReportData(
-        PreviousAndCurrentDate[0],
-        PreviousAndCurrentDate[1],
+        DefaultStartDateAndEndDate[0],
+        DefaultStartDateAndEndDate[1],
       );
     }
   }, [childUsers]);
@@ -328,15 +328,15 @@ export default function TransactionReport() {
   };
 
   const handleRefresh = () => {
-    const PreviousAndCurrentDate = getCurrentandPreviousweekDate();
-    setSelectedDates(PreviousAndCurrentDate);
+    const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
+    setSelectedDates(DefaultStartDateAndEndDate);
     setPagination({
       page: 1,
       limit: 100,
     });
     getTransactionReportData(
-      PreviousAndCurrentDate[0],
-      PreviousAndCurrentDate[0],
+      DefaultStartDateAndEndDate[0],
+      DefaultStartDateAndEndDate[0],
     );
   };
 
