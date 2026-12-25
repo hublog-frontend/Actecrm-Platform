@@ -184,14 +184,11 @@ const FollowupModel = {
       // 2. Single-pass Unhandled KPI + Overdue + Status Pill Counts + Branch Counts
       const combinedParams = [];
       let pillDateExpr = "1 = 1";
-      let kpiDateExpr = "1 = 1";
       let combinedDateOrOverdueWhere = "";
 
       if (from_date && to_date) {
         pillDateExpr = `((lh.next_follow_up_date >= ? AND lh.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY)) OR (lh.today_followup_date >= ? AND lh.today_followup_date < DATE_ADD(?, INTERVAL 1 DAY)))`;
-        kpiDateExpr = `(lh.next_follow_up_date >= ? AND lh.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY))`;
         combinedParams.push(from_date, to_date, from_date, to_date);
-        combinedParams.push(from_date, to_date);
       }
 
       const combinedScopeWhere = buildScopeFilters([], combinedParams, false);
@@ -211,7 +208,6 @@ const FollowupModel = {
           aub.id AS user_branch_id,
           aur.id AS user_region_id,
           SUM(CASE WHEN ${pillDateExpr} THEN 1 ELSE 0 END) AS pill_total,
-          SUM(CASE WHEN ${kpiDateExpr} THEN 1 ELSE 0 END) AS unhandled_total,
           SUM(CASE WHEN lh.next_follow_up_date < CURDATE() THEN 1 ELSE 0 END) AS overdue_total
         FROM (${latestUnhandledSubquery}) AS ml
         INNER JOIN lead_follow_up_history AS lh ON lh.id = ml.max_id
@@ -303,7 +299,6 @@ const FollowupModel = {
 
       combinedRows.forEach((r) => {
         const pillCnt = Number(r.pill_total || 0);
-        const unhandledCnt = Number(r.unhandled_total || 0);
         const overdueCnt = Number(r.overdue_total || 0);
 
         if (pillCnt > 0) {
@@ -328,9 +323,9 @@ const FollowupModel = {
             Number(r.user_branch_id) === filterBranchId);
 
         if (matchesRegion && matchesBranch) {
-          unhandledCount += unhandledCnt;
           overdueCount += overdueCnt;
           if (pillCnt > 0) {
+            unhandledCount += pillCnt;
             statusCounts.all += pillCnt;
             if (r.status_name) {
               statusCounts[r.status_name] =
