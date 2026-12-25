@@ -207,6 +207,7 @@ export default function Server() {
   //lead executive filter
   const [subUsers, setSubUsers] = useState([]);
   const [selectedUserId, setSelectedUserId] = useState([]);
+  const selectedUserIdRef = useRef([]);
   const prevSelectedUserIdRef = useRef("[]");
   const [allDownliners, setAllDownliners] = useState([]);
   const [defaultAllDownliners, setDefaultAllDownliners] = useState([]);
@@ -1105,7 +1106,12 @@ export default function Server() {
         : raisedDates?.[1] || null,
       overrides.regionId !== undefined ? overrides.regionId : selectedRegionId,
       overrides.branchId !== undefined ? overrides.branchId : selectedBranchId,
-      overrides.downliners !== undefined ? overrides.downliners : allDownliners,
+      overrides.downliners !== undefined
+        ? overrides.downliners
+        : Array.isArray(selectedUserIdRef.current) &&
+            selectedUserIdRef.current.length > 0
+          ? selectedUserIdRef.current
+          : allDownliners,
       overrides.serverStatus !== undefined ? overrides.serverStatus : status,
       overrides.searchvalue !== undefined ? overrides.searchvalue : searchValue,
       overrides.pageNumber !== undefined
@@ -1315,42 +1321,27 @@ export default function Server() {
     }, 400);
   };
 
-  const handleSelectUser = async (e) => {
-    const value = e.target.value;
+  const handleSelectUser = (e) => {
+    const value = Array.isArray(e.target.value) ? e.target.value : [];
+    selectedUserIdRef.current = value;
     setSelectedUserId(value);
   };
 
-  const handleSelectUserBlur = async () => {
-    const value = selectedUserId;
-
-    // if (!value || value.length <= 0) return;
-
-    const stringifiedValue = JSON.stringify(value || []);
+  const handleSelectUserBlur = () => {
+    const value = Array.isArray(selectedUserIdRef.current)
+      ? selectedUserIdRef.current
+      : [];
+    const stringifiedValue = JSON.stringify(value);
     if (prevSelectedUserIdRef.current === stringifiedValue) {
       return;
     }
     prevSelectedUserIdRef.current = stringifiedValue;
 
-    try {
-      const response = await getAllDownlineUsers(
-        Array.isArray(value) && value.length > 0 ? value : loginUserId,
-      );
-      console.log("all downlines response", response);
-      const downliners = response?.data?.data || [];
-      const downliners_ids = downliners.map((u) => {
-        return u.user_id;
-      });
-      setAllDownliners(downliners_ids);
-      setPagination({
-        page: 1,
-      });
-      fetchServerRequestsData({
-        downliners: downliners_ids,
-        pageNumber: 1,
-      });
-    } catch (error) {
-      console.log("all downlines error", error);
-    }
+    setPagination((prev) => ({ ...prev, page: 1 }));
+    fetchServerRequestsData({
+      downliners: value.length >= 1 ? value : allDownliners,
+      pageNumber: 1,
+    });
   };
 
   const handleBucketClick = (config) => {
@@ -1621,6 +1612,8 @@ export default function Server() {
     const DefaultStartDateAndEndDate = getTodayToToday();
     setSearchValue("");
     setSelectedUserId([]);
+    selectedUserIdRef.current = [];
+    prevSelectedUserIdRef.current = "[]";
     prevSelectedUserIdRef.current = "[]";
     setSelectedRegionId(null);
     setBranchOptions([]);
@@ -1848,6 +1841,8 @@ export default function Server() {
           setSelectedRegionId(nextRegion);
           setSelectedBranchId(null);
           setSelectedUserId([]);
+    selectedUserIdRef.current = [];
+    prevSelectedUserIdRef.current = "[]";
           setPagination({ page: 1 });
           getUsersData(nextRegion, null);
           getBranchesData(nextRegion);
@@ -1861,6 +1856,8 @@ export default function Server() {
         onSelectBranch={(nextBranch) => {
           setSelectedBranchId(nextBranch);
           setSelectedUserId([]);
+    selectedUserIdRef.current = [];
+    prevSelectedUserIdRef.current = "[]";
           setPagination({ page: 1 });
           getUsersData(selectedRegionId, nextBranch);
           fetchServerRequestsData({
@@ -1873,6 +1870,8 @@ export default function Server() {
           setSelectedRegionId(null);
           setSelectedBranchId(null);
           setSelectedUserId([]);
+    selectedUserIdRef.current = [];
+    prevSelectedUserIdRef.current = "[]";
           setBranchOptions([]);
           setSubUsers(downlineUsers);
           setPagination({ page: 1 });

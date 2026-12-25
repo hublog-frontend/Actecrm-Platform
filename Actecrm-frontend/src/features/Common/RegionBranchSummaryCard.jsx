@@ -46,9 +46,7 @@ export default function RegionBranchSummaryCard({
       return idxA - idxB;
     });
 
-  const showRegionRow =
-    permissions.includes("Region-Wise Filtering") ||
-    permissions.includes("Show Region Summary");
+  const showRegionRow = permissions.includes("Region-Wise Filtering");
   const showBranchRow =
     permissions.includes("Branch-Wise Filtering") && visibleBranches.length > 0;
 

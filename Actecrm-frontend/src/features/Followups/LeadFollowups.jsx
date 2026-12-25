@@ -7,6 +7,7 @@ import {
   Checkbox,
   Col,
   Drawer,
+  Grid,
   Popover,
   Row,
   Skeleton,
@@ -60,6 +61,7 @@ import CommonSelectField from "../Common/CommonSelectField";
 import CommonMultiSelectField from "../Common/CommonMultiSelectField";
 import CommonOutlinedInput from "../Common/CommonOutlinedInput";
 import CommonMuiCustomDatePicker from "../Common/CommonMuiCustomDatePicker";
+import RegionBranchSummaryCard from "../Common/RegionBranchSummaryCard";
 import OverflowTooltip from "../Common/OverflowTooltip";
 import CandidateNumberWithWhatsApp from "../Common/CandidateNumberWithWhatsApp";
 
@@ -96,8 +98,10 @@ const STATUS_COLORS = {
 export default function LeadFollowups() {
   const downlineUsers = useSelector((state) => state.downlineusers || []);
   const childUsers = useSelector((state) => state.childusers || []);
-  const regionOptions = useSelector((state) => state.globalregionslist || []);
   const permissions = useSelector((state) => state.userpermissions || []);
+  const screens = Grid.useBreakpoint();
+  const isLargeScreen = Boolean(screens.lg);
+  const isVeryLargeScreen = Boolean(screens.xxl);
 
   const loginUser = useMemo(() => {
     try {
@@ -113,6 +117,7 @@ export default function LeadFollowups() {
   const [regionId, setRegionId] = useState(null);
   const [branchId, setBranchId] = useState(null);
   const [selectedUserIds, setSelectedUserIds] = useState([]);
+  const selectedUserIdsRef = useRef([]);
   const [allDownliners, setAllDownliners] = useState([]);
   const [defaultAllDownliners, setDefaultAllDownliners] = useState([]);
   const prevSelectedUserIdsRef = useRef(JSON.stringify([]));
@@ -137,6 +142,9 @@ export default function LeadFollowups() {
     unhandled_count: 0,
   });
   const [statusCounts, setStatusCounts] = useState({ all: 0 });
+  const [regionAndBranchWiseCounts, setRegionAndBranchWiseCounts] = useState(
+    [],
+  );
   const [rows, setRows] = useState([]);
   const [totalRows, setTotalRows] = useState(0);
 
@@ -250,35 +258,36 @@ export default function LeadFollowups() {
   };
 
   const handleSelectUser = (e) => {
-    const value = e.target.value || [];
+    const value = Array.isArray(e.target.value) ? e.target.value : [];
+    selectedUserIdsRef.current = value;
     setSelectedUserIds(value);
   };
 
-  const handleSelectUserBlur = async () => {
-    const value = selectedUserIds;
-    const stringifiedValue = JSON.stringify(value || []);
+  const handleSelectUserBlur = () => {
+    const value = Array.isArray(selectedUserIdsRef.current)
+      ? selectedUserIdsRef.current
+      : [];
+    const stringifiedValue = JSON.stringify(value);
     if (prevSelectedUserIdsRef.current === stringifiedValue) {
       return;
     }
     prevSelectedUserIdsRef.current = stringifiedValue;
 
-    try {
-      const response = await getAllDownlineUsers(
-        Array.isArray(value) && value.length > 0 ? value : loginUser?.user_id,
-      );
-      const downliners = response?.data?.data || [];
-      const downlinersIds = downliners.map((u) => u.user_id);
-      setAllDownliners(downlinersIds);
-      setPagination((prev) => ({ ...prev, page: 1 }));
-      fetchFollowups({ downliners: downlinersIds, pageNumber: 1 });
-    } catch (error) {
-      console.error("all downlines error:", error);
-    }
+    setPagination((prev) => ({ ...prev, page: 1 }));
+    fetchFollowups({
+      downliners: value.length >= 1 ? value : allDownliners,
+      pageNumber: 1,
+    });
   };
 
   const fetchFollowups = (overrides = {}) => {
     getFollowupsData(
-      overrides.downliners !== undefined ? overrides.downliners : allDownliners,
+      overrides.downliners !== undefined
+        ? overrides.downliners
+        : Array.isArray(selectedUserIdsRef.current) &&
+            selectedUserIdsRef.current.length > 0
+          ? selectedUserIdsRef.current
+          : allDownliners,
       overrides.regionId !== undefined ? overrides.regionId : regionId,
       overrides.branchId !== undefined ? overrides.branchId : branchId,
       overrides.fromDate !== undefined
@@ -331,10 +340,12 @@ export default function LeadFollowups() {
       const payload = res?.data?.data || {};
       setSummary(payload.summary || {});
       setStatusCounts(payload.status_counts || { all: 0 });
+      setRegionAndBranchWiseCounts(payload.branch_counts || []);
       setRows(payload.data || []);
       setTotalRows(payload.pagination?.total || 0);
     } catch (error) {
       console.error("Failed to fetch follow-ups:", error);
+      setRegionAndBranchWiseCounts([]);
       message.error("Failed to load follow-ups");
     } finally {
       setLoading(false);
@@ -524,6 +535,8 @@ export default function LeadFollowups() {
     setBranchOptions([]);
     setSubUsers(downlineUsers);
     setSelectedUserIds([]);
+    selectedUserIdsRef.current = [];
+    prevSelectedUserIdsRef.current = "[]";
     setAllDownliners(defaultAllDownliners);
     prevSelectedUserIdsRef.current = JSON.stringify([]);
     setSelectedDates([today, today]);
@@ -877,24 +890,6 @@ export default function LeadFollowups() {
     [rows, pagination],
   );
 
-  const leadTempSelect = (
-    <CommonSelectField
-      height="33px"
-      label="Lead Temp."
-      labelMarginTop="0px"
-      labelFontSize="11px"
-      options={LEAD_TEMP_OPTIONS}
-      value={leadStatusId}
-      disableClearable={false}
-      onChange={(e) => {
-        const val = e.target.value || null;
-        setLeadStatusId(val);
-        setPagination((prev) => ({ ...prev, page: 1 }));
-        fetchFollowups({ leadStatusId: val, pageNumber: 1 });
-      }}
-    />
-  );
-
   return (
     <div className="fu_page_wrap">
       {isEditMode ? (
@@ -1115,30 +1110,32 @@ export default function LeadFollowups() {
             })()
           )}
 
-          {/* Filter Row matching Leads.jsx Row/Col split */}
-          <Row style={{ marginBottom: "14px" }} align="middle">
+          {/* Filter Row */}
+          <Row
+            style={{ marginBottom: "14px" }}
+            align="middle"
+            justify="space-between"
+            gutter={[12, 10]}
+          >
             <Col
-              xs={24}
-              sm={24}
-              md={24}
-              lg={
-                { 3: 22, 2: 20, 1: 18, 0: 12 }[
-                  (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                    (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                    (permissions.includes("User-Wise Filtering") ? 1 : 0)
-                ]
-              }
-              xxl={
-                { 3: 21, 2: 20, 1: 18, 0: 12 }[
-                  (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                    (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                    (permissions.includes("User-Wise Filtering") ? 1 : 0)
-                ]
-              }
+              flex={isLargeScreen ? "1 1 0%" : "0 0 100%"}
+              style={{ minWidth: 0 }}
             >
-              <Row gutter={12}>
-                <Col flex="1 1 0%">
-                  <div className="overallduecustomers_filterContainer">
+              <Row gutter={[10, 10]} align="middle" wrap={!isLargeScreen}>
+                <Col
+                  flex={
+                    isLargeScreen
+                      ? isVeryLargeScreen
+                        ? "0 1 240px"
+                        : "0 1 190px"
+                      : "1 1 180px"
+                  }
+                  style={{ minWidth: "140px" }}
+                >
+                  <div
+                    className="overallduecustomers_filterContainer"
+                    style={{ marginBottom: "0px" }}
+                  >
                     <CommonOutlinedInput
                       label="Search..."
                       width="100%"
@@ -1189,81 +1186,44 @@ export default function LeadFollowups() {
                   </div>
                 </Col>
 
-                {permissions.includes("Region-Wise Filtering") && (
-                  <Col flex="0.9 1 0%">
-                    <CommonSelectField
-                      height="33px"
-                      label="Select Region"
-                      labelMarginTop="0px"
-                      labelFontSize="11px"
-                      options={regionOptions}
-                      value={regionId}
-                      disableClearable={false}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        setRegionId(value || null);
-                        setBranchId(null);
-                        setSelectedUserIds([]);
-                        setAllDownliners(defaultAllDownliners);
-                        prevSelectedUserIdsRef.current = JSON.stringify([]);
-                        setPagination((prev) => ({ ...prev, page: 1 }));
-                        if (value) {
-                          getUsersData(value, null);
-                          getBranchesData(value);
-                          if (value != 3) {
-                            fetchFollowups({
-                              regionId: value,
-                              branchId: null,
-                              downliners: defaultAllDownliners,
-                              pageNumber: 1,
-                            });
-                          }
-                        } else {
-                          setBranchOptions([]);
-                          setSubUsers(downlineUsers);
-                          fetchFollowups({
-                            regionId: null,
-                            branchId: null,
-                            downliners: defaultAllDownliners,
-                            pageNumber: 1,
-                          });
-                        }
-                      }}
-                    />
-                  </Col>
-                )}
-
-                {permissions.includes("Branch-Wise Filtering") && (
-                  <Col flex="0.9 1 0%">
-                    <CommonSelectField
-                      height="33px"
-                      label="Select Branch"
-                      labelMarginTop="0px"
-                      labelFontSize="11px"
-                      options={branchOptions}
-                      value={branchId}
-                      disableClearable={false}
-                      disabled={regionId == 3 ? true : false}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        setBranchId(value || null);
-                        setSelectedUserIds([]);
-                        setAllDownliners(defaultAllDownliners);
-                        prevSelectedUserIdsRef.current = JSON.stringify([]);
-                        getUsersData(regionId, value);
-                        setPagination((prev) => ({ ...prev, page: 1 }));
-                        fetchFollowups({
-                          branchId: value || null,
-                          downliners: defaultAllDownliners,
-                          pageNumber: 1,
-                        });
-                      }}
-                    />
-                  </Col>
-                )}
+                <Col
+                  flex={
+                    isLargeScreen
+                      ? isVeryLargeScreen
+                        ? "0 1 240px"
+                        : "0 1 190px"
+                      : "1 1 160px"
+                  }
+                  style={{ minWidth: "130px" }}
+                >
+                  <CommonSelectField
+                    height="33px"
+                    label="Lead Temp."
+                    labelMarginTop="0px"
+                    labelFontSize="11px"
+                    options={LEAD_TEMP_OPTIONS}
+                    value={leadStatusId}
+                    disableClearable={false}
+                    onChange={(e) => {
+                      const val = e.target.value || null;
+                      setLeadStatusId(val);
+                      setPagination((prev) => ({ ...prev, page: 1 }));
+                      fetchFollowups({ leadStatusId: val, pageNumber: 1 });
+                    }}
+                  />
+                </Col>
 
                 {permissions.includes("User-Wise Filtering") && (
-                  <Col flex="1.2 1 0%">
+                  <Col
+                    flex={
+                      isLargeScreen
+                        ? isVeryLargeScreen
+                          ? "0 1 240px"
+                          : "0 1 190px"
+                        : "1 1 180px"
+                    }
+                    style={{ minWidth: "140px" }}
+                  >
                     <style>{`
                       .leads_user_select_container .MuiOutlinedInput-root {
                         flex-wrap: nowrap !important;
@@ -1293,11 +1253,7 @@ export default function LeadFollowups() {
                   </Col>
                 )}
 
-                <Col flex="0.9 1 0%" className="fu_lead_temp_inline">
-                  {leadTempSelect}
-                </Col>
-
-                <Col flex="1.5 1 0%">
+                <Col flex={isVeryLargeScreen ? "0 1 320px" : "0 1 275px"}>
                   <CommonMuiCustomDatePicker
                     label="Filter by Nxt Followup Date"
                     width="100%"
@@ -1314,122 +1270,85 @@ export default function LeadFollowups() {
                     }}
                   />
                 </Col>
-
-                <Col flex="none" className="fu_adv_filter_btn_wrap">
-                  <Popover
-                    placement="bottomLeft"
-                    trigger="click"
-                    overlayInnerStyle={{
-                      padding: 0,
-                      borderRadius: "12px",
-                      boxShadow:
-                        "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
-                      border: "1px solid #e2e8f0",
-                    }}
-                    content={
-                      <div
-                        style={{
-                          width: "320px",
-                          display: "flex",
-                          flexDirection: "column",
-                        }}
-                      >
-                        <div
-                          style={{
-                            padding: "10px 20px",
-                            borderBottom: "1px solid #f1f5f9",
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                            backgroundColor: "#f8fafc",
-                            borderTopLeftRadius: "12px",
-                            borderTopRightRadius: "12px",
-                          }}
-                        >
-                          <span
-                            style={{
-                              fontWeight: "600",
-                              fontSize: "13px",
-                              color: "#0f172a",
-                            }}
-                          >
-                            Advanced Filters
-                          </span>
-                          <Badge
-                            count={leadStatusId ? 1 : 0}
-                            style={{
-                              backgroundColor: "#3b82f6",
-                              boxShadow: "0 0 0 2px #f8fafc",
-                            }}
-                          />
-                        </div>
-                        <div style={{ padding: "20px" }}>{leadTempSelect}</div>
-                      </div>
-                    }
-                  >
-                    <Button
-                      icon={<IoFilter size={14} />}
-                      className="leads_advancefilter_button"
-                      style={{
-                        background: "#fff",
-                        borderRadius: "6px",
-                        height: "35px",
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "8px",
-                        fontWeight: "500",
-                        fontSize: "12px",
-                        boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
-                      }}
-                    >
-                      Filters
-                    </Button>
-                  </Popover>
-                </Col>
               </Row>
             </Col>
 
             <Col
-              xs={24}
-              sm={24}
-              md={24}
-              lg={
-                { 3: 2, 2: 4, 1: 6, 0: 12 }[
-                  (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                    (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                    (permissions.includes("User-Wise Filtering") ? 1 : 0)
-                ]
-              }
-              xxl={
-                { 3: 3, 2: 4, 1: 6, 0: 12 }[
-                  (permissions.includes("Region-Wise Filtering") ? 1 : 0) +
-                    (permissions.includes("Branch-Wise Filtering") ? 1 : 0) +
-                    (permissions.includes("User-Wise Filtering") ? 1 : 0)
-                ]
-              }
+              flex={isLargeScreen ? "none" : "0 0 100%"}
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                alignItems: "center",
+                gap: "12px",
+              }}
             >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "flex-end",
-                  alignItems: "center",
-                  gap: "12px",
-                }}
-              >
-                <Tooltip placement="top" title="Manage Table">
-                  <FiFilter
-                    size={20}
-                    color="#5b69ca"
-                    style={{ cursor: "pointer" }}
-                    onClick={() => {
-                      setIsOpenFilterDrawer(true);
-                      getTableColumnsData(loginUser?.user_id);
-                    }}
-                  />
-                </Tooltip>
-              </div>
+              <Tooltip placement="top" title="Manage Table">
+                <FiFilter
+                  size={20}
+                  color="#5b69ca"
+                  style={{ cursor: "pointer" }}
+                  onClick={() => {
+                    setIsOpenFilterDrawer(true);
+                    getTableColumnsData(loginUser?.user_id);
+                  }}
+                />
+              </Tooltip>
             </Col>
           </Row>
+
+          <RegionBranchSummaryCard
+            permissions={permissions}
+            regionAndBranchWiseCounts={regionAndBranchWiseCounts}
+            selectedRegionId={regionId}
+            selectedBranchId={branchId}
+            style={{ marginBottom: "14px" }}
+            onSelectRegion={(nextRegion) => {
+              setRegionId(nextRegion);
+              setBranchId(null);
+              setSelectedUserIds([]);
+              selectedUserIdsRef.current = [];
+              prevSelectedUserIdsRef.current = "[]";
+              setAllDownliners(defaultAllDownliners);
+              setPagination((prev) => ({ ...prev, page: 1 }));
+              getUsersData(nextRegion, null);
+              fetchFollowups({
+                regionId: nextRegion,
+                branchId: null,
+                downliners: defaultAllDownliners,
+                pageNumber: 1,
+              });
+            }}
+            onSelectBranch={(nextBranch) => {
+              setBranchId(nextBranch);
+              setSelectedUserIds([]);
+              selectedUserIdsRef.current = [];
+              prevSelectedUserIdsRef.current = "[]";
+              setAllDownliners(defaultAllDownliners);
+              setPagination((prev) => ({ ...prev, page: 1 }));
+              getUsersData(regionId, nextBranch);
+              fetchFollowups({
+                branchId: nextBranch,
+                downliners: defaultAllDownliners,
+                pageNumber: 1,
+              });
+            }}
+            onClearFilter={() => {
+              setRegionId(null);
+              setBranchId(null);
+              setSelectedUserIds([]);
+              selectedUserIdsRef.current = [];
+              prevSelectedUserIdsRef.current = "[]";
+              setAllDownliners(defaultAllDownliners);
+              setSubUsers(downlineUsers);
+              setPagination((prev) => ({ ...prev, page: 1 }));
+              fetchFollowups({
+                regionId: null,
+                branchId: null,
+                downliners: defaultAllDownliners,
+                pageNumber: 1,
+              });
+            }}
+          />
 
           {/* Status Filter Pills matching Leads.jsx Followup Leads */}
           <div className="fu_status_pills_row">

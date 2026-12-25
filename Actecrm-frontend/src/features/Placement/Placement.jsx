@@ -128,7 +128,8 @@ export default function Placement({ setPlacementCount }) {
   const [selectedTechnology, setSelectedTechnology] = useState(null);
   const prevSelectedTechnologyRef = useRef("[]");
   const [subUsers, setSubUsers] = useState([]);
-  const [selectedUserId, setSelectedUserId] = useState(null);
+  const [selectedUserId, setSelectedUserId] = useState([]);
+  const selectedUserIdRef = useRef([]);
   const prevSelectedUserIdRef = useRef("[]");
   const statusOptions = [
     { id: "", name: "All Status" },
@@ -581,7 +582,12 @@ export default function Placement({ setPlacementCount }) {
       overrides.bucket !== undefined ? overrides.bucket : modeStatus,
       overrides.regionId !== undefined ? overrides.regionId : selectedRegionId,
       overrides.branchId !== undefined ? overrides.branchId : selectedBranchId,
-      overrides.downliners !== undefined ? overrides.downliners : allDownliners,
+      overrides.downliners !== undefined
+        ? overrides.downliners
+        : Array.isArray(selectedUserIdRef.current) &&
+            selectedUserIdRef.current.length > 0
+          ? selectedUserIdRef.current
+          : allDownliners,
       overrides.pageNumber !== undefined
         ? overrides.pageNumber
         : pagination?.page || 1,
@@ -826,42 +832,27 @@ export default function Placement({ setPlacementCount }) {
     }, 400);
   };
 
-  const handleSelectUser = async (e) => {
-    const value = e.target.value;
+  const handleSelectUser = (e) => {
+    const value = Array.isArray(e.target.value) ? e.target.value : [];
+    selectedUserIdRef.current = value;
     setSelectedUserId(value);
   };
 
-  const handleSelectUserBlur = async () => {
-    const value = selectedUserId;
-
-    // if (!value || value.length <= 0) return;
-
-    const stringifiedValue = JSON.stringify(value || []);
+  const handleSelectUserBlur = () => {
+    const value = Array.isArray(selectedUserIdRef.current)
+      ? selectedUserIdRef.current
+      : [];
+    const stringifiedValue = JSON.stringify(value);
     if (prevSelectedUserIdRef.current === stringifiedValue) {
       return;
     }
     prevSelectedUserIdRef.current = stringifiedValue;
 
-    try {
-      const response = await getAllDownlineUsers(
-        Array.isArray(value) && value.length > 0 ? value : loginUserId,
-      );
-      console.log("all downlines response", response);
-      const downliners = response?.data?.data || [];
-      const downliners_ids = downliners.map((u) => {
-        return u.user_id;
-      });
-      setAllDownliners(downliners_ids);
-      setPagination({
-        page: 1,
-      });
-      fetchPlacementSupportData({
-        downliners: downliners_ids,
-        pageNumber: 1,
-      });
-    } catch (error) {
-      console.log("all downlines error", error);
-    }
+    setPagination((prev) => ({ ...prev, page: 1 }));
+    fetchPlacementSupportData({
+      downliners: value.length >= 1 ? value : allDownliners,
+      pageNumber: 1,
+    });
   };
 
   const handleSelectTechnology = async (e) => {
@@ -941,6 +932,8 @@ export default function Placement({ setPlacementCount }) {
     setSelectedCustomers([]);
     setSearchValue("");
     setSelectedUserId([]);
+    selectedUserIdRef.current = [];
+    prevSelectedUserIdRef.current = "[]";
     prevSelectedUserIdRef.current = "[]";
     prevSelectedTechnologyRef.current = "[]";
     setSelectedTechnology(null);
@@ -1357,6 +1350,8 @@ export default function Placement({ setPlacementCount }) {
           setSelectedRegionId(nextRegion);
           setSelectedBranchId(null);
           setSelectedUserId([]);
+    selectedUserIdRef.current = [];
+    prevSelectedUserIdRef.current = "[]";
           setPagination({ page: 1 });
           getUsersData(nextRegion, null);
           getBranchesData(nextRegion);
@@ -1370,6 +1365,8 @@ export default function Placement({ setPlacementCount }) {
         onSelectBranch={(nextBranch) => {
           setSelectedBranchId(nextBranch);
           setSelectedUserId([]);
+    selectedUserIdRef.current = [];
+    prevSelectedUserIdRef.current = "[]";
           setPagination({ page: 1 });
           getUsersData(selectedRegionId, nextBranch);
           fetchPlacementSupportData({
@@ -1382,6 +1379,8 @@ export default function Placement({ setPlacementCount }) {
           setSelectedRegionId(null);
           setSelectedBranchId(null);
           setSelectedUserId([]);
+    selectedUserIdRef.current = [];
+    prevSelectedUserIdRef.current = "[]";
           setBranchOptions([]);
           setSubUsers(downlineUsers);
           setPagination({ page: 1 });

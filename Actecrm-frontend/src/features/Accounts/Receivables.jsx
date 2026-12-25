@@ -92,6 +92,7 @@ export default function Receivables({
   //lead executive filter
   const [subUsers, setSubUsers] = useState([]);
   const [selectedUserId, setSelectedUserId] = useState([]);
+  const selectedUserIdRef = useRef([]);
   const prevSelectedUserIdRef = useRef("[]");
   const [allDownliners, setAllDownliners] = useState([]);
   const [defaultAllDownliners, setDefaultAllDownliners] = useState([]);
@@ -528,7 +529,12 @@ export default function Receivables({
       overrides.searchvalue !== undefined ? overrides.searchvalue : searchValue,
       overrides.regionId !== undefined ? overrides.regionId : selectedRegionId,
       overrides.branchId !== undefined ? overrides.branchId : selectedBranchId,
-      overrides.downliners !== undefined ? overrides.downliners : allDownliners,
+      overrides.downliners !== undefined
+        ? overrides.downliners
+        : Array.isArray(selectedUserIdRef.current) &&
+            selectedUserIdRef.current.length > 0
+          ? selectedUserIdRef.current
+          : allDownliners,
       overrides.pageNumber !== undefined
         ? overrides.pageNumber
         : pagination?.page || 1,
@@ -630,40 +636,27 @@ export default function Receivables({
     }, 400);
   };
 
-  const handleSelectUser = async (e) => {
-    const value = e.target.value;
+  const handleSelectUser = (e) => {
+    const value = Array.isArray(e.target.value) ? e.target.value : [];
+    selectedUserIdRef.current = value;
     setSelectedUserId(value);
   };
 
-  const handleSelectUserBlur = async () => {
-    const value = selectedUserId;
-
-    const stringifiedValue = JSON.stringify(value || []);
+  const handleSelectUserBlur = () => {
+    const value = Array.isArray(selectedUserIdRef.current)
+      ? selectedUserIdRef.current
+      : [];
+    const stringifiedValue = JSON.stringify(value);
     if (prevSelectedUserIdRef.current === stringifiedValue) {
       return;
     }
     prevSelectedUserIdRef.current = stringifiedValue;
 
-    try {
-      const response = await getAllDownlineUsers(
-        Array.isArray(value) && value.length > 0 ? value : loginUserId,
-      );
-      console.log("all downlines response", response);
-      const downliners = response?.data?.data || [];
-      const downliners_ids = downliners.map((u) => {
-        return u.user_id;
-      });
-      setAllDownliners(downliners_ids);
-      setPagination({
-        page: 1,
-      });
-      fetchPendingFeesCustomersData({
-        downliners: downliners_ids,
-        pageNumber: 1,
-      });
-    } catch (error) {
-      console.log("all downlines error", error);
-    }
+    setPagination((prev) => ({ ...prev, page: 1 }));
+    fetchPendingFeesCustomersData({
+      downliners: value.length >= 1 ? value : allDownliners,
+      pageNumber: 1,
+    });
   };
 
   const getBranchesData = async (regionid) => {
@@ -804,6 +797,8 @@ export default function Receivables({
   const handleRefresh = () => {
     setSearchValue("");
     setSelectedUserId([]);
+    selectedUserIdRef.current = [];
+    prevSelectedUserIdRef.current = "[]";
     prevSelectedUserIdRef.current = "[]";
     setSelectedRegionId(null);
     setBranchOptions([]);
@@ -961,6 +956,8 @@ export default function Receivables({
           setSelectedRegionId(nextRegion);
           setSelectedBranchId(null);
           setSelectedUserId([]);
+    selectedUserIdRef.current = [];
+    prevSelectedUserIdRef.current = "[]";
           setPagination({ page: 1 });
           getUsersData(nextRegion, null);
           getBranchesData(nextRegion);
@@ -974,6 +971,8 @@ export default function Receivables({
         onSelectBranch={(nextBranch) => {
           setSelectedBranchId(nextBranch);
           setSelectedUserId([]);
+    selectedUserIdRef.current = [];
+    prevSelectedUserIdRef.current = "[]";
           setPagination({ page: 1 });
           getUsersData(selectedRegionId, nextBranch);
           fetchPendingFeesCustomersData({
@@ -986,6 +985,8 @@ export default function Receivables({
           setSelectedRegionId(null);
           setSelectedBranchId(null);
           setSelectedUserId([]);
+    selectedUserIdRef.current = [];
+    prevSelectedUserIdRef.current = "[]";
           setBranchOptions([]);
           setSubUsers(downlineUsers);
           setPagination({ page: 1 });

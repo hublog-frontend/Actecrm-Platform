@@ -258,23 +258,23 @@ export default function PageAccess({
       setter: storeTicketsModulePermissionList,
     },
     {
-      key: "settings",
-      title: "Settings Page",
-      items: settingsModulePermissionData || [],
-      setter: storeSettingsModulePermissionList,
-    },
-    {
       key: "marketing",
       title: "Marketing Page",
       items: marketingModulePermissionData || [],
       setter: storeMarketingModulePermissionList,
     },
     {
-      key: "assessment",
-      title: "Assessment Page",
-      items: assessmentModulePermissionData || [],
-      setter: storeAssessmentModulePermissionList,
+      key: "settings",
+      title: "Settings Page",
+      items: settingsModulePermissionData || [],
+      setter: storeSettingsModulePermissionList,
     },
+    // {
+    //   key: "assessment",
+    //   title: "Assessment Page",
+    //   items: assessmentModulePermissionData || [],
+    //   setter: storeAssessmentModulePermissionList,
+    // },
   ];
 
   useEffect(() => {

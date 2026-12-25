@@ -194,7 +194,6 @@ export default function Settings() {
       const commonModule = allPermissions.filter((f) => f.section === "Common");
       const commonCustomOrder = [
         "View Datas Across All Regions",
-        "Show Region Summary",
         "Region-Wise Filtering",
         "Branch-Wise Filtering",
         "User-Wise Filtering",
@@ -277,7 +276,6 @@ export default function Settings() {
         "Edit Lead Button",
         "Edit Lead Mobile Number",
         "Assign Lead",
-        "Lead Re-Entry",
         "Show Lead Executive Id",
         "Add Quality Comment",
         "Whatsapp Lead Source",

@@ -43,12 +43,12 @@ export default function SideMenu() {
 
   const [selectedKey, setSelectedKey] = useState("");
   const [sideMenuOptions, setSideMenuOptions] = useState({
-    1: {
+    dashboard: {
       title: "Dashboard",
       icon: <MdOutlineInsights size={17} />,
       path: "dashboard",
     },
-    2: {
+    presales: {
       title: "My Lead",
       icon: <PiHandCoins size={17} />,
       path: "presales",
@@ -58,90 +58,85 @@ export default function SideMenu() {
       icon: <MdOutlinePendingActions size={17} />,
       path: "followups",
     },
-    3: {
+    admissions: {
       title: "Admissions",
       icon: <TbSchool size={17} />,
       path: "admissions",
     },
-    4: {
+    postsales: {
       title: "Post Sales",
       icon: <PiUsersThreeBold size={17} />,
       path: "postsales",
     },
-    5: {
+    batchmanagement: {
       title: "Batch Management",
       icon: <MdOutlineGroupAdd size={17} />,
       path: "batchmanagement",
     },
-    6: {
+    accounts: {
       title: "Accounts",
       icon: <BiRupee size={17} />,
       path: "accounts",
     },
-    7: {
+    server: {
       title: "Server",
       icon: <IoServerOutline size={17} />,
       path: "server",
     },
-    8: {
+    placement: {
       title: "Placement",
       icon: <FaRegHandshake size={17} />,
       path: "placement",
     },
-    9: {
+    trainers: {
       title: "Trainers",
       icon: <FaChalkboardTeacher size={17} />,
       path: "trainers",
     },
-    10: {
+    trainerPayment: {
       title: "Trainer Payment",
       icon: <FaChalkboardTeacher size={17} />,
       path: "trainer-payment",
     },
-    11: {
+    bulkSearch: {
       title: "Bulk Search",
       icon: <IoSearch size={17} />,
       path: "bulk-search",
     },
-    12: {
+    reports: {
       title: "Reports",
       icon: <TbReport size={17} />,
       path: "reports",
     },
-    13: {
+    tickets: {
       title: "Tickets",
       icon: <IoTicketOutline size={17} />,
       path: "tickets",
     },
-    14: {
-      title: "Settings",
-      icon: <IoSettingsOutline size={17} />,
-      path: "settings",
-    },
-    15: {
+    marketing: {
       title: "Marketing",
       icon: <MdOutlineCampaign size={17} />,
       path: "marketing",
     },
-    16: {
-      title: "Assessments",
-      icon: <MdOutlineQuiz size={17} />,
-      path: "assessments",
+    settings: {
+      title: "Settings",
+      icon: <IoSettingsOutline size={17} />,
+      path: "settings",
     },
-    // 14: {
-    //   title: "Accounts",
-    //   icon: <BiRupee size={17} />,
-    //   path: "accounts",
+    // assessments: {
+    //   title: "Assessments",
+    //   icon: <MdOutlineQuiz size={17} />,
+    //   path: "assessments",
     // },
   });
 
   const nonChangeMenuOptions = {
-    1: {
+    dashboard: {
       title: "Dashboard",
       icon: <MdOutlineInsights size={17} />,
       path: "dashboard",
     },
-    2: {
+    presales: {
       title: "My Lead",
       icon: <PiHandCoins size={17} />,
       path: "presales",
@@ -151,80 +146,75 @@ export default function SideMenu() {
       icon: <MdOutlinePendingActions size={17} />,
       path: "followups",
     },
-    3: {
+    admissions: {
       title: "Admissions",
       icon: <TbSchool size={17} />,
       path: "admissions",
     },
-    4: {
+    postsales: {
       title: "Post Sales",
       icon: <PiUsersThreeBold size={17} />,
       path: "postsales",
     },
-    5: {
+    batchmanagement: {
       title: "Batch Management",
       icon: <MdOutlineGroupAdd size={17} />,
       path: "batchmanagement",
     },
-    6: {
+    accounts: {
       title: "Accounts",
       icon: <BiRupee size={17} />,
       path: "accounts",
     },
-    7: {
+    server: {
       title: "Server",
       icon: <IoServerOutline size={17} />,
       path: "server",
     },
-    8: {
+    placement: {
       title: "Placement",
       icon: <FaRegHandshake size={17} />,
       path: "placement",
     },
-    9: {
+    trainers: {
       title: "Trainers",
       icon: <FaChalkboardTeacher size={17} />,
       path: "trainers",
     },
-    10: {
+    trainerPayment: {
       title: "Trainer Payment",
       icon: <FaChalkboardTeacher size={17} />,
       path: "trainer-payment",
     },
-    11: {
+    bulkSearch: {
       title: "Bulk Search",
       icon: <IoSearch size={17} />,
       path: "bulk-search",
     },
-    12: {
+    reports: {
       title: "Reports",
       icon: <TbReport size={17} />,
       path: "reports",
     },
-    13: {
+    tickets: {
       title: "Tickets",
       icon: <IoTicketOutline size={17} />,
       path: "tickets",
     },
-    14: {
-      title: "Settings",
-      icon: <IoSettingsOutline size={17} />,
-      path: "settings",
-    },
-    15: {
+    marketing: {
       title: "Marketing",
       icon: <MdOutlineCampaign size={17} />,
       path: "marketing",
     },
-    16: {
-      title: "Assessments",
-      icon: <MdOutlineQuiz size={17} />,
-      path: "assessments",
+    settings: {
+      title: "Settings",
+      icon: <IoSettingsOutline size={17} />,
+      path: "settings",
     },
-    // 14: {
-    //   title: "Accounts",
-    //   icon: <BiRupee size={17} />,
-    //   path: "accounts",
+    // assessments: {
+    //   title: "Assessments",
+    //   icon: <MdOutlineQuiz size={17} />,
+    //   path: "assessments",
     // },
   };
 
@@ -232,58 +222,58 @@ export default function SideMenu() {
     let updatedMenu = { ...nonChangeMenuOptions };
 
     if (!permissions.includes("Dashboard Page")) {
-      delete updatedMenu[1];
+      delete updatedMenu.dashboard;
     }
 
     // Remove Trainers if permission is not present
     if (!permissions.includes("Lead Manager Page")) {
-      delete updatedMenu[2];
+      delete updatedMenu.presales;
       delete updatedMenu.followups;
     }
 
     if (!permissions.includes("Admissions Page")) {
-      delete updatedMenu[3];
+      delete updatedMenu.admissions;
     }
 
     if (!permissions.includes("Accounts Page")) {
-      delete updatedMenu[6];
+      delete updatedMenu.accounts;
     }
 
     if (!permissions.includes("Server Page")) {
-      delete updatedMenu[7];
+      delete updatedMenu.server;
     }
 
     if (!permissions.includes("Placement Page")) {
-      delete updatedMenu[8];
+      delete updatedMenu.placement;
     }
 
     if (!permissions.includes("Trainers Page")) {
-      delete updatedMenu[9];
+      delete updatedMenu.trainers;
     }
 
     if (!permissions.includes("Trainer Payment Page")) {
-      delete updatedMenu[10];
+      delete updatedMenu.trainerPayment;
     }
 
     if (!permissions.includes("Bulk Search Page")) {
-      delete updatedMenu[11];
+      delete updatedMenu.bulkSearch;
     }
 
     if (!permissions.includes("Reports Page")) {
-      delete updatedMenu[12];
-    }
-
-    if (!permissions.includes("Settings Page")) {
-      delete updatedMenu[14];
+      delete updatedMenu.reports;
     }
 
     if (!permissions.includes("Marketing Page")) {
-      delete updatedMenu[15];
+      delete updatedMenu.marketing;
     }
 
-    if (!permissions.includes("Assessments Page")) {
-      delete updatedMenu[16];
+    if (!permissions.includes("Settings Page")) {
+      delete updatedMenu.settings;
     }
+
+    // if (!permissions.includes("Assessments Page")) {
+    //   delete updatedMenu.assessments;
+    // }
 
     setSideMenuOptions(updatedMenu);
   }, [permissions]);
@@ -346,57 +336,57 @@ export default function SideMenu() {
       let updatedMenu = { ...nonChangeMenuOptions };
 
       if (!updateData.includes("Dashboard Page")) {
-        delete updatedMenu[1];
+        delete updatedMenu.dashboard;
       }
 
       if (!updateData.includes("Lead Manager Page")) {
-        delete updatedMenu[2];
+        delete updatedMenu.presales;
         delete updatedMenu.followups;
       }
 
       if (!permissions.includes("Admissions Page")) {
-        delete updatedMenu[3];
+        delete updatedMenu.admissions;
       }
 
       if (!permissions.includes("Accounts Page")) {
-        delete updatedMenu[6];
+        delete updatedMenu.accounts;
       }
 
       if (!permissions.includes("Server Page")) {
-        delete updatedMenu[7];
+        delete updatedMenu.server;
       }
 
       if (!permissions.includes("Placement Page")) {
-        delete updatedMenu[8];
+        delete updatedMenu.placement;
       }
 
       if (!updateData.includes("Trainers Page")) {
-        delete updatedMenu[9];
+        delete updatedMenu.trainers;
       }
 
       if (!updateData.includes("Trainer Payment Page")) {
-        delete updatedMenu[10];
+        delete updatedMenu.trainerPayment;
       }
 
       if (!updateData.includes("Bulk Search Page")) {
-        delete updatedMenu[11];
+        delete updatedMenu.bulkSearch;
       }
 
       if (!updateData.includes("Reports Page")) {
-        delete updatedMenu[12];
+        delete updatedMenu.reports;
+      }
+
+      if (!updateData.includes("Marketing Page")) {
+        delete updatedMenu.marketing;
       }
 
       if (!updateData.includes("Settings Page")) {
-        delete updatedMenu[14];
+        delete updatedMenu.settings;
       }
 
-      if (!permissions.includes("Marketing Page")) {
-        delete updatedMenu[15];
-      }
-
-      if (!permissions.includes("Assessments Page")) {
-        delete updatedMenu[16];
-      }
+      // if (!updateData.includes("Assessments Page")) {
+      //   delete updatedMenu.assessments;
+      // }
 
       setSideMenuOptions(updatedMenu);
 
@@ -414,23 +404,23 @@ export default function SideMenu() {
 
   const renderMenuItems = (menuConfig) => {
     const orderedKeys = [
-      1,
-      2,
+      "dashboard",
+      "presales",
       "followups",
-      3,
-      4,
-      5,
-      6,
-      7,
-      8,
-      9,
-      10,
-      11,
-      12,
-      13,
-      14,
-      15,
-      16,
+      "admissions",
+      "postsales",
+      "batchmanagement",
+      "accounts",
+      "server",
+      "placement",
+      "trainers",
+      "trainerPayment",
+      "bulkSearch",
+      "reports",
+      "tickets",
+      "marketing",
+      "settings",
+      "assessments",
     ];
     const entries = orderedKeys
       .filter((k) => menuConfig[k])

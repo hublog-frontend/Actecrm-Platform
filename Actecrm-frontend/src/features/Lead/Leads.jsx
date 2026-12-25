@@ -210,8 +210,9 @@ export default function Leads({
   const downlineUsers = useSelector((state) => state.downlineusers);
   //lead executive
   const [subUsers, setSubUsers] = useState([]);
-  const [selectedUserId, setSelectedUserId] = useState(null);
-  const prevSelectedUserIdRef = useRef(null);
+  const [selectedUserId, setSelectedUserId] = useState([]);
+  const selectedUserIdRef = useRef([]);
+  const prevSelectedUserIdRef = useRef("[]");
   const [leadCountByExecutives, setLeadCountByExecutives] = useState([]);
   const [leadExeCountLoading, setLeadExeCountLoading] = useState(false);
   const [executiveCountTooltip, setExecutiveCountTooltip] = useState(false);
@@ -897,7 +898,14 @@ export default function Leads({
         setModeOfTrainingFilterId(filterValuesFromRedux.mode_of_training);
         setLeadSubSourceFilterId(filterValuesFromRedux?.lead_sub_source);
         setSelectedOrigin(filterValuesFromRedux?.origin);
-        setSelectedUserId(filterValuesFromRedux.user_id);
+        const initialSelectedUsers = Array.isArray(
+          filterValuesFromRedux.user_id,
+        )
+          ? filterValuesFromRedux.user_id
+          : [];
+        setSelectedUserId(initialSelectedUsers);
+        selectedUserIdRef.current = initialSelectedUsers;
+        prevSelectedUserIdRef.current = JSON.stringify(initialSelectedUsers);
         setLeadBucketName(targetBucket === "all" ? "All" : targetBucket);
 
         const initialActionFilter =
@@ -1563,6 +1571,11 @@ export default function Leads({
       });
       setAllDownliners(downliners_ids);
       const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
+      const initialDownliners =
+        Array.isArray(filterValuesFromRedux.user_id) &&
+        filterValuesFromRedux.user_id.length > 0
+          ? filterValuesFromRedux.user_id
+          : downliners_ids;
       fetchAllLeadsData({
         searchvalue: filterValuesFromRedux.searchValue,
         startDate: filterValuesFromRedux.start_date
@@ -1571,7 +1584,7 @@ export default function Leads({
         endDate: filterValuesFromRedux.end_date
           ? filterValuesFromRedux.end_date
           : DefaultStartDateAndEndDate[1],
-        downliners: downliners_ids,
+        downliners: initialDownliners,
         mode_of_training: filterValuesFromRedux.mode_of_training,
         leadsource: filterValuesFromRedux.lead_source,
         lead_sub_source: filterValuesFromRedux.lead_sub_source,
@@ -1601,7 +1614,12 @@ export default function Leads({
       overrides.endDate !== undefined
         ? overrides.endDate
         : selectedDates?.[1] || null,
-      overrides.downliners !== undefined ? overrides.downliners : allDownliners,
+      overrides.downliners !== undefined
+        ? overrides.downliners
+        : Array.isArray(selectedUserIdRef.current) &&
+            selectedUserIdRef.current.length > 0
+          ? selectedUserIdRef.current
+          : allDownliners,
       overrides.mode_of_training !== undefined
         ? overrides.mode_of_training
         : modeOfTrainingFilterId,
@@ -2219,51 +2237,37 @@ export default function Leads({
   };
 
   const handleSelectUser = async (e) => {
-    const value = e.target.value;
+    const value = Array.isArray(e.target.value) ? e.target.value : [];
+    selectedUserIdRef.current = value;
     setSelectedUserId(value);
   };
 
   const handleSelectUserBlur = async () => {
-    const value = selectedUserId;
-    const stringifiedValue = JSON.stringify(value || []);
+    const value = Array.isArray(selectedUserIdRef.current)
+      ? selectedUserIdRef.current
+      : [];
+    const stringifiedValue = JSON.stringify(value);
     if (prevSelectedUserIdRef.current === stringifiedValue) {
       return;
     }
     prevSelectedUserIdRef.current = stringifiedValue;
 
+    setPagination({
+      page: 1,
+    });
     dispatch(
       storeLeadFilterValues({
         user_id: value,
+        pageNumber: 1,
+        pageLimit: pagination.limit,
       }),
     );
 
-    try {
-      const response = await getAllDownlineUsers(
-        Array.isArray(value) && value.length > 0 ? value : loginUserId,
-      );
-      console.log("all downlines response", response);
-      const downliners = response?.data?.data || [];
-      const downliners_ids = downliners.map((u) => {
-        return u.user_id;
-      });
-      setAllDownliners(downliners_ids);
-      setPagination({
-        page: 1,
-      });
-      dispatch(
-        storeLeadFilterValues({
-          pageNumber: 1,
-          pageLimit: pagination.limit,
-        }),
-      );
-      fetchAllLeadsData({
-        downliners: downliners_ids,
-        pageNumber: 1,
-        branchParam: selectedBranchId,
-      });
-    } catch (error) {
-      console.log("all downlines error", error);
-    }
+    fetchAllLeadsData({
+      downliners: value.length >= 1 ? value : allDownliners,
+      pageNumber: 1,
+      branchParam: selectedBranchId,
+    });
   };
 
   const getLeadSubSourceData = async (lead_source_id) => {
@@ -2443,7 +2447,11 @@ export default function Leads({
     // }
     setDownloadButtonLoader(true);
     const payload = {
-      user_ids: allDownliners,
+      user_ids:
+        Array.isArray(selectedUserIdRef.current) &&
+        selectedUserIdRef.current.length > 0
+          ? selectedUserIdRef.current
+          : allDownliners,
       start_date: selectedDates[0],
       end_date: selectedDates[1],
       search_filter: searchValue,
@@ -3502,10 +3510,13 @@ export default function Leads({
             setSelectedRegion(nextRegion);
             setSelectedBranchId(null);
             setSelectedUserId([]);
+            selectedUserIdRef.current = [];
+            prevSelectedUserIdRef.current = "[]";
             setPagination({ page: 1, limit: pagination.limit });
             getUsersData(nextRegion, null);
             getBranchesData(nextRegion);
             fetchAllLeadsData({
+              downliners: allDownliners,
               pageNumber: 1,
               regionParam: nextRegion,
               branchParam: null,
@@ -3514,9 +3525,12 @@ export default function Leads({
           onSelectBranch={(nextBranch) => {
             setSelectedBranchId(nextBranch);
             setSelectedUserId([]);
+            selectedUserIdRef.current = [];
+            prevSelectedUserIdRef.current = "[]";
             setPagination({ page: 1, limit: pagination.limit });
             getUsersData(selectedRegion, nextBranch);
             fetchAllLeadsData({
+              downliners: allDownliners,
               pageNumber: 1,
               branchParam: nextBranch,
             });
@@ -3525,10 +3539,13 @@ export default function Leads({
             setSelectedRegion(null);
             setSelectedBranchId(null);
             setSelectedUserId([]);
+            selectedUserIdRef.current = [];
+            prevSelectedUserIdRef.current = "[]";
             setBranchFilterOptions([]);
             setSubUsers(downlineUsers);
             setPagination({ page: 1, limit: pagination.limit });
             fetchAllLeadsData({
+              downliners: allDownliners,
               pageNumber: 1,
               regionParam: null,
               branchParam: null,

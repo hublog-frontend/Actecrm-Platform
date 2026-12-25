@@ -179,7 +179,8 @@ export default function Dashboard() {
   const [loginUserId, setLoginUserId] = useState("");
   const [subUsers, setSubUsers] = useState([]);
   const [defaultSubUsers, setDefaultSubUsers] = useState([]);
-  const [selectedUserId, setSelectedUserId] = useState(null);
+  const [selectedUserId, setSelectedUserId] = useState([]);
+  const selectedUserIdRef = useRef([]);
   const prevSelectedUserIdRef = useRef("[]");
   const [allDownliners, setAllDownliners] = useState([]);
   const [selectedRegionId, setSelectedRegionId] = useState("All");
@@ -1551,29 +1552,32 @@ export default function Dashboard() {
   };
 
   const handleSelectUser = (e) => {
-    const value = e.target.value;
+    const value = Array.isArray(e.target.value) ? e.target.value : [];
+    selectedUserIdRef.current = value;
     setSelectedUserId(value);
   };
 
   const handleSelectUserBlur = async () => {
-    const value = selectedUserId;
+    const value = Array.isArray(selectedUserIdRef.current)
+      ? selectedUserIdRef.current
+      : [];
 
-    const stringifiedValue = JSON.stringify(value || []);
+    const stringifiedValue = JSON.stringify(value);
     if (prevSelectedUserIdRef.current === stringifiedValue) {
       return;
     }
     prevSelectedUserIdRef.current = stringifiedValue;
 
     try {
-      const response = await getAllDownlineUsers(
-        value && value.length > 0 ? value : loginUserId,
-      );
-      console.log("all downlines response", response);
-      const downliners = response?.data?.data || [];
-      const downliners_ids = downliners.map((u) => {
-        return u.user_id;
-      });
-      setAllDownliners(downliners_ids);
+      let downliners_ids = allDownliners;
+      if (value.length > 0) {
+        downliners_ids = value;
+      } else if (!Array.isArray(downliners_ids) || downliners_ids.length === 0) {
+        const response = await getAllDownlineUsers(loginUserId);
+        const downliners = response?.data?.data || [];
+        downliners_ids = downliners.map((u) => u.user_id);
+        setAllDownliners(downliners_ids);
+      }
       const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
       setScoreBoardLoader(true);
       setSaleDetailsLoader(true);
