@@ -36,6 +36,7 @@ export default function PhoneWithCountry({
   disableCountrySelect = false,
   errorFontSize,
   errorLabel,
+  endAdornment,
   ...restProps
 }) {
   const [internalValue, setInternalValue] = React.useState("");
@@ -172,6 +173,7 @@ export default function PhoneWithCountry({
             borderLeft: "0px",
             borderTopLeftRadius: borderLeftNone ? "0px" : "4px",
             borderBottomLeftRadius: borderLeftNone ? "0px" : "4px",
+            ...(endAdornment ? { paddingRight: "0px" } : {}),
           },
           "& fieldset": { borderLeft: borderLeftNone ? "0px" : "" },
           "& .MuiInputBase-input": {
@@ -344,6 +346,7 @@ export default function PhoneWithCountry({
                 </Select>
               </InputAdornment>
             ),
+            ...(endAdornment ? { endAdornment } : {}),
           },
         }}
         {...restProps}

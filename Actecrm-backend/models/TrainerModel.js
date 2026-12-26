@@ -36,7 +36,8 @@ const TrainerModel = {
                         t.is_active = 1`;
 
       if (name) {
-        getQuery += ` AND t.name LIKE '%${name}%'`;
+        getQuery += ` AND t.name LIKE ?`;
+        queryParams.push(`%${String(name).trim()}%`);
       }
 
       getQuery += ` GROUP BY

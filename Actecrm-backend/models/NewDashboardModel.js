@@ -258,6 +258,124 @@ const resolveScopedRoleUsers = async ({
   }
 };
 
+const buildPeriodList = (start_date, end_date, granularity = "day") => {
+  if (!start_date || !end_date) return [];
+  const start = new Date(`${start_date}T00:00:00.000Z`);
+  const end = new Date(`${end_date}T00:00:00.000Z`);
+  if (
+    Number.isNaN(start.getTime()) ||
+    Number.isNaN(end.getTime()) ||
+    start > end
+  ) {
+    return [];
+  }
+
+  const periods = [];
+  if (granularity === "year") {
+    const startYear = start.getUTCFullYear();
+    const endYear = end.getUTCFullYear();
+    for (let y = startYear; y <= endYear; y++) {
+      periods.push(String(y));
+    }
+    return periods;
+  }
+
+  if (granularity === "month") {
+    const cur = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
+    const endMonth = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), 1));
+    while (cur <= endMonth) {
+      periods.push(cur.toISOString().slice(0, 7));
+      cur.setUTCMonth(cur.getUTCMonth() + 1);
+    }
+    return periods;
+  }
+
+  const cur = new Date(start);
+  while (cur <= end) {
+    periods.push(cur.toISOString().slice(0, 10));
+    cur.setUTCDate(cur.getUTCDate() + 1);
+  }
+  return periods;
+};
+
+const getComparisonMetricConfig = (metric) => {
+  switch (metric) {
+    case "leads":
+      return {
+        valueExpr: "COUNT(*)",
+        dateExpr: "l.created_date",
+        fromClause: `
+          FROM lead_master AS l
+          LEFT JOIN users AS au ON au.user_id = l.assigned_to
+          LEFT JOIN branches AS b ON b.id = au.branch_id
+          LEFT JOIN region AS re ON re.id = b.region_id
+        `,
+        baseWhere: "1 = 1",
+      };
+    case "joinings":
+      return {
+        valueExpr: "COUNT(c.id)",
+        dateExpr: "COALESCE(c.date_of_joining, c.created_date)",
+        fromClause: `
+          FROM customers AS c
+          INNER JOIN technologies AS t ON t.id = c.enrolled_course
+          INNER JOIN lead_master AS l ON l.id = c.lead_id
+          LEFT JOIN users AS au ON au.user_id = l.assigned_to
+          LEFT JOIN branches AS b ON au.branch_id = b.id
+          LEFT JOIN region AS re ON b.region_id = re.id
+        `,
+        baseWhere: "1 = 1",
+      };
+    case "collection":
+      return {
+        valueExpr:
+          "IFNULL(SUM(pt.amount), 0) + IFNULL(SUM(pt.convenience_fees), 0)",
+        dateExpr: "COALESCE(c.date_of_joining, c.created_date)",
+        fromClause: `
+          FROM customers AS c
+          INNER JOIN payment_master AS pm ON c.lead_id = pm.lead_id
+          INNER JOIN lead_master AS l ON l.id = c.lead_id
+          INNER JOIN payment_trans AS pt ON pt.payment_master_id = pm.id
+          LEFT JOIN users AS au ON l.assigned_to = au.user_id
+          LEFT JOIN branches AS b ON au.branch_id = b.id
+          LEFT JOIN region AS re ON b.region_id = re.id
+        `,
+        baseWhere: "pt.payment_status <> 'Rejected'",
+      };
+    case "total_collection":
+      return {
+        valueExpr:
+          "IFNULL(SUM(pt.amount), 0) + IFNULL(SUM(pt.convenience_fees), 0)",
+        dateExpr: "pt.invoice_date",
+        fromClause: `
+          FROM lead_master AS l
+          INNER JOIN customers AS c ON c.lead_id = l.id
+          INNER JOIN payment_master AS pm ON pm.lead_id = c.lead_id
+          INNER JOIN payment_trans AS pt ON pt.payment_master_id = pm.id
+          LEFT JOIN users AS au ON l.assigned_to = au.user_id
+          LEFT JOIN branches AS b ON au.branch_id = b.id
+          LEFT JOIN region AS re ON b.region_id = re.id
+        `,
+        baseWhere: "pt.payment_status <> 'Rejected'",
+      };
+    case "sale_volume":
+    default:
+      return {
+        valueExpr: "IFNULL(SUM(pm.total_amount), 0)",
+        dateExpr: "COALESCE(c.date_of_joining, c.created_date)",
+        fromClause: `
+          FROM customers AS c
+          INNER JOIN payment_master AS pm ON c.lead_id = pm.lead_id
+          INNER JOIN lead_master AS l ON l.id = c.lead_id
+          LEFT JOIN users AS au ON l.assigned_to = au.user_id
+          LEFT JOIN branches AS b ON au.branch_id = b.id
+          LEFT JOIN region AS re ON b.region_id = re.id
+        `,
+        baseWhere: "1 = 1",
+      };
+  }
+};
+
 const NewDashboardModel = {
   /**
    * Aggregated single-endpoint payload for Analytics Dashboard.
@@ -468,6 +586,174 @@ const NewDashboardModel = {
       trainerPay: trainerPayRes || null,
       server: serverRes?.server_reports_counts || null,
       tickets: ticketsRes || null,
+    };
+  },
+
+  /**
+   * Dedicated Dashboard Comparison API:
+   * Aggregates Sale Volume, Leads, Joinings, Collection, or Total Collection
+   * by Day / Month / Year and compares Overall, Region-wise, Branch-wise, or User-wise.
+   */
+  getDashboardComparisonData: async ({
+    start_date,
+    end_date,
+    region_id = null,
+    branch_id = null,
+    user_ids = [],
+    downline_user_ids = [],
+    has_all_regions_permission = false,
+    metric = "sale_volume",
+    granularity = "day",
+    compare_by = "overall",
+    compare_ids = [],
+  }) => {
+    const validGranularity = ["day", "month", "year"].includes(granularity)
+      ? granularity
+      : "day";
+    const validCompareBy = ["overall", "region", "branch", "user"].includes(
+      compare_by,
+    )
+      ? compare_by
+      : "overall";
+
+    const periods = buildPeriodList(start_date, end_date, validGranularity);
+    if (periods.length === 0) {
+      return {
+        metric,
+        granularity: validGranularity,
+        compare_by: validCompareBy,
+        periods: [],
+        series: [],
+        available_groups: [],
+      };
+    }
+
+    const explicitSelectedUsers = Array.isArray(user_ids)
+      ? user_ids.filter(Boolean)
+      : [];
+    const fallbackDownlines = Array.isArray(downline_user_ids)
+      ? downline_user_ids.filter(Boolean)
+      : [];
+    const scopedUserIds =
+      explicitSelectedUsers.length > 0
+        ? explicitSelectedUsers
+        : has_all_regions_permission
+          ? []
+          : fallbackDownlines;
+
+    const { valueExpr, dateExpr, fromClause, baseWhere } =
+      getComparisonMetricConfig(metric);
+
+    const periodFormat =
+      validGranularity === "year"
+        ? "%Y"
+        : validGranularity === "month"
+          ? "%Y-%m"
+          : "%Y-%m-%d";
+    const periodExpr = `DATE_FORMAT(${dateExpr}, '${periodFormat}')`;
+
+    let groupSelect = `'overall' AS group_id, 'Overall' AS group_name`;
+    let groupByClause = `GROUP BY period`;
+    let groupNotNullClause = "";
+
+    if (validCompareBy === "region") {
+      groupSelect = `re.id AS group_id, re.name AS group_name`;
+      groupByClause = `GROUP BY period, re.id, re.name`;
+      groupNotNullClause = ` AND re.id IS NOT NULL`;
+    } else if (validCompareBy === "branch") {
+      groupSelect = `b.id AS group_id, b.name AS group_name`;
+      groupByClause = `GROUP BY period, b.id, b.name`;
+      groupNotNullClause = ` AND b.id IS NOT NULL`;
+    } else if (validCompareBy === "user") {
+      groupSelect = `au.user_id AS group_id, COALESCE(NULLIF(TRIM(au.user_name), ''), au.view_user_id, au.user_id) AS group_name`;
+      groupByClause = `GROUP BY period, au.user_id, group_name`;
+      groupNotNullClause = ` AND au.user_id IS NOT NULL`;
+    }
+
+    const params = [start_date, end_date];
+    let filterSql = "";
+
+    if (scopedUserIds.length > 0) {
+      filterSql += ` AND l.assigned_to IN (${scopedUserIds.map(() => "?").join(", ")})`;
+      params.push(...scopedUserIds);
+    }
+    if (region_id) {
+      filterSql += ` AND re.id = ?`;
+      params.push(region_id);
+    }
+    if (branch_id) {
+      filterSql += ` AND b.id = ?`;
+      params.push(branch_id);
+    }
+
+    const sql = `
+      SELECT
+        ${periodExpr} AS period,
+        ${groupSelect},
+        ${valueExpr} AS metric_value
+      ${fromClause}
+      WHERE ${baseWhere}
+        AND ${dateExpr} >= ?
+        AND ${dateExpr} < DATE_ADD(?, INTERVAL 1 DAY)
+        ${groupNotNullClause}
+        ${filterSql}
+      ${groupByClause}
+      ORDER BY period ASC
+    `;
+
+    const [rows] = await pool.query(sql, params);
+
+    const groupMap = new Map();
+    for (const r of rows || []) {
+      const gId = String(r.group_id);
+      const gName = String(r.group_name || gId);
+      const p = String(r.period);
+      const val = Number(r.metric_value || 0);
+
+      if (!groupMap.has(gId)) {
+        groupMap.set(gId, {
+          id: gId,
+          name: gName,
+          total: 0,
+          byPeriod: new Map(),
+        });
+      }
+      const entry = groupMap.get(gId);
+      entry.total += val;
+      entry.byPeriod.set(p, (entry.byPeriod.get(p) || 0) + val);
+    }
+
+    const allGroups = [...groupMap.values()].sort((a, b) => b.total - a.total);
+    const available_groups = allGroups.map((g) => ({
+      id: g.id,
+      name: g.name,
+      total: Number(g.total.toFixed(2)),
+    }));
+
+    const selectedCompareSet = new Set(
+      (Array.isArray(compare_ids) ? compare_ids : []).map(String),
+    );
+    const activeGroups =
+      selectedCompareSet.size > 0
+        ? allGroups.filter((g) => selectedCompareSet.has(g.id))
+        : validCompareBy === "branch" || validCompareBy === "user"
+          ? allGroups.slice(0, 6)
+          : allGroups;
+
+    const series = activeGroups.map((g) => ({
+      id: g.id,
+      name: g.name,
+      total: Number(g.total.toFixed(2)),
+      data: periods.map((p) => Number((g.byPeriod.get(p) || 0).toFixed(2))),
+    }));
+
+    return {
+      metric,
+      granularity: validGranularity,
+      compare_by: validCompareBy,
+      periods,
+      series,
+      available_groups,
     };
   },
 };

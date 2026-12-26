@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import "./NewDashboard.css";
 import ReactApexChart from "react-apexcharts";
-import { Col, Input, Row, Skeleton, Tag, Tooltip } from "antd";
+import { Col, Input, Row, Select, Skeleton, Tag, Tooltip } from "antd";
 import { RedoOutlined } from "@ant-design/icons";
 import {
   FiActivity,
@@ -40,7 +40,11 @@ import CommonSelectField from "../Common/CommonSelectField";
 import CommonMultiSelectField from "../Common/CommonMultiSelectField";
 import CommonTable from "../Common/CommonTable";
 import { getCurrentandPreviousweekDate } from "../Common/Validation";
-import { getBranches, getNewDashboardData } from "../ApiService/action";
+import {
+  getBranches,
+  getDashboardComparisonData,
+  getNewDashboardData,
+} from "../ApiService/action";
 
 const FONT_FAMILY = '"Poppins", sans-serif';
 
@@ -579,7 +583,6 @@ export default function NewDashboard() {
   const canViewTrajectory = permissions.includes(
     "Daily Performance Trajectory",
   );
-  const canViewFunnel = permissions.includes("Pre-Sales Conversion Funnel");
   const canViewRegionPerf = permissions.includes("Region-Wise Performance");
   const canViewBranchPerf = permissions.includes("Branch-Wise Performance");
   const canViewUserPerf = permissions.includes("User-Wise Performance Chart");
@@ -613,7 +616,6 @@ export default function NewDashboard() {
     canViewDashboardPage &&
     (canViewKpis ||
       canViewTrajectory ||
-      canViewFunnel ||
       canViewRegionPerf ||
       canViewBranchPerf ||
       canViewUserPerf ||
@@ -637,8 +639,7 @@ export default function NewDashboard() {
       canViewUserPerf ||
       canViewCollectionsModes ||
       canViewExecutivesTable);
-  const canPostSales =
-    canViewDashboardPage && (canViewKpis || canViewPostSalesLifecycle);
+  const canPostSales = canViewDashboardPage && canViewPostSalesLifecycle;
   const canTrainerPay = canViewDashboardPage && canViewTrainerPayCard;
   const canServer = canViewDashboardPage && canViewServerCard;
   const canTickets = canViewDashboardPage && canViewTicketsCard;
@@ -689,6 +690,18 @@ export default function NewDashboard() {
   });
 
   const requestSeqRef = useRef(0);
+  const [compMetric, setCompMetric] = useState("sale_volume");
+  const [compGranularity, setCompGranularity] = useState("day");
+  const [compCompareBy, setCompCompareBy] = useState("overall");
+  const [compCompareIds, setCompCompareIds] = useState([]);
+  const [compLoading, setCompLoading] = useState(false);
+  const [compData, setCompData] = useState({
+    periods: [],
+    series: [],
+    available_groups: [],
+  });
+  const compRequestSeqRef = useRef(0);
+
   const selectedUserIdsRef = useRef([]);
   const prevSelectedUserIdsRef = useRef("[]");
 
@@ -867,6 +880,82 @@ export default function NewDashboard() {
     canTickets,
     hasAllRegionsPermission,
     hasAllRegionsPermission ? 0 : downlineUsers.length,
+  ]);
+
+  useEffect(() => {
+    if (!permissionsLoaded || !canViewDashboardPage) return;
+
+    const seq = ++compRequestSeqRef.current;
+    const startDate = selectedDates?.[0]
+      ? moment(selectedDates[0]).format("YYYY-MM-DD")
+      : moment(getThisMonthDateRange()[0]).format("YYYY-MM-DD");
+    const endDate = selectedDates?.[1]
+      ? moment(selectedDates[1]).format("YYYY-MM-DD")
+      : startDate;
+
+    const loggedInUserId = getLoggedInUserId();
+    const downlineUserIds = downlineUsers.map((u) => u.user_id).filter(Boolean);
+    const fallbackDownlines =
+      downlineUserIds.length > 0
+        ? downlineUserIds
+        : loggedInUserId
+          ? [loggedInUserId]
+          : [];
+
+    const effectiveUserIds =
+      Array.isArray(selectedUserIds) && selectedUserIds.length > 0
+        ? selectedUserIds
+        : hasAllRegionsPermission
+          ? []
+          : fallbackDownlines;
+
+    const loadComparison = async () => {
+      setCompLoading(true);
+      try {
+        const res = await getDashboardComparisonData({
+          start_date: startDate,
+          end_date: endDate,
+          region_id: selectedRegionId || null,
+          branch_id: selectedBranchId || null,
+          user_ids: effectiveUserIds,
+          downline_user_ids: fallbackDownlines,
+          has_all_regions_permission: hasAllRegionsPermission,
+          metric: compMetric,
+          granularity: compGranularity,
+          compare_by: compCompareBy,
+          compare_ids: compCompareIds,
+        });
+        if (seq !== compRequestSeqRef.current) return;
+        const payload = res?.data?.data || {};
+        setCompData({
+          periods: payload.periods || [],
+          series: payload.series || [],
+          available_groups: payload.available_groups || [],
+        });
+      } catch {
+        if (seq !== compRequestSeqRef.current) return;
+        setCompData({ periods: [], series: [], available_groups: [] });
+      } finally {
+        if (seq === compRequestSeqRef.current) {
+          setCompLoading(false);
+        }
+      }
+    };
+
+    loadComparison();
+  }, [
+    permissionsLoaded,
+    canViewDashboardPage,
+    selectedDates,
+    selectedRegionId,
+    selectedBranchId,
+    selectedUserIds,
+    hasAllRegionsPermission,
+    hasAllRegionsPermission ? 0 : downlineUsers.length,
+    compMetric,
+    compGranularity,
+    compCompareBy,
+    compCompareIds,
   ]);
 
   const handleSelectUser = (e) => {
@@ -1148,6 +1237,130 @@ export default function NewDashboard() {
     () => buildExecutiveRows(preSales, admissions, accounts, filterUsers),
     [preSales, admissions, accounts, filterUsers],
   );
+
+  // =========================================================================
+  // PERFORMANCE COMPARISON CHART CONFIG
+  // =========================================================================
+  const COMPARISON_METRICS = [
+    { key: "sale_volume", label: "Sale Volume", isCurrency: true },
+    { key: "leads", label: "Leads", isCurrency: false },
+    { key: "joinings", label: "Joinings", isCurrency: false },
+    { key: "collection", label: "Collection", isCurrency: true },
+    { key: "total_collection", label: "Total Collection", isCurrency: true },
+  ];
+
+  const COMPARISON_COLORS = [
+    "#4f46e5",
+    "#0ea5e9",
+    "#10b981",
+    "#f59e0b",
+    "#ec4899",
+    "#8b5cf6",
+    "#14b8a6",
+    "#f43f5e",
+    "#6366f1",
+    "#84cc16",
+  ];
+
+  const comparisonChartConfig = useMemo(() => {
+    const metricMeta =
+      COMPARISON_METRICS.find((m) => m.key === compMetric) ||
+      COMPARISON_METRICS[0];
+    const periods = compData?.periods || [];
+    const seriesList = compData?.series || [];
+
+    const categories = periods.map((p) => {
+      if (compGranularity === "day") {
+        return moment(p, "YYYY-MM-DD").format("DD MMM");
+      }
+      if (compGranularity === "month") {
+        return moment(p, "YYYY-MM").format("MMM YYYY");
+      }
+      return p;
+    });
+
+    const totalSum = seriesList.reduce(
+      (sum, s) => sum + Number(s.total || 0),
+      0,
+    );
+
+    const series = seriesList.map((s) => ({
+      name: s.name,
+      data: s.data || [],
+    }));
+
+    const options = {
+      chart: {
+        type: "line",
+        toolbar: { show: false },
+        fontFamily: FONT_FAMILY,
+        zoom: { enabled: false },
+      },
+      colors: COMPARISON_COLORS,
+      stroke: {
+        curve: "smooth",
+        width: 2.5,
+      },
+      markers: {
+        size: periods.length <= 20 ? 4 : 0,
+        hover: { size: 6 },
+      },
+      grid: {
+        borderColor: "#eef2f7",
+        strokeDashArray: 4,
+      },
+      xaxis: {
+        categories,
+        labels: {
+          style: { colors: "#64748b", fontSize: "11px" },
+          rotate: categories.length > 14 ? -30 : 0,
+        },
+        axisBorder: { show: false },
+        axisTicks: { show: false },
+      },
+      yaxis: {
+        labels: {
+          style: { colors: "#64748b", fontSize: "11px" },
+          formatter: (val) =>
+            metricMeta.isCurrency
+              ? formatINRCompact(val)
+              : formatCount(Math.round(val)),
+        },
+      },
+      legend: {
+        position: "top",
+        horizontalAlign: "left",
+        fontSize: "12px",
+        fontWeight: 600,
+        labels: { colors: "#334155" },
+        markers: { width: 10, height: 10, radius: 10 },
+      },
+      tooltip: {
+        shared: true,
+        intersect: false,
+        y: {
+          formatter: (val) =>
+            metricMeta.isCurrency
+              ? formatINRFull(val || 0)
+              : formatCount(val || 0),
+        },
+      },
+      noData: {
+        text: "No comparison data available",
+        style: { color: "#94a3b8", fontSize: "13px" },
+      },
+    };
+
+    return {
+      empty: periods.length === 0 || series.length === 0,
+      metricMeta,
+      totalText: metricMeta.isCurrency
+        ? `Total: ${formatINRCompact(totalSum)}`
+        : `Total: ${formatCount(totalSum)}`,
+      series,
+      options,
+    };
+  }, [compData, compMetric, compGranularity]);
 
   const leaderboardRows = useMemo(() => {
     const term = leaderboardSearch.trim().toLowerCase();
@@ -1958,7 +2171,13 @@ export default function NewDashboard() {
         },
       },
     };
-  }, [executiveRows, peerExecutiveRows, selectedUserIds, userMetric, showAllUsers]);
+  }, [
+    executiveRows,
+    peerExecutiveRows,
+    selectedUserIds,
+    userMetric,
+    showAllUsers,
+  ]);
 
   // Improved Donut Builder for Source & Payments
   const buildDonutConfig = (items, totalLabel, formatter, isCurrency) => {
@@ -2818,31 +3037,29 @@ export default function NewDashboard() {
                 <div
                   className="nd_kpi_card"
                   style={{
-                    "--nd-accent": "#f59e0b",
-                    "--nd-accent-soft": "#fef3c7",
+                    "--nd-accent": "#ef4444",
+                    "--nd-accent-soft": "#fee2e2",
                   }}
                 >
                   <div className="nd_kpi_top">
                     <div>
-                      <div className="nd_kpi_label">Post-Sales Cohort</div>
+                      <div className="nd_kpi_label">Pending Payment</div>
                       <div className="nd_kpi_value">
-                        {formatCount(
-                          postSales?.all_counts ??
-                            summary?.all_postSales_counts ??
-                            0,
-                        )}
+                        {formatINRCompact(pendingPayment)}
                       </div>
                     </div>
                     <div className="nd_kpi_icon_box">
-                      <HiOutlineClipboardDocumentCheck />
+                      <FiCreditCard />
                     </div>
                   </div>
                   <div className="nd_kpi_footer">
                     <span className="nd_kpi_badge">
-                      RA {formatCount(raTotalActions)}
+                      {saleVolume > 0
+                        ? `${((pendingPayment / saleVolume) * 100).toFixed(1)}% of Sale`
+                        : "0.0% of Sale"}
                     </span>
                     <span>
-                      HR {formatCount(hrTotalActions)} • {avgPostSalesPerDay}
+                      Avg {formatINRCompact(pendingPayment / totalSelectedDays)}
                       /day
                     </span>
                   </div>
@@ -2851,16 +3068,16 @@ export default function NewDashboard() {
             </div>
           )}
 
-          {/* 2. Trends & Conversion Funnel */}
-          {(canViewTrajectory || canViewFunnel) && (
+          {/* 2. Trends & Lead Temperature */}
+          {(canViewTrajectory || canViewTemperature) && (
             <div>
               <div className="nd_section_label">
-                <span>Sales Velocity &amp; Conversion Funnel</span>
+                <span>Sales Velocity &amp; Lead Temperature</span>
                 <span className="nd_section_line" />
               </div>
               <Row gutter={[16, 16]}>
                 {canViewTrajectory && (
-                  <Col xs={24} lg={canViewFunnel ? 15 : 24}>
+                  <Col xs={24} lg={canViewTemperature ? 15 : 24}>
                     <ChartPanel
                       icon={<FiTrendingUp />}
                       title="Daily Performance Trajectory"
@@ -2903,69 +3120,96 @@ export default function NewDashboard() {
                   </Col>
                 )}
 
-                {canViewFunnel && (
+                {canViewTemperature && (
                   <Col xs={24} lg={canViewTrajectory ? 9 : 24}>
                     <ChartPanel
-                      icon={<FiLayers />}
-                      title="Pre-Sales Conversion Funnel"
-                      subtitle="Stage-by-stage progression & conversion rates"
+                      icon={<HiOutlineFire />}
+                      title="Lead Temperature &amp; Screening"
+                      subtitle="Follow-up disposition & validation health"
                     >
-                      {totalLeads === 0 ? (
+                      {interestMeters.empty ? (
                         <EmptyChartState />
                       ) : (
                         <>
-                          <div className="nd_funnel_list">
-                            {funnelStages.map((stage) => (
-                              <div className="nd_funnel_row" key={stage.label}>
-                                <div className="nd_funnel_row_head">
-                                  <span className="nd_funnel_name">
+                          <div className="nd_meter_list">
+                            {interestMeters.items.map((tier) => (
+                              <div className="nd_meter_row" key={tier.label}>
+                                <div className="nd_meter_head">
+                                  <span className="nd_meter_label">
                                     <span
                                       className="nd_funnel_dot"
-                                      style={{ background: stage.color }}
+                                      style={{ background: tier.color }}
                                     />
-                                    {stage.label}
+                                    {tier.label}
                                   </span>
-                                  <div className="nd_funnel_nums">
-                                    <span className="nd_funnel_count">
-                                      {formatCount(stage.value)}
+                                  <span className="nd_meter_value">
+                                    {formatCount(tier.value)}{" "}
+                                    <span
+                                      style={{
+                                        color: "#64748b",
+                                        fontWeight: 500,
+                                        fontSize: 11,
+                                      }}
+                                    >
+                                      ({tier.share}%)
                                     </span>
-                                    <span className="nd_funnel_pct">
-                                      {stage.pct}%
-                                    </span>
-                                  </div>
+                                  </span>
                                 </div>
-                                <div className="nd_funnel_track">
+                                <div className="nd_meter_track">
                                   <div
-                                    className="nd_funnel_fill"
+                                    className="nd_meter_fill"
                                     style={{
-                                      width: `${stage.barWidth}%`,
-                                      background: stage.color,
+                                      width: `${tier.widthPct}%`,
+                                      background: tier.color,
                                     }}
                                   />
                                 </div>
                               </div>
                             ))}
                           </div>
-                          <div className="nd_micro_grid">
-                            <div className="nd_micro_box">
-                              <div className="nd_micro_label">Lead → Valid</div>
-                              <div className="nd_micro_val">{validPct}%</div>
+                          <div className="nd_chip_grid_3">
+                            <div className="nd_stacked_pill">
+                              <span className="nd_stacked_pill_label">
+                                <span
+                                  className="nd_stat_chip_dot"
+                                  style={{ background: "#10b981" }}
+                                />
+                                Validated
+                              </span>
+                              <span className="nd_stacked_pill_val">
+                                {formatCount(
+                                  preSales?.valid_lead_actions?.validated || 0,
+                                )}
+                              </span>
                             </div>
-                            <div className="nd_micro_box">
-                              <div className="nd_micro_label">
-                                Int → Joining
-                              </div>
-                              <div className="nd_micro_val">
-                                {interestedLeads > 0
-                                  ? `${((leadJoinings / interestedLeads) * 100).toFixed(1)}%`
-                                  : "0.0%"}
-                              </div>
+                            <div className="nd_stacked_pill">
+                              <span className="nd_stacked_pill_label">
+                                <span
+                                  className="nd_stat_chip_dot"
+                                  style={{ background: "#f59e0b" }}
+                                />
+                                Screening
+                              </span>
+                              <span className="nd_stacked_pill_val">
+                                {formatCount(
+                                  preSales?.valid_lead_actions
+                                    ?.need_screening || 0,
+                                )}
+                              </span>
                             </div>
-                            <div className="nd_micro_box">
-                              <div className="nd_micro_label">Open Queue</div>
-                              <div className="nd_micro_val">
-                                {formatCount(bucketCounts.open_leads || 0)}
-                              </div>
+                            <div className="nd_stacked_pill">
+                              <span className="nd_stacked_pill_label">
+                                <span
+                                  className="nd_stat_chip_dot"
+                                  style={{ background: "#ef4444" }}
+                                />
+                                Junk
+                              </span>
+                              <span className="nd_stacked_pill_val">
+                                {formatCount(
+                                  preSales?.valid_lead_actions?.junk || 0,
+                                )}
+                              </span>
                             </div>
                           </div>
                         </>
@@ -2977,7 +3221,140 @@ export default function NewDashboard() {
             </div>
           )}
 
-          {/* 3. Region-Wise, Branch-Wise & User-Wise Analytics Charts */}
+          {/* 3. Performance Comparison Charts */}
+          <div>
+            <div className="nd_section_label">
+              <span>Performance Comparison</span>
+              <span className="nd_section_line" />
+            </div>
+            <ChartPanel
+              icon={<FiBarChart2 />}
+              title={`Performance Comparison — ${comparisonChartConfig.metricMeta.label}`}
+              avgBadge={
+                !compLoading && !comparisonChartConfig.empty
+                  ? comparisonChartConfig.totalText
+                  : null
+              }
+              subtitle="Compare Sale Volume, Leads, Joinings, Collection & Total Collection across time, regions, branches, and users"
+              extra={
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    gap: "8px",
+                  }}
+                >
+                  <div className="nd_segmented">
+                    {COMPARISON_METRICS.map((m) => (
+                      <button
+                        key={m.key}
+                        type="button"
+                        className={`nd_seg_btn ${compMetric === m.key ? "active" : ""}`}
+                        onClick={() => setCompMetric(m.key)}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="nd_segmented">
+                    {[
+                      { key: "day", label: "Day" },
+                      { key: "month", label: "Month" },
+                      { key: "year", label: "Year" },
+                    ].map((g) => (
+                      <button
+                        key={g.key}
+                        type="button"
+                        className={`nd_seg_btn ${compGranularity === g.key ? "active" : ""}`}
+                        onClick={() => setCompGranularity(g.key)}
+                      >
+                        {g.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="nd_segmented">
+                    {[
+                      { key: "overall", label: "Overall", allowed: true },
+                      {
+                        key: "region",
+                        label: "Region",
+                        allowed:
+                          canFilterRegion ||
+                          hasAllRegionsPermission ||
+                          canViewRegionPerf,
+                      },
+                      {
+                        key: "branch",
+                        label: "Branch",
+                        allowed: canFilterBranch || canViewBranchPerf,
+                      },
+                      {
+                        key: "user",
+                        label: "User",
+                        allowed:
+                          permissions.includes("User-Wise Filtering") ||
+                          canViewUserPerf,
+                      },
+                    ]
+                      .filter((c) => c.allowed)
+                      .map((c) => (
+                        <button
+                          key={c.key}
+                          type="button"
+                          className={`nd_seg_btn ${compCompareBy === c.key ? "active" : ""}`}
+                          onClick={() => {
+                            if (compCompareBy !== c.key) {
+                              setCompCompareBy(c.key);
+                              setCompCompareIds([]);
+                            }
+                          }}
+                        >
+                          {c.label}
+                        </button>
+                      ))}
+                  </div>
+
+                  {compCompareBy !== "overall" &&
+                    (compData?.available_groups || []).length > 0 && (
+                      <Select
+                        mode="multiple"
+                        allowClear
+                        maxTagCount="responsive"
+                        placeholder={`Compare ${compCompareBy}s...`}
+                        value={compCompareIds}
+                        onChange={(vals) => setCompCompareIds(vals || [])}
+                        style={{ minWidth: 190, maxWidth: 260 }}
+                        size="small"
+                        options={(compData.available_groups || []).map((g) => ({
+                          value: g.id,
+                          label: g.name,
+                        }))}
+                      />
+                    )}
+                </div>
+              }
+            >
+              {compLoading ? (
+                <div style={{ padding: "18px 8px" }}>
+                  <Skeleton active paragraph={{ rows: 6 }} />
+                </div>
+              ) : comparisonChartConfig.empty ? (
+                <EmptyChartState text="No comparison data available for the selected filters" />
+              ) : (
+                <ReactApexChart
+                  type="line"
+                  height={335}
+                  series={comparisonChartConfig.series}
+                  options={comparisonChartConfig.options}
+                />
+              )}
+            </ChartPanel>
+          </div>
+
+          {/* 4. Region-Wise, Branch-Wise & User-Wise Analytics Charts */}
           {((selectedUserIds.length === 0 &&
             (canViewRegionPerf || canViewBranchPerf)) ||
             canViewUserPerf) && (
@@ -3068,7 +3445,8 @@ export default function NewDashboard() {
                                           className="nd_region_pend_pill"
                                           title={`Pending Follow-ups: ${formatCount(r.followupsPending)}`}
                                         >
-                                          Pend: {formatCount(r.followupsPending)}
+                                          Pend:{" "}
+                                          {formatCount(r.followupsPending)}
                                         </span>
                                       </div>
                                     </div>
@@ -3225,20 +3603,17 @@ export default function NewDashboard() {
             </div>
           )}
 
-          {/* 4. Channel Mix, Collections & Lead Temperature */}
-          {(canViewAcquisition ||
-            canViewCollectionsModes ||
-            canViewTemperature) &&
+          {/* 4. Channel Mix & Collections */}
+          {(canViewAcquisition || canViewCollectionsModes) &&
             (() => {
               const chCount =
                 (canViewAcquisition ? 1 : 0) +
-                (canViewCollectionsModes ? 1 : 0) +
-                (canViewTemperature ? 1 : 0);
-              const xlSpan = chCount === 1 ? 24 : chCount === 2 ? 12 : 8;
+                (canViewCollectionsModes ? 1 : 0);
+              const xlSpan = chCount === 1 ? 24 : 12;
               return (
                 <div>
                   <div className="nd_section_label">
-                    <span>Channel Mix, Collections &amp; Lead Temperature</span>
+                    <span>Channel Mix &amp; Collections</span>
                     <span className="nd_section_line" />
                   </div>
                   <Row gutter={[16, 16]}>
@@ -3335,108 +3710,6 @@ export default function NewDashboard() {
                               </span>
                             </div>
                           </div>
-                        </ChartPanel>
-                      </Col>
-                    )}
-
-                    {canViewTemperature && (
-                      <Col xs={24} lg={24} xl={xlSpan}>
-                        <ChartPanel
-                          icon={<HiOutlineFire />}
-                          title="Lead Temperature &amp; Screening"
-                          subtitle="Follow-up disposition & validation health"
-                        >
-                          {interestMeters.empty ? (
-                            <EmptyChartState />
-                          ) : (
-                            <>
-                              <div className="nd_meter_list">
-                                {interestMeters.items.map((tier) => (
-                                  <div
-                                    className="nd_meter_row"
-                                    key={tier.label}
-                                  >
-                                    <div className="nd_meter_head">
-                                      <span className="nd_meter_label">
-                                        <span
-                                          className="nd_funnel_dot"
-                                          style={{ background: tier.color }}
-                                        />
-                                        {tier.label}
-                                      </span>
-                                      <span className="nd_meter_value">
-                                        {formatCount(tier.value)}{" "}
-                                        <span
-                                          style={{
-                                            color: "#64748b",
-                                            fontWeight: 500,
-                                            fontSize: 11,
-                                          }}
-                                        >
-                                          ({tier.share}%)
-                                        </span>
-                                      </span>
-                                    </div>
-                                    <div className="nd_meter_track">
-                                      <div
-                                        className="nd_meter_fill"
-                                        style={{
-                                          width: `${tier.widthPct}%`,
-                                          background: tier.color,
-                                        }}
-                                      />
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                              <div className="nd_chip_grid_3">
-                                <div className="nd_stacked_pill">
-                                  <span className="nd_stacked_pill_label">
-                                    <span
-                                      className="nd_stat_chip_dot"
-                                      style={{ background: "#10b981" }}
-                                    />
-                                    Validated
-                                  </span>
-                                  <span className="nd_stacked_pill_val">
-                                    {formatCount(
-                                      preSales?.valid_lead_actions?.validated ||
-                                        0,
-                                    )}
-                                  </span>
-                                </div>
-                                <div className="nd_stacked_pill">
-                                  <span className="nd_stacked_pill_label">
-                                    <span
-                                      className="nd_stat_chip_dot"
-                                      style={{ background: "#f59e0b" }}
-                                    />
-                                    Screening
-                                  </span>
-                                  <span className="nd_stacked_pill_val">
-                                    {formatCount(
-                                      preSales?.valid_lead_actions
-                                        ?.need_screening || 0,
-                                    )}
-                                  </span>
-                                </div>
-                                <div className="nd_stacked_pill">
-                                  <span className="nd_stacked_pill_label">
-                                    <span
-                                      className="nd_stat_chip_dot"
-                                      style={{ background: "#ef4444" }}
-                                    />
-                                    Junk
-                                  </span>
-                                  <span className="nd_stacked_pill_val">
-                                    {formatCount(
-                                      preSales?.valid_lead_actions?.junk || 0,
-                                    )}
-                                  </span>
-                                </div>
-                              </div>
-                            </>
-                          )}
                         </ChartPanel>
                       </Col>
                     )}

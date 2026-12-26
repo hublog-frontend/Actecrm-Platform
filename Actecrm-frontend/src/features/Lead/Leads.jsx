@@ -26,8 +26,11 @@ import { FaRegEye, FaRegAddressCard, FaRegSnowflake } from "react-icons/fa";
 import CommonSelectField from "../Common/CommonSelectField";
 import CommonOutlinedInput from "../Common/CommonOutlinedInput";
 import RegionBranchSummaryCard from "../Common/RegionBranchSummaryCard";
-import { LoadingOutlined } from "@ant-design/icons";
-import { DownloadOutlined } from "@ant-design/icons";
+import {
+  LoadingOutlined,
+  DownloadOutlined,
+  RedoOutlined,
+} from "@ant-design/icons";
 import { MdFormatListNumbered, MdOutlineDateRange } from "react-icons/md";
 import { RxUpdate } from "react-icons/rx";
 import CommonTable from "../Common/CommonTable";
@@ -377,6 +380,67 @@ export default function Leads({
     );
   };
 
+  const renderCreatedAtCell = (text, record) => {
+    const formattedCreated = moment(text).format("DD/MM/YYYY - HH:mm:ss");
+    if (!record?.re_assigned_date) {
+      return <EllipsisTooltip text={formattedCreated} />;
+    }
+    const formattedReassigned = moment(record.re_assigned_date).format(
+      "DD/MM/YYYY - HH:mm:ss",
+    );
+    return (
+      <div className="lead_reassigned_cell">
+        <Tooltip title={`Reassigned on ${formattedReassigned}`} placement="top">
+          <span className="lead_reassigned_badge">
+            <RedoOutlined style={{ fontSize: "8.5px" }} />
+            Reassigned • {moment(record.re_assigned_date).format("DD/MM HH:mm")}
+          </span>
+        </Tooltip>
+        <div className="lead_created_date_text">
+          <EllipsisTooltip text={formattedCreated} />
+        </div>
+      </div>
+    );
+  };
+
+  const renderCandidateNameCell = (text, record) => {
+    const hasScore =
+      record?.lead_score !== null &&
+      record?.lead_score !== undefined &&
+      record?.lead_score !== "";
+    const score = Number(record?.lead_score ?? 0);
+    const scoreTheme =
+      score >= 80
+        ? { bg: "#dcfce7", color: "#15803d", border: "#86efac" }
+        : score >= 50
+          ? { bg: "#dbeafe", color: "#1d4ed8", border: "#93c5fd" }
+          : score >= 20
+            ? { bg: "#fef3c7", color: "#b45309", border: "#fcd34d" }
+            : { bg: "#fee2e2", color: "#b91c1c", border: "#fca5a5" };
+
+    return (
+      <div className="lead_candidate_cell">
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <EllipsisTooltip text={text} />
+        </div>
+        {hasScore && (
+          <Tooltip title={`Lead Score: ${score} / 100`} placement="top">
+            <span
+              className="lead_score_badge"
+              style={{
+                background: scoreTheme.bg,
+                color: scoreTheme.color,
+                border: `1px solid ${scoreTheme.border}`,
+              }}
+            >
+              {score}
+            </span>
+          </Tooltip>
+        )}
+      </div>
+    );
+  };
+
   const nonChangeColumns = [
     {
       title: "Sl. No",
@@ -456,43 +520,15 @@ export default function Leads({
             key: "created_date",
             dataIndex: "created_date",
             width: 170,
-            render: (text, record) => {
-              return (
-                <>
-                  {record.re_assigned_date ? (
-                    <Badge
-                      size="small"
-                      count={moment(record.re_assigned_date).format(
-                        "DD/MM/YYYY HH:mm:ss",
-                      )}
-                      offset={[0, 0]}
-                      color="#1e90ff"
-                      style={{ fontSize: "10px" }}
-                    >
-                      <div style={{ fontSize: "12px", marginTop: "9px" }}>
-                        <EllipsisTooltip
-                          text={moment(text).format("DD/MM/YYYY - HH:mm:ss")}
-                        />
-                      </div>
-                    </Badge>
-                  ) : (
-                    <EllipsisTooltip
-                      text={moment(text).format("DD/MM/YYYY - HH:mm:ss")}
-                    />
-                  )}
-                </>
-              );
-            },
+            render: renderCreatedAtCell,
           },
         ]),
     {
       title: "Candidate Name",
       key: "name",
       dataIndex: "name",
-      width: 160,
-      render: (text) => {
-        return <EllipsisTooltip text={text} />;
-      },
+      width: 200,
+      render: renderCandidateNameCell,
     },
     {
       title: "Email",
@@ -1079,10 +1115,8 @@ export default function Leads({
             case "name":
               return {
                 ...col,
-                width: 170,
-                render: (text) => {
-                  return <EllipsisTooltip text={text} />;
-                },
+                width: 200,
+                render: renderCandidateNameCell,
               };
             case "phone":
               return {
@@ -1149,54 +1183,7 @@ export default function Leads({
                     sortDirections: ["ascend", "descend"],
                     defaultSortOrder: "descend", // Optional
                     width: 170,
-                    render: (text, record) => {
-                      return (
-                        <>
-                          {record.re_assigned_date ? (
-                            <div
-                              style={{
-                                display: "flex",
-                                flexDirection: "column",
-                                position: "relative",
-                              }}
-                            >
-                              <div
-                                style={{
-                                  position: "absolute",
-                                  top: "-10px",
-                                  left: "12px",
-                                }}
-                              >
-                                <Badge
-                                  size="small"
-                                  count={moment(record.re_assigned_date).format(
-                                    "DD/MM/YYYY - HH:mm:ss",
-                                  )}
-                                  offset={[0, 0]}
-                                  color="#1e90ff"
-                                  style={{ fontSize: "10px" }}
-                                ></Badge>
-                              </div>
-                              <div
-                                style={{ fontSize: "12px", marginTop: "9px" }}
-                              >
-                                <EllipsisTooltip
-                                  text={moment(text).format(
-                                    "DD/MM/YYYY - HH:mm:ss",
-                                  )}
-                                />
-                              </div>
-                            </div>
-                          ) : (
-                            <EllipsisTooltip
-                              text={moment(text).format(
-                                "DD/MM/YYYY - HH:mm:ss",
-                              )}
-                            />
-                          )}
-                        </>
-                      );
-                    },
+                    render: renderCreatedAtCell,
                   };
             case "primary_course":
               return {

@@ -364,7 +364,7 @@ export default function ViewLeadDetails({ leadData: initialData }) {
           icon={<MdBook size={18} color="#2563eb" />}
           title="Course Requirement"
         />
-        <Row gutter={24}>
+        <Row gutter={[24, 12]}>
           <Col span={6}>
             {renderField("Primary Course", leadData.primary_course)}
           </Col>
@@ -380,11 +380,19 @@ export default function ViewLeadDetails({ leadData: initialData }) {
               leadData?.preferred_mode_name || "-",
             )}
           </Col>
+          {leadData?.preferred_mode == 2 && (
+            <Col span={6}>
+              {renderField(
+                "Preferred Branch",
+                leadData?.preferred_branch_name || "-",
+              )}
+            </Col>
+          )}
           <Col span={6}>
-            {renderField(
-              "Preferred Batch",
-              leadData?.preferred_batch_name || "-",
-            )}
+            {renderField("Batch Mode", leadData?.preferred_batch_name || "-")}
+          </Col>
+          <Col span={6}>
+            {renderField("Batch Type", leadData?.batch_track || "-")}
           </Col>
         </Row>
       </div>
@@ -398,7 +406,21 @@ export default function ViewLeadDetails({ leadData: initialData }) {
         <Row gutter={24}>
           <Col span={6}>{renderField("Lead Temp.", leadData.lead_status)}</Col>
           <Col span={6}>
-            {renderField("Counsel Given", leadData?.counsel || "Not Given")}
+            {renderField("Counsel", leadData?.counsel || "Not Given")}
+          </Col>
+          {leadData?.counsel === "Given" && (
+            <Col span={6}>
+              {renderField("Counsel Type", leadData?.counsel_type || "-")}
+            </Col>
+          )}
+          <Col span={6}>
+            {renderField(
+              "Lead Score",
+              leadData?.lead_score !== null &&
+                leadData?.lead_score !== undefined
+                ? `${leadData.lead_score} / 100`
+                : "-",
+            )}
           </Col>
           <Col span={6}>
             {renderField(
@@ -455,7 +477,7 @@ export default function ViewLeadDetails({ leadData: initialData }) {
                   Interested: "#eab308",
                   Exploring: "#3b82f6",
                   "Not Responding": "#4b5563",
-                  "Not Interested": "#111827",
+                  "Not Interested": "#991b1b",
                 };
 
                 const baseColor =
@@ -549,9 +571,15 @@ export default function ViewLeadDetails({ leadData: initialData }) {
                         {item.lead_action_name && (
                           <div
                             style={{
-                              background: `${baseColor}1A`,
+                              background:
+                                item.lead_action_name === "Not Interested"
+                                  ? "#fef2f2"
+                                  : `${baseColor}1A`,
                               color: baseColor,
-                              border: `1px solid ${baseColor}`,
+                              border:
+                                item.lead_action_name === "Not Interested"
+                                  ? "1px solid #fecaca"
+                                  : `1px solid ${baseColor}`,
                               padding: "4px 10px",
                               borderRadius: "20px",
                               fontSize: "11px",

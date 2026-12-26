@@ -2811,6 +2811,15 @@ export const getNewDashboardData = async (payload) => {
   }
 };
 
+export const getDashboardComparisonData = async (payload) => {
+  try {
+    const response = await api.post(`/api/getDashboardComparisonData`, payload);
+    return response;
+  } catch (error) {
+    throw error;
+  }
+};
+
 // ================= Online Test / Assessment APIs =================
 export const getOnlineTestDashboardStats = async (params = {}) => {
   try {

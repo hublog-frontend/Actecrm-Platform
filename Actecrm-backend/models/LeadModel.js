@@ -191,6 +191,8 @@ const LeadModel = {
     assigned_to,
     assigned_branch_id,
     is_shared = false,
+    preferred_branch_id = null,
+    counsel_type = null,
   ) => {
     const connection = await pool.getConnection();
     try {
@@ -277,9 +279,11 @@ const LeadModel = {
                             is_reassigned,
                             re_assigned_date,
                             assigned_branch_id,
-                            assigned_count
+                            assigned_count,
+                            preferred_branch_id,
+                            counsel_type
                         )
-                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`;
+                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`;
       const isSharedLead = Boolean(is_shared) || consigned_id != null;
 
       const values = [
@@ -322,6 +326,8 @@ const LeadModel = {
         isSharedLead ? created_date : null,
         assigned_branch_id,
         isSharedLead ? 1 : 0,
+        preferred_branch_id || null,
+        counsel_type || null,
       ];
 
       // Insert into lead master table
@@ -504,7 +510,8 @@ const LeadModel = {
                         lh.lead_action_id,
                         la.name AS lead_action_name,
                         l.re_assigned_date,
-                        l.is_reassigned
+                        l.is_reassigned,
+                        l.lead_score
                     FROM
                         lead_master AS l
                     LEFT JOIN users AS u ON u.user_id = l.user_id
@@ -1406,6 +1413,8 @@ const LeadModel = {
     next_follow_up_date,
     next_follow_up_time,
     response_status,
+    counsel = null,
+    counsel_type = null,
   ) => {
     try {
       let affectedRows = 0;
@@ -1425,6 +1434,14 @@ const LeadModel = {
       const [update_lead] = await pool.query(updateQuery, values);
 
       affectedRows += update_lead.affectedRows;
+
+      if (counsel) {
+        const [update_counsel] = await pool.query(
+          `UPDATE lead_master SET counsel = ?, counsel_type = ? WHERE id = ?`,
+          [counsel, counsel === "Given" ? counsel_type || null : null, lead_id],
+        );
+        affectedRows += update_counsel.affectedRows;
+      }
 
       const [getAction] = await pool.query(
         `SELECT id, name FROM lead_action WHERE id = ?`,
@@ -1468,22 +1485,22 @@ const LeadModel = {
           `SELECT id, name FROM lead_status WHERE name = 'Not Interested'`,
         );
 
-        const [updateFollowUp] = await pool.query(
-          `INSERT INTO lead_follow_up_history (lead_id, lead_action_id, comments, updated_by, updated_date, is_updated, interest_rate, communication_status, contact_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [
-            lead_id,
-            lead_action_id,
-            comments,
-            updated_by,
-            updated_date,
-            1,
-            interest_rate,
-            communication_status,
-            contact_mode,
-          ],
-        );
+        // const [updateFollowUp] = await pool.query(
+        //   `INSERT INTO lead_follow_up_history (lead_id, lead_action_id, comments, updated_by, updated_date, is_updated, interest_rate, communication_status, contact_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        //   [
+        //     lead_id,
+        //     lead_action_id,
+        //     comments,
+        //     updated_by,
+        //     updated_date,
+        //     1,
+        //     interest_rate,
+        //     communication_status,
+        //     contact_mode,
+        //   ],
+        // );
 
-        affectedRows += updateFollowUp.affectedRows;
+        // affectedRows += updateFollowUp.affectedRows;
 
         const [update_lead_master] = await pool.query(
           `UPDATE lead_master SET lead_status_id = ?, comments = ? WHERE id = ?`,
@@ -1549,6 +1566,9 @@ const LeadModel = {
     updated_by,
     interest_rate,
     response_status,
+    preferred_branch_id = null,
+    counsel_type = null,
+    lead_score = 0,
   ) => {
     try {
       let affectedRows = 0;
@@ -1590,7 +1610,10 @@ const LeadModel = {
                               referral_name = ?,
                               preferred_mode = ?,
                               preferred_batch = ?,
-                              counsel = ?
+                              counsel = ?,
+                              preferred_branch_id = ?,
+                              counsel_type = ?,
+                              lead_score = ?
                           WHERE
                               id = ?`;
       const values = [
@@ -1625,6 +1648,9 @@ const LeadModel = {
         preferred_mode,
         preferred_batch,
         counsel,
+        preferred_branch_id || null,
+        counsel_type || null,
+        lead_score ?? 0,
         lead_id,
       ];
 
@@ -1848,8 +1874,16 @@ const LeadModel = {
     }
   },
 
-  getAreas: async () => {
+  getAreas: async (search = "") => {
     try {
+      const trimmed = String(search || "").trim();
+      if (trimmed) {
+        const [areas] = await pool.query(
+          `SELECT id, name FROM areas WHERE is_active = 1 AND name LIKE ? ORDER BY name ASC LIMIT 50`,
+          [`%${trimmed}%`],
+        );
+        return areas;
+      }
       const [areas] = await pool.query(
         `SELECT id, name FROM areas WHERE is_active = 1`,
       );
@@ -4241,7 +4275,10 @@ const LeadModel = {
         } else if (activeBucket === "Consigned") {
           cnt = lm.consigned;
         } else if (activeBucket === "Assigned") {
-          if (normalizedSource === "website_leads" || normalizedSource === "1") {
+          if (
+            normalizedSource === "website_leads" ||
+            normalizedSource === "1"
+          ) {
             cnt = liveCnt;
           } else if (
             normalizedSource === "lead_master" ||
@@ -4253,7 +4290,10 @@ const LeadModel = {
           }
         } else {
           // All Shared
-          if (normalizedSource === "website_leads" || normalizedSource === "1") {
+          if (
+            normalizedSource === "website_leads" ||
+            normalizedSource === "1"
+          ) {
             cnt = liveCnt;
           } else if (
             normalizedSource === "lead_master" ||
@@ -4957,6 +4997,7 @@ const LeadModel = {
                         ula.name AS lead_action_name,
                         l.re_assigned_date,
                         l.is_reassigned,
+                        l.lead_score,
                         l.assigned_manager,
                         m.user_name AS assigned_regional_manager,
                         m.view_user_id as assigned_regional_manager_view_user_id,
@@ -4973,6 +5014,9 @@ const LeadModel = {
                         l.preferred_batch,
                         ba.name AS preferred_batch_name,
                         l.counsel,
+                        l.counsel_type,
+                        l.preferred_branch_id,
+                        l.lead_score,
                         lsm.total_score AS lead_score,
                         IFNULL(max_lh.completed_followup_count, 0) AS completed_followup_count,
                         l.assigned_branch_id
@@ -7133,6 +7177,7 @@ WHERE 1 = 1
                         l.created_date,
                         l.re_assigned_date,
                         l.is_reassigned,
+                        l.lead_score,
                         l.assigned_manager,
                         l.branch_manager_id,
                         l.lead_sub_source,
@@ -7144,6 +7189,7 @@ WHERE 1 = 1
                         l.preferred_batch,
                       
                         l.counsel,
+                        l.lead_score,
                         ls.name AS lead_status,
                         
                         l.assigned_branch_id
@@ -7459,6 +7505,7 @@ WHERE 1 = 1
                         la.name AS lead_action_name,
                         l.re_assigned_date,
                         l.is_reassigned,
+                        l.lead_score,
                         l.assigned_manager as assigned_region_manager_user_id,
                         m.user_name AS assigned_region_manager_name,
                         m.view_user_id as assigned_region_manager_view_user_id,
@@ -7473,7 +7520,9 @@ WHERE 1 = 1
                         l.preferred_batch,
                         ba.name AS preferred_batch_name,
                         l.counsel,
-                        l.lead_score,
+                        l.counsel_type,
+                        l.preferred_branch_id,
+                        pb.name AS preferred_branch_name,
                         lh.communication_status AS communication_status_id,
                         cm.name AS communication_status_name,
                         lh.contact_mode AS contact_mode_id,
@@ -7494,6 +7543,7 @@ WHERE 1 = 1
                     LEFT JOIN customers AS c ON c.lead_id = l.id
                     LEFT JOIN areas AS a ON a.id = l.district
                     LEFT JOIN branches AS ab ON ab.id = l.assigned_branch_id
+                    LEFT JOIN branches AS pb ON pb.id = l.preferred_branch_id
                     LEFT JOIN lead_follow_up_history AS lh ON lh.id = (
                       SELECT MAX(id) FROM lead_follow_up_history WHERE lead_id = l.id
                     )
@@ -7675,6 +7725,9 @@ WHERE 1 = 1
     contact_mode,
     interest_rate,
     response_status,
+    preferred_branch_id = null,
+    counsel_type = null,
+    lead_score = 0,
   ) => {
     try {
       const [isLeadExists] = await pool.query(

@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import "../Admissions/styles.css";
 import { Drawer, Row, Col, Rate, Divider, Checkbox, Button } from "antd";
 import moment from "moment";
 import { FaRegCircleUser } from "react-icons/fa6";
@@ -46,6 +47,11 @@ export default function FollowUpDrawerForm({
   const [responseStatusError, setResponseStatusError] = useState(null);
   const [followupType, setFollowupType] = useState(null);
   const [followupTypeError, setFollowupTypeError] = useState("");
+  const [counsel, setCounsel] = useState(leadDetails?.counsel || "Not Given");
+  const [counselType, setCounselType] = useState(
+    leadDetails?.counsel_type || null,
+  );
+  const [counselTypeError, setCounselTypeError] = useState("");
   const [nxtFollowupDate, setNxtFollowupDate] = useState(null);
   const [nxtFollowupDateError, setNxtFollowupDateError] = useState("");
   const [nextFollowupTime, setNextFollowupTime] = useState(null);
@@ -61,6 +67,16 @@ export default function FollowUpDrawerForm({
     { id: 2, name: "Not-Communicated" },
   ];
 
+  const showCounselOption = leadDetails?.counsel !== "Given";
+
+  useEffect(() => {
+    if (isOpen) {
+      setCounsel(leadDetails?.counsel || "Not Given");
+      setCounselType(leadDetails?.counsel_type || null);
+      setCounselTypeError("");
+    }
+  }, [isOpen, leadDetails]);
+
   const formReset = () => {
     setCommunicationStatus(null);
     setCommunicationStatusError("");
@@ -70,6 +86,9 @@ export default function FollowUpDrawerForm({
     setResponseStatusError("");
     setFollowupType(null);
     setFollowupTypeError("");
+    setCounsel(leadDetails?.counsel || "Not Given");
+    setCounselType(leadDetails?.counsel_type || null);
+    setCounselTypeError("");
     setNxtFollowupDate(null);
     setNxtFollowupDateError("");
     setNextFollowupTime(null);
@@ -88,6 +107,10 @@ export default function FollowUpDrawerForm({
     const contactModeValidate = selectValidator(contactMode);
     const responseStatusValidate = selectValidator(responseStatus);
     const followupTypeValidate = selectValidator(followupType);
+    const counselTypeValidate =
+      showCounselOption && counsel === "Given"
+        ? selectValidator(counselType)
+        : "";
     const nxtFollowdateValidate =
       followupType == 2 || followupType == null || followupType === ""
         ? ""
@@ -98,6 +121,7 @@ export default function FollowUpDrawerForm({
     setContactModeError(contactModeValidate);
     setResponseStatusError(responseStatusValidate);
     setFollowupTypeError(followupTypeValidate);
+    setCounselTypeError(counselTypeValidate);
     setNxtFollowupDateError(nxtFollowdateValidate);
     setNewCommentError(commentValidate);
 
@@ -106,6 +130,7 @@ export default function FollowUpDrawerForm({
       contactModeValidate ||
       responseStatusValidate ||
       followupTypeValidate ||
+      counselTypeValidate ||
       nxtFollowdateValidate ||
       commentValidate
     )
@@ -165,6 +190,12 @@ export default function FollowUpDrawerForm({
         communication_status: communicationStatus,
         contact_mode: contactMode,
         response_status: responseStatus,
+        ...(showCounselOption
+          ? {
+              counsel,
+              counsel_type: counsel === "Given" ? counselType : null,
+            }
+          : {}),
         next_follow_up_time: nextFollowupTime
           ? formatToBackendIST(nextFollowupTime)
           : null,
@@ -456,7 +487,7 @@ export default function FollowUpDrawerForm({
                   Interested: "#eab308",
                   Exploring: "#3b82f6",
                   "Not Responding": "#4b5563",
-                  "Not Interested": "#111827",
+                  "Not Interested": "#991b1b",
                 };
                 const baseColor =
                   statusColors[item.lead_action_name] || "#4338ca";
@@ -546,9 +577,15 @@ export default function FollowUpDrawerForm({
                         {item.lead_action_name && (
                           <div
                             style={{
-                              background: `${baseColor}1A`,
+                              background:
+                                item.lead_action_name === "Not Interested"
+                                  ? "#fef2f2"
+                                  : `${baseColor}1A`,
                               color: baseColor,
-                              border: `1px solid ${baseColor}`,
+                              border:
+                                item.lead_action_name === "Not Interested"
+                                  ? "1px solid #fecaca"
+                                  : `1px solid ${baseColor}`,
                               padding: "4px 10px",
                               borderRadius: "20px",
                               fontSize: "11px",
@@ -737,218 +774,559 @@ export default function FollowUpDrawerForm({
         className="customer_statusupdate_adddetailsContainer"
         style={{ position: "relative" }}
       >
-        <p className="customer_statusupdate_adddetails_heading">
-          Update Follow-Up
-        </p>
-        <Row gutter={12} style={{ marginTop: "10px", marginBottom: "16px" }}>
-          <Col span={8}>
-            <CommonSelectField
-              label="Communication"
-              height={"33px"}
-              labelFontSize={"11px"}
-              labelMarginTop={"0px"}
-              fontSize={"11.5px"}
-              required={true}
-              value={communicationStatus}
-              onChange={(e) => {
-                const value = e.target.value;
-                setCommunicationStatus(value);
-                setContactMode(null);
-                setResponseStatus(null);
-                setResponseStatusError("");
-                setFollowupType(null);
-                setNxtFollowupDate(null);
-                setNextFollowupTime(null);
-                setAddTodayFollowup(false);
-                if (validationTrigger) {
-                  setCommunicationStatusError(selectValidator(value));
-                  setContactModeError(selectValidator(null));
-                  setFollowupTypeError(selectValidator(null));
-                }
-              }}
-              options={communicationStatusOptions}
-              error={communicationStatusError}
-              errorFontSize={"9px"}
-            />
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            marginBottom: "10px",
+          }}
+        >
+          <p
+            className="customer_statusupdate_adddetails_heading"
+            style={{ marginBottom: 0 }}
+          >
+            Update Follow-Up
+          </p>
+          <span style={{ fontSize: "10.5px", color: "#94a3b8" }}>
+            1-tap select
+          </span>
+        </div>
+
+        {/* 1. Communication */}
+        <div style={{ marginBottom: "12px" }}>
+          <div style={{ marginBottom: "5px" }}>
+            <span
+              style={{ fontSize: "11px", fontWeight: 600, color: "#1e293b" }}
+            >
+              Communication <span style={{ color: "#ef4444" }}>*</span>
+            </span>
+          </div>
+          <div style={{ display: "flex", gap: "8px" }}>
+            {communicationStatusOptions.map((opt) => {
+              const active = String(communicationStatus) === String(opt.id);
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`adm_filter_pill ${active ? "active" : ""}`}
+                  style={{
+                    flex: 1,
+                    justifyContent: "center",
+                    padding: "5px 10px",
+                    "--pill-color": "#4f46e5",
+                  }}
+                  onClick={() => {
+                    const value = opt.id;
+                    setCommunicationStatus(value);
+                    setContactMode(null);
+                    setResponseStatus(null);
+                    setResponseStatusError("");
+                    setFollowupType(null);
+                    setNxtFollowupDate(null);
+                    setNextFollowupTime(null);
+                    setAddTodayFollowup(false);
+                    if (validationTrigger) {
+                      setCommunicationStatusError(selectValidator(value));
+                      setContactModeError(selectValidator(null));
+                      setFollowupTypeError(selectValidator(null));
+                    } else {
+                      setCommunicationStatusError("");
+                    }
+                  }}
+                >
+                  {opt.name}
+                </button>
+              );
+            })}
+          </div>
+          {communicationStatusError && (
+            <div
+              style={{ fontSize: "10px", color: "#d32f2f", marginTop: "3px" }}
+            >
+              Communication {communicationStatusError}
+            </div>
+          )}
+        </div>
+
+        {/* 2. Mode / Reason & Response Status */}
+        <Row gutter={[12, 8]} style={{ marginBottom: "12px" }}>
+          <Col xs={24} sm={14}>
+            <div style={{ marginBottom: "5px" }}>
+              <span
+                style={{ fontSize: "11px", fontWeight: 600, color: "#1e293b" }}
+              >
+                {communicationStatus == 2 ? "Reason" : "Mode"}{" "}
+                <span style={{ color: "#ef4444" }}>*</span>
+              </span>
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+              {(communicationStatus == 2
+                ? [
+                    { id: 5, name: "Ringing" },
+                    { id: 8, name: "Switched Off" },
+                    { id: 9, name: "Busy" },
+                    { id: 10, name: "Call Back" },
+                    { id: 6, name: "Data Incorrect" },
+                  ]
+                : [
+                    { id: 1, name: "Phone Call" },
+                    { id: 2, name: "WhatsApp" },
+                    { id: 4, name: "Email" },
+                    { id: 7, name: "Direct" },
+                  ]
+              ).map((opt) => {
+                const active = String(contactMode) === String(opt.id);
+                const isDisabled = !communicationStatus;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={isDisabled}
+                    className={`adm_filter_pill ${active ? "active" : ""}`}
+                    style={{
+                      "--pill-color": "#4f46e5",
+                      ...(isDisabled
+                        ? { opacity: 0.55, cursor: "not-allowed" }
+                        : {}),
+                    }}
+                    onClick={() => {
+                      const value = opt.id;
+                      setContactMode(value);
+                      if ([5, 8, 9, 10].includes(Number(value))) {
+                        setResponseStatus("Not-Received");
+                        setResponseStatusError("");
+                        setFollowupType(10);
+                        setFollowupTypeError("");
+                        if (showCounselOption) {
+                          setCounsel("Not Given");
+                          setCounselType(null);
+                          setCounselTypeError("");
+                        }
+                      } else if (value == 6) {
+                        setResponseStatus("Not-Received");
+                        setResponseStatusError("");
+                        setFollowupType(null);
+                        setFollowupTypeError("");
+                        setNxtFollowupDate(null);
+                        setNxtFollowupDateError("");
+                        setNextFollowupTime(null);
+                        if (showCounselOption) {
+                          setCounsel("Not Given");
+                          setCounselType(null);
+                          setCounselTypeError("");
+                        }
+                      } else {
+                        setResponseStatus(null);
+                        setResponseStatusError("");
+                        setFollowupType(null);
+                        setFollowupTypeError("");
+                      }
+                      if (validationTrigger) {
+                        setContactModeError(selectValidator(value));
+                      } else {
+                        setContactModeError("");
+                      }
+                    }}
+                  >
+                    {opt.name}
+                  </button>
+                );
+              })}
+            </div>
+            {contactModeError && (
+              <div
+                style={{ fontSize: "10px", color: "#d32f2f", marginTop: "3px" }}
+              >
+                {communicationStatus == 2 ? "Reason" : "Mode"}{" "}
+                {contactModeError}
+              </div>
+            )}
           </Col>
-          <Col span={8}>
-            <CommonSelectField
-              label={communicationStatus == 2 ? "Reason" : "Mode"}
-              height={"33px"}
-              labelFontSize={"11px"}
-              labelMarginTop={"0px"}
-              fontSize={"11.5px"}
-              required={true}
-              options={
-                communicationStatus == 2
-                  ? [{ id: 5, name: "No Response" }]
-                  : [
-                      { id: 1, name: "Phone Call" },
-                      { id: 2, name: "WhatsApp" },
-                      { id: 3, name: "SMS" },
-                      { id: 4, name: "Email" },
-                      { id: 7, name: "Direct" },
-                    ]
-              }
-              onChange={(e) => {
-                const value = e.target.value;
-                setContactMode(value);
-                if (value == 5) {
-                  setResponseStatus("Not-Received");
-                  setResponseStatusError("");
-                  setFollowupType(10);
-                  setFollowupTypeError("");
-                }
-                if (validationTrigger) {
-                  setContactModeError(selectValidator(value));
-                }
-              }}
-              value={contactMode}
-              error={contactModeError}
-              disabled={!communicationStatus}
-              errorFontSize={"9px"}
-            />
-          </Col>
-          <Col span={8}>
-            <CommonSelectField
-              label="Response Status"
-              height={"33px"}
-              labelFontSize={"11px"}
-              labelMarginTop={"0px"}
-              fontSize={"11.5px"}
-              required={true}
-              value={responseStatus}
-              onChange={(e) => {
-                setResponseStatus(e.target.value);
-                setResponseStatusError(selectValidator(e.target.value));
-              }}
-              options={[
+
+          <Col xs={24} sm={10}>
+            <div style={{ marginBottom: "5px" }}>
+              <span
+                style={{ fontSize: "11px", fontWeight: 600, color: "#1e293b" }}
+              >
+                Response Status <span style={{ color: "#ef4444" }}>*</span>
+              </span>
+            </div>
+            <div style={{ display: "flex", gap: "6px" }}>
+              {[
                 { id: "Received", name: "Received" },
                 { id: "Not-Received", name: "Not-Received" },
-              ]}
-              error={responseStatusError}
-              disabled={contactMode == 5 || contactMode == 6}
-              errorFontSize={"9px"}
-            />
+              ].map((opt) => {
+                const active = responseStatus === opt.id;
+                const isDisabled =
+                  [5, 8, 9, 10].includes(Number(contactMode)) ||
+                  contactMode == 6;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={isDisabled}
+                    className={`adm_filter_pill ${active ? "active" : ""}`}
+                    style={{
+                      flex: 1,
+                      justifyContent: "center",
+                      "--pill-color": "#4f46e5",
+                      ...(isDisabled
+                        ? { opacity: 0.55, cursor: "not-allowed" }
+                        : {}),
+                    }}
+                    onClick={() => {
+                      setResponseStatus(opt.id);
+                      setResponseStatusError(selectValidator(opt.id));
+                      if (opt.id === "Not-Received" && showCounselOption) {
+                        setCounsel("Not Given");
+                        setCounselType(null);
+                        setCounselTypeError("");
+                      }
+                    }}
+                  >
+                    {opt.name}
+                  </button>
+                );
+              })}
+            </div>
+            {responseStatusError && (
+              <div
+                style={{ fontSize: "10px", color: "#d32f2f", marginTop: "3px" }}
+              >
+                Response Status {responseStatusError}
+              </div>
+            )}
           </Col>
-          <Col span={8} style={{ marginTop: "24px" }}>
-            <CommonSelectField
-              label="Follow-up Type"
-              height={"33px"}
-              labelFontSize={"11px"}
-              labelMarginTop={"0px"}
-              fontSize={"11.5px"}
-              required={true}
-              value={followupType}
-              onChange={(e) => {
-                const value = e.target.value;
-                setFollowupType(value);
-                setFollowupTypeError(selectValidator(value));
-                if (value == 2) {
-                  setNxtFollowupDate(null);
-                  setNxtFollowupDateError("");
-                  setNextFollowupTime(null);
-                  setInterestRate(1);
-                }
-              }}
-              options={[
-                { id: 5, name: "Sales Ready", color: "#dc2626" },
-                { id: 1, name: "Highly Interested", color: "#f97316" },
-                { id: 8, name: "Interested", color: "#eab308" },
-                { id: 9, name: "Exploring", color: "#3b82f6" },
-                {
-                  id: 10,
-                  name: "Not Responding",
-                  color: "#4b5563",
-                },
-                { id: 2, name: "Not Interested", color: "#111827" },
-              ].filter((option) =>
+        </Row>
+
+        {/* 3. Counsel (shown until Counsel is Given) */}
+        {showCounselOption && (
+          <div style={{ marginBottom: "12px" }}>
+            <div style={{ marginBottom: "5px" }}>
+              <span
+                style={{ fontSize: "11px", fontWeight: 600, color: "#1e293b" }}
+              >
+                Counsel <span style={{ color: "#ef4444" }}>*</span>
+              </span>
+            </div>
+            <div style={{ display: "flex", gap: "8px" }}>
+              {[
+                { id: "Given", name: "Given" },
+                { id: "Not Given", name: "Not Given" },
+                { id: "Demo Scheduled", name: "Demo Scheduled" },
+              ].map((opt) => {
+                const active = counsel === opt.id;
+                const isDisabled =
+                  [5, 8, 9, 10].includes(Number(contactMode)) ||
+                  contactMode == 6 ||
+                  responseStatus === "Not-Received" ||
+                  !communicationStatus;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={isDisabled}
+                    className={`adm_filter_pill ${active ? "active" : ""}`}
+                    style={{
+                      flex: 1,
+                      justifyContent: "center",
+                      padding: "5px 10px",
+                      "--pill-color": "#4f46e5",
+                      ...(isDisabled
+                        ? { opacity: 0.55, cursor: "not-allowed" }
+                        : {}),
+                    }}
+                    onClick={() => {
+                      const val = opt.id;
+                      setCounsel(val);
+                      if (val !== "Given") {
+                        setCounselType(null);
+                        setCounselTypeError("");
+                      }
+                    }}
+                  >
+                    {opt.name}
+                  </button>
+                );
+              })}
+            </div>
+
+            {counsel === "Given" && (
+              <div style={{ marginTop: "8px" }}>
+                <div
+                  style={{
+                    fontSize: "10.5px",
+                    fontWeight: 500,
+                    color: "#475569",
+                    marginBottom: "4px",
+                  }}
+                >
+                  Counsel Type <span style={{ color: "#ef4444" }}>*</span>
+                </div>
+                <div style={{ display: "flex", gap: "6px" }}>
+                  {[
+                    {
+                      id: "Excellent",
+                      label: "Excellent",
+                      color: "#15803d",
+                    },
+                    {
+                      id: "Good",
+                      label: "Good",
+                      color: "#1d4ed8",
+                    },
+                    {
+                      id: "Poor",
+                      label: "Poor",
+                      color: "#b91c1c",
+                    },
+                  ].map((opt) => {
+                    const active = counselType === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className={`adm_filter_pill ${active ? "active" : ""}`}
+                        style={{
+                          flex: 1,
+                          justifyContent: "center",
+                          "--pill-color": opt.color,
+                        }}
+                        onClick={() => {
+                          setCounselType(opt.id);
+                          setCounselTypeError("");
+                        }}
+                      >
+                        <span className="adm_filter_pill_dot" />
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {counselTypeError && (
+                  <div
+                    style={{
+                      fontSize: "10px",
+                      color: "#d32f2f",
+                      marginTop: "3px",
+                    }}
+                  >
+                    Counsel Type {counselTypeError}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 4. Follow-up Type */}
+        <div style={{ marginBottom: "12px" }}>
+          <div style={{ marginBottom: "5px" }}>
+            <span
+              style={{ fontSize: "11px", fontWeight: 600, color: "#1e293b" }}
+            >
+              Follow-up Type <span style={{ color: "#ef4444" }}>*</span>
+            </span>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+            {[
+              { id: 5, name: "Sales Ready", color: "#dc2626" },
+              { id: 1, name: "Highly Interested", color: "#f97316" },
+              { id: 8, name: "Interested", color: "#eab308" },
+              { id: 9, name: "Exploring", color: "#3b82f6" },
+              { id: 10, name: "Not Responding", color: "#4b5563" },
+              { id: 2, name: "Not Interested", color: "#111827" },
+            ]
+              .filter((option) =>
                 is_moveto_interested
                   ? option.id !== 10 && option.id !== 2
                   : true,
-              )}
-              renderOption={(props, option) => (
-                <li {...props}>
-                  <div
+              )
+              .map((opt) => {
+                const active = String(followupType) === String(opt.id);
+                const isDisabled =
+                  [5, 8, 9, 10].includes(Number(contactMode)) ||
+                  contactMode == 6;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={isDisabled}
+                    className={`adm_filter_pill ${active ? "active" : ""}`}
                     style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "8px",
+                      "--pill-color": opt.color,
+                      ...(isDisabled
+                        ? { opacity: 0.55, cursor: "not-allowed" }
+                        : {}),
+                    }}
+                    onClick={() => {
+                      const value = opt.id;
+                      setFollowupType(value);
+                      setFollowupTypeError(selectValidator(value));
+                      if (value == 2) {
+                        setNxtFollowupDate(null);
+                        setNxtFollowupDateError("");
+                        setNextFollowupTime(null);
+                        setInterestRate(1);
+                      }
                     }}
                   >
-                    <span
-                      style={{
-                        width: "10px",
-                        height: "10px",
-                        borderRadius: "50%",
-                        backgroundColor: option.color || "gray",
-                      }}
-                    ></span>
-                    <span>{option.name}</span>
-                  </div>
-                </li>
-              )}
-              error={followupTypeError}
-              disabled={contactMode == 5 || contactMode == 6}
-              errorFontSize={"9px"}
-            />
-          </Col>
-          <Col span={8} style={{ marginTop: "24px" }}>
-            <CommonNxtFollowupDatePicker
-              label="Next Follow-up Date"
-              height={"33px"}
-              labelFontSize={"11px"}
-              labelMarginTop={"0px"}
-              fontSize={"11.5px"}
-              iconSize={"15px"}
-              required={true}
-              value={nxtFollowupDate}
-              onChange={(val) => {
-                setNxtFollowupDate(val);
-                setNxtFollowupDateError(selectValidator(val));
-              }}
-              leadTemperature={parseInt(leadDetails?.lead_status_id)}
-              error={nxtFollowupDateError}
-              disabled={
-                followupType == null || followupType === "" || followupType == 2
-              }
-              errorFontSize={"9px"}
-            />
-          </Col>
+                    <span className="adm_filter_pill_dot" />
+                    <span>{opt.name}</span>
+                  </button>
+                );
+              })}
+          </div>
+          {followupTypeError && (
+            <div
+              style={{ fontSize: "10px", color: "#d32f2f", marginTop: "3px" }}
+            >
+              Follow-up Type {followupTypeError}
+            </div>
+          )}
+        </div>
 
-          <Col span={8} style={{ marginTop: "24px" }}>
-            <CommonMuiDateTimePicker
-              label="Next Follow-up Time"
-              required={false}
-              value={nextFollowupTime}
-              onChange={(val) => setNextFollowupTime(val)}
-              error={""}
-              onlyTime={true}
-              height={"33px"}
-              labelFontSize={"11px"}
-              labelMarginTop={"0px"}
-              fontSize={"11.5px"}
-              iconSize={"15px"}
-              disabled={
-                contactMode == 6 ||
-                followupType == null ||
-                followupType === "" ||
-                followupType == 2
-              }
-            />
-          </Col>
-          <Col span={8} style={{ marginTop: "24px" }}>
-            <p style={{ fontWeight: "500", fontSize: "13px", color: "gray" }}>
+        {/* 4. Next Follow-up Date & Time + Quick Presets */}
+        <div style={{ marginBottom: "12px" }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: "6px",
+              marginBottom: "6px",
+            }}
+          >
+            <span
+              style={{ fontSize: "11px", fontWeight: 600, color: "#1e293b" }}
+            >
+              Next Follow-Up Date &amp; Time{" "}
+              <span style={{ color: "#ef4444" }}>*</span>
+            </span>
+            <div style={{ display: "flex", gap: "4px" }}>
+              {[
+                {
+                  label: "+2 Hours",
+                  getDate: () => moment().add(2, "hours").toDate(),
+                },
+                {
+                  label: "Tomorrow 10 AM",
+                  getDate: () =>
+                    moment()
+                      .add(1, "day")
+                      .hour(10)
+                      .minute(0)
+                      .second(0)
+                      .toDate(),
+                },
+              ].map((preset) => {
+                const isDisabled =
+                  followupType == null ||
+                  followupType === "" ||
+                  followupType == 2 ||
+                  contactMode == 6;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    disabled={isDisabled}
+                    className="adm_filter_pill"
+                    style={{
+                      padding: "2px 8px",
+                      fontSize: "10px",
+                      marginBottom: 0,
+                      ...(isDisabled
+                        ? { opacity: 0.55, cursor: "not-allowed" }
+                        : {}),
+                    }}
+                    onClick={() => {
+                      const dt = preset.getDate();
+                      setNxtFollowupDate(dt);
+                      setNxtFollowupDateError("");
+                      setNextFollowupTime(dt);
+                    }}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <Row gutter={12}>
+            <Col span={12}>
+              <CommonNxtFollowupDatePicker
+                label="Next Follow-up Date"
+                height={"33px"}
+                labelFontSize={"11px"}
+                labelMarginTop={"0px"}
+                fontSize={"11.5px"}
+                iconSize={"15px"}
+                required={true}
+                value={nxtFollowupDate}
+                onChange={(val) => {
+                  setNxtFollowupDate(val);
+                  setNxtFollowupDateError(selectValidator(val));
+                }}
+                leadTemperature={parseInt(leadDetails?.lead_status_id)}
+                error={nxtFollowupDateError}
+                disabled={
+                  followupType == null ||
+                  followupType === "" ||
+                  followupType == 2
+                }
+                errorFontSize={"9px"}
+              />
+            </Col>
+            <Col span={12}>
+              <CommonMuiDateTimePicker
+                label="Next Follow-up Time"
+                required={false}
+                value={nextFollowupTime}
+                onChange={(val) => setNextFollowupTime(val)}
+                error={""}
+                onlyTime={true}
+                height={"33px"}
+                labelFontSize={"11px"}
+                labelMarginTop={"0px"}
+                fontSize={"11.5px"}
+                iconSize={"15px"}
+                disabled={
+                  contactMode == 6 ||
+                  followupType == null ||
+                  followupType === "" ||
+                  followupType == 2
+                }
+              />
+            </Col>
+          </Row>
+        </div>
+
+        {/* 5. Interest Rating & Add to today's follow-up */}
+        <Row gutter={12} align="middle" style={{ marginBottom: "14px" }}>
+          <Col span={12}>
+            <p
+              style={{
+                fontWeight: "500",
+                fontSize: "12px",
+                color: "#475569",
+                marginBottom: "2px",
+              }}
+            >
               Interest Rating
             </p>
             <Rate
-              style={{ marginTop: "6px", fontSize: "20px" }}
+              style={{ fontSize: "18px" }}
               value={interestRate}
               onChange={setInterestRate}
               disabled={contactMode == 6 || followupType == 2}
             />
           </Col>
-          <Col span={9} style={{ marginTop: "40px" }}>
+          <Col
+            span={12}
+            style={{ display: "flex", justifyContent: "flex-end" }}
+          >
             <Checkbox
               checked={addTodayFollowup}
               onChange={(e) => setAddTodayFollowup(e.target.checked)}
@@ -956,7 +1334,7 @@ export default function FollowUpDrawerForm({
             >
               <span
                 style={{
-                  fontSize: "13px",
+                  fontSize: "12px",
                   color: "#475569",
                   fontWeight: 500,
                 }}

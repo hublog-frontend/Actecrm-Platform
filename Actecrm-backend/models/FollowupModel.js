@@ -379,6 +379,8 @@ const FollowupModel = {
               COALESCE(lh.next_follow_up_date, l.next_follow_up_date) AS next_follow_up_date,
               lh.next_followup_time,
               l.expected_join_date,
+              l.counsel,
+              l.counsel_type,
               COALESCE(NULLIF(luh.comments, ''), l.comments) AS comments,
               luh.updated_date,
               lh.is_updated,

@@ -141,6 +141,8 @@ const insertLead = async (request, response) => {
     assigned_to,
     assigned_branch_id,
     is_shared,
+    preferred_branch_id,
+    counsel_type,
   } = request.body;
   try {
     const result = await LeadModel.insertLead(
@@ -190,6 +192,8 @@ const insertLead = async (request, response) => {
       assigned_to,
       assigned_branch_id,
       is_shared,
+      preferred_branch_id,
+      counsel_type,
     );
     return response.status(201).send({
       message: "Lead added successfully",
@@ -296,6 +300,8 @@ const updateFollowUp = async (request, response) => {
     next_follow_up_date,
     next_follow_up_time,
     response_status,
+    counsel,
+    counsel_type,
   } = request.body;
   try {
     const result = await LeadModel.updateFollowUp(
@@ -312,6 +318,8 @@ const updateFollowUp = async (request, response) => {
       next_follow_up_date,
       next_follow_up_time,
       response_status,
+      counsel,
+      counsel_type,
     );
     return response.status(200).send({
       message: "Updated successfully",
@@ -369,6 +377,9 @@ const updateLead = async (request, response) => {
     updated_by,
     interest_rate,
     response_status,
+    preferred_branch_id,
+    counsel_type,
+    lead_score,
   } = request.body;
   try {
     const result = await LeadModel.updateLead(
@@ -414,6 +425,9 @@ const updateLead = async (request, response) => {
       updated_by,
       interest_rate,
       response_status,
+      preferred_branch_id,
+      counsel_type,
+      lead_score,
     );
     return response.status(200).send({
       message: "Updated successfully",
@@ -459,7 +473,8 @@ const getRegion = async (request, response) => {
 
 const getAreas = async (request, response) => {
   try {
-    const result = await LeadModel.getAreas();
+    const search = request.query?.search || request.query?.name || "";
+    const result = await LeadModel.getAreas(search);
     return response.status(200).send({
       message: "Areas fetched successfully",
       data: result,
@@ -1337,6 +1352,9 @@ const dormantToInterested = async (request, response) => {
     contact_mode,
     interest_rate,
     response_status,
+    preferred_branch_id,
+    counsel_type,
+    lead_score,
   } = request.body;
   try {
     const result = await LeadModel.dormantToInterested(
@@ -1350,6 +1368,9 @@ const dormantToInterested = async (request, response) => {
       contact_mode,
       interest_rate,
       response_status,
+      preferred_branch_id,
+      counsel_type,
+      lead_score,
     );
     return response.status(200).send({
       message: "Lead converted from dormant to interested successfully",

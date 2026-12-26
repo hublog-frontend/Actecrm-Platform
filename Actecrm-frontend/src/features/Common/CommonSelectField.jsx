@@ -34,9 +34,27 @@ export default function CommonSelectField({
   borderLeftNone,
   onFocus,
   onBlur,
+  onInputChange,
+  filterOptions,
+  noOptionsText,
+  inputValue,
   errorLabel,
   loading = false, // ✅ Add this
 }) {
+  const formatOptionLabel = (option) => {
+    if (!option) return "";
+    if (showLabelStatus === "Name") return option?.name || "";
+    if (showLabelStatus === "Email") return option?.email || "";
+    if (showLabelStatus === "Mobile") return option?.mobile || "";
+    if (showLabelStatus === "Trainer Id") return option?.trainer_code || "";
+    if (option?.user_name) {
+      return option?.view_user_id
+        ? `${option.view_user_id} - ${option.user_name}`
+        : option.user_name;
+    }
+    return option?.exp_range || option?.name || option?.label || "";
+  };
+
   return (
     <div style={style}>
       <FormControl
@@ -69,24 +87,15 @@ export default function CommonSelectField({
         <Autocomplete
           options={options}
           loading={loading}
+          filterOptions={filterOptions}
+          onInputChange={onInputChange}
+          {...(inputValue !== undefined ? { inputValue } : {})}
           value={
             options.find(
               (opt) => String(opt.user_id ?? opt.id) === String(value),
             ) || null
           }
-          getOptionLabel={(option) =>
-            showLabelStatus === "Name"
-              ? option?.name
-              : showLabelStatus === "Email"
-                ? option?.email
-                : showLabelStatus === "Mobile"
-                  ? option?.mobile
-                  : showLabelStatus === "Trainer Id"
-                    ? option?.trainer_code
-                    : option?.user_name
-                      ? `${option.view_user_id} - ${option.user_name} `
-                      : option?.exp_range || option?.name || ""
-          }
+          getOptionLabel={formatOptionLabel}
           onChange={(event, newValue) =>
             onChange({
               target: {
@@ -109,7 +118,9 @@ export default function CommonSelectField({
           }
           disableClearable={disableClearable ?? true}
           getOptionDisabled={(option) =>
-            option.is_active === false || option.is_active === 0
+            Boolean(option.isHint) ||
+            option.is_active === false ||
+            option.is_active === 0
           }
           sx={{
             "& .MuiAutocomplete-clearIndicator": {
@@ -129,6 +140,8 @@ export default function CommonSelectField({
               >
                 Loading...
               </span>
+            ) : noOptionsText !== undefined ? (
+              noOptionsText
             ) : (
               <span
                 style={{
@@ -195,10 +208,70 @@ export default function CommonSelectField({
             renderOption ||
             ((props, option) => {
               const { key, ...restProps } = props;
+              if (option?.isAddAction) {
+                return (
+                  <li
+                    key={key}
+                    {...restProps}
+                    style={{
+                      borderTop: "1px dashed #e2e8f0",
+                      marginTop: "4px",
+                      padding: "8px 12px",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      color: "#4f46e5",
+                      fontWeight: 600,
+                      fontSize: "12.5px",
+                      backgroundColor: "#fafbff",
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: "22px",
+                        height: "22px",
+                        borderRadius: "6px",
+                        backgroundColor: "#eef2ff",
+                        color: "#4f46e5",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontSize: "15px",
+                        fontWeight: 700,
+                        lineHeight: 1,
+                        flexShrink: 0,
+                      }}
+                    >
+                      +
+                    </span>
+                    <span>
+                      {option?.label ||
+                        option?.name?.replace(/^\+\s*/, "") ||
+                        "Add New"}
+                    </span>
+                  </li>
+                );
+              }
+              if (option?.isHint) {
+                return (
+                  <li
+                    key={key}
+                    {...restProps}
+                    style={{
+                      fontSize: "12px",
+                      color: "#94a3b8",
+                      fontStyle: "italic",
+                      padding: "8px 12px",
+                    }}
+                  >
+                    {option?.name || ""}
+                  </li>
+                );
+              }
               if (!option?.icon) {
                 return (
                   <li key={key} {...restProps}>
-                    {option?.name || option?.label || ""}
+                    {formatOptionLabel(option)}
                   </li>
                 );
               }
@@ -245,7 +318,7 @@ export default function CommonSelectField({
                         fontSize: "12.5px",
                       }}
                     >
-                      {option?.name || option?.label || ""}
+                      {formatOptionLabel(option)}
                     </span>
                   </div>
                 </li>

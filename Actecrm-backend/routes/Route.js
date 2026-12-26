@@ -670,6 +670,11 @@ router.post(
   verifyToken,
   NewDashboardController.getNewDashboardData,
 );
+router.post(
+  "/getDashboardComparisonData",
+  verifyToken,
+  NewDashboardController.getDashboardComparisonData,
+);
 
 router.post(
   "/getPreSalesReportsSummaryCounts",
