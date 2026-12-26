@@ -1,7 +1,73 @@
 const pool = require("../config/dbconfig");
 
+const verifyCourseManagePermission = async (jwtUserPkId) => {
+  if (!jwtUserPkId) {
+    const err = new Error("Unauthorized: Authentication required");
+    err.statusCode = 401;
+    throw err;
+  }
+
+  const [userRows] = await pool.query(
+    `SELECT id, user_id, roles FROM users WHERE id = ? AND is_active = 1 LIMIT 1`,
+    [jwtUserPkId],
+  );
+  if (userRows.length === 0) {
+    const err = new Error("Unauthorized: User not found");
+    err.statusCode = 401;
+    throw err;
+  }
+
+  let roleIds = [];
+  try {
+    const parsed = userRows[0].roles ? JSON.parse(userRows[0].roles) : [];
+    if (Array.isArray(parsed)) {
+      roleIds = parsed
+        .map((r) => Number(r.role_id ?? r))
+        .filter((n) => Number.isFinite(n) && n > 0);
+    }
+  } catch {
+    roleIds = [];
+  }
+
+  if (roleIds.length === 0) {
+    const err = new Error(
+      "Forbidden: You do not have permission to approve or merge courses",
+    );
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const placeholders = roleIds.map(() => "?").join(", ");
+  const [permRows] = await pool.query(
+    `SELECT rp.id
+     FROM role_permissions AS rp
+     INNER JOIN permissions AS p ON rp.permission_id = p.permission_id
+     WHERE rp.role_id IN (${placeholders})
+       AND p.permission_name IN ('Settings Page', 'Add Permissions')
+       AND p.is_active = 1
+     LIMIT 1`,
+    roleIds,
+  );
+
+  if (permRows.length === 0) {
+    const err = new Error(
+      "Forbidden: You do not have permission to approve or merge courses",
+    );
+    err.statusCode = 403;
+    throw err;
+  }
+
+  return userRows[0].user_id;
+};
+
 const TrainerModel = {
-  getTechnologies: async (name, start_date, end_date, region_id) => {
+  getTechnologies: async (
+    name,
+    start_date,
+    end_date,
+    region_id,
+    approval_status,
+  ) => {
     try {
       const queryParams = [];
       let getQuery = `SELECT
@@ -13,10 +79,22 @@ const TrainerModel = {
                           t.syllabus,
                           t.is_server,
                           t.server_amount,
+                          t.approval_status,
+                          t.created_by,
+                          u.user_name AS created_by_name,
+                          t.created_date,
                           IFNULL(COUNT(lm.id), 0) AS total_leads,
-                          SUM(CASE WHEN c.id IS NOT NULL THEN 1 ELSE 0 END) AS total_customer
+                          SUM(CASE WHEN c.id IS NOT NULL THEN 1 ELSE 0 END) AS total_customer,
+                          IFNULL(tr.total_trainer, 0) AS total_trainer
                       FROM
                           technologies AS t
+                      LEFT JOIN users AS u ON
+                        u.user_id = t.created_by
+                      LEFT JOIN (
+                        SELECT technology_id, COUNT(*) AS total_trainer
+                        FROM trainer
+                        GROUP BY technology_id
+                      ) AS tr ON tr.technology_id = t.id
                       LEFT JOIN lead_master AS lm ON
                         t.id = lm.primary_course_id`;
 
@@ -35,6 +113,11 @@ const TrainerModel = {
                     WHERE
                         t.is_active = 1`;
 
+      if (approval_status) {
+        getQuery += ` AND t.approval_status = ?`;
+        queryParams.push(approval_status);
+      }
+
       if (name) {
         getQuery += ` AND t.name LIKE ?`;
         queryParams.push(`%${String(name).trim()}%`);
@@ -46,15 +129,35 @@ const TrainerModel = {
                         t.price,
                         t.offer_price,
                         t.brouchures,
-                        t.syllabus
+                        t.syllabus,
+                        t.is_server,
+                        t.server_amount,
+                        t.approval_status,
+                        t.created_by,
+                        u.user_name,
+                        t.created_date,
+                        tr.total_trainer
                     ORDER BY
-                        total_leads
-                    DESC`;
+                        ${approval_status === "Pending" ? "t.id DESC" : "total_leads DESC"}`;
       const [tech] = await pool.query(getQuery, queryParams);
       return tech;
     } catch (error) {
       throw new Error(error.message);
     }
+  },
+
+  getTechnologyStatusCounts: async () => {
+    const [rows] = await pool.query(
+      `SELECT
+         SUM(CASE WHEN approval_status = 'Approved' THEN 1 ELSE 0 END) AS approved_count,
+         SUM(CASE WHEN approval_status = 'Pending' THEN 1 ELSE 0 END) AS pending_count
+       FROM technologies
+       WHERE is_active = 1`,
+    );
+    return {
+      approved_count: Number(rows[0]?.approved_count || 0),
+      pending_count: Number(rows[0]?.pending_count || 0),
+    };
   },
 
   getBatches: async () => {
@@ -1059,6 +1162,9 @@ const TrainerModel = {
     offer_price,
     brouchures,
     syllabus,
+    approval_status = "Approved",
+    created_by = null,
+    created_date = null,
   ) => {
     try {
       const [isNameExists] = await pool.query(
@@ -1068,9 +1174,21 @@ const TrainerModel = {
       if (isNameExists.length > 0)
         throw new Error("The course name already exists.");
 
+      const normalizedStatus =
+        approval_status === "Pending" ? "Pending" : "Approved";
+
       const [result] = await pool.query(
-        `INSERT INTO technologies(name, price, offer_price, brouchures, syllabus) VALUES(?, ?, ?, ?, ?)`,
-        [course_name, price, offer_price, brouchures, syllabus],
+        `INSERT INTO technologies(name, price, offer_price, brouchures, syllabus, approval_status, created_by, created_date) VALUES(?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          course_name,
+          price,
+          offer_price,
+          brouchures,
+          syllabus,
+          normalizedStatus,
+          created_by || null,
+          created_date || null,
+        ],
       );
       return result.affectedRows;
     } catch (error) {
@@ -1132,6 +1250,147 @@ const TrainerModel = {
       return result.affectedRows;
     } catch (error) {
       throw new Error(error.message);
+    }
+  },
+
+  approveTechnology: async (id, jwtUserPkId) => {
+    await verifyCourseManagePermission(jwtUserPkId);
+
+    const courseId = Number(id);
+    if (!Number.isInteger(courseId) || courseId <= 0) {
+      const err = new Error("Invalid course id");
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const [existing] = await pool.query(
+      `SELECT id, approval_status FROM technologies WHERE id = ? AND is_active = 1 LIMIT 1`,
+      [courseId],
+    );
+    if (existing.length === 0) {
+      const err = new Error("Course not found");
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const [result] = await pool.query(
+      `UPDATE technologies SET approval_status = 'Approved' WHERE id = ?`,
+      [courseId],
+    );
+    return result.affectedRows;
+  },
+
+  mergeTechnologies: async (sourceCourseId, targetCourseId, jwtUserPkId) => {
+    await verifyCourseManagePermission(jwtUserPkId);
+
+    const sourceId = Number(sourceCourseId);
+    const targetId = Number(targetCourseId);
+
+    if (
+      !Number.isInteger(sourceId) ||
+      sourceId <= 0 ||
+      !Number.isInteger(targetId) ||
+      targetId <= 0
+    ) {
+      const err = new Error("Valid source and target course IDs are required");
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (sourceId === targetId) {
+      const err = new Error("Cannot merge a course into itself");
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+
+      const [courses] = await connection.query(
+        `SELECT id, name, approval_status FROM technologies WHERE id IN (?, ?) AND is_active = 1 FOR UPDATE`,
+        [sourceId, targetId],
+      );
+
+      const sourceCourse = courses.find((c) => c.id === sourceId);
+      const targetCourse = courses.find((c) => c.id === targetId);
+
+      if (!sourceCourse) {
+        const err = new Error("Source pending course not found");
+        err.statusCode = 404;
+        throw err;
+      }
+      if (!targetCourse) {
+        const err = new Error("Target existing course not found");
+        err.statusCode = 404;
+        throw err;
+      }
+      if (targetCourse.approval_status !== "Approved") {
+        const err = new Error(
+          "Target course must be an approved existing course",
+        );
+        err.statusCode = 400;
+        throw err;
+      }
+
+      const [primaryRes] = await connection.query(
+        `UPDATE lead_master SET primary_course_id = ? WHERE primary_course_id = ?`,
+        [targetId, sourceId],
+      );
+      const [secondaryRes] = await connection.query(
+        `UPDATE lead_master SET secondary_course_id = ? WHERE secondary_course_id = ?`,
+        [targetId, sourceId],
+      );
+      const [customerRes] = await connection.query(
+        `UPDATE customers SET enrolled_course = ? WHERE enrolled_course = ?`,
+        [targetId, sourceId],
+      );
+      const [batchRes] = await connection.query(
+        `UPDATE batch_master SET course_id = ? WHERE course_id = ?`,
+        [targetId, sourceId],
+      );
+      const [trainerRes] = await connection.query(
+        `UPDATE trainer SET technology_id = ? WHERE technology_id = ?`,
+        [targetId, sourceId],
+      );
+      const [waRes] = await connection.query(
+        `UPDATE whatsapp_campaigns SET course_id = ? WHERE course_id = ?`,
+        [targetId, sourceId],
+      );
+      const [waPlacementRes] = await connection.query(
+        `UPDATE whatsapp_placement_campaigns SET course_id = ? WHERE course_id = ?`,
+        [targetId, sourceId],
+      );
+
+      const [deleteRes] = await connection.query(
+        `DELETE FROM technologies WHERE id = ?`,
+        [sourceId],
+      );
+
+      if (deleteRes.affectedRows === 0) {
+        throw new Error("Failed to delete duplicate course");
+      }
+
+      await connection.commit();
+
+      return {
+        mergedFrom: { id: sourceCourse.id, name: sourceCourse.name },
+        mergedInto: { id: targetCourse.id, name: targetCourse.name },
+        updatedCounts: {
+          leadPrimary: primaryRes.affectedRows,
+          leadSecondary: secondaryRes.affectedRows,
+          customers: customerRes.affectedRows,
+          batches: batchRes.affectedRows,
+          trainers: trainerRes.affectedRows,
+          whatsappCampaigns: waRes.affectedRows,
+          whatsappPlacementCampaigns: waPlacementRes.affectedRows,
+        },
+      };
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
     }
   },
 

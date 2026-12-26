@@ -174,6 +174,16 @@ router.post(
 );
 router.post("/partPayment", verifyToken, PaymentController.partPayment);
 router.post("/addTechnologies", verifyToken, TrainerController.addTechnologies);
+router.post(
+  "/approveTechnology",
+  verifyToken,
+  TrainerController.approveTechnology,
+);
+router.post(
+  "/mergeTechnologies",
+  verifyToken,
+  TrainerController.mergeTechnologies,
+);
 router.get("/getCertificate", verifyToken, CustomerController.getCertificate);
 router.get("/getAreas", LeadController.getAreas);
 router.post("/insertArea", LeadController.insertArea);

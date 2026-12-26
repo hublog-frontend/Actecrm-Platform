@@ -65,6 +65,7 @@ export default function Settings() {
     }
   }, [activePage]);
   const [usersCount, setUsersCount] = useState(0);
+  const [coursesCount, setCoursesCount] = useState(0);
   const [userTableLoading, setUserTableLoading] = useState(true);
   const [groupLoading, setGroupLoading] = useState(true);
   const [roleLoading, setRoleLoading] = useState(true);
@@ -641,7 +642,7 @@ export default function Settings() {
             }
             onClick={() => setActivePage("courses")}
           >
-            {`Courses ${courseData.length >= 1 ? `( ${courseData.length} )` : ""}`}
+            {`Courses ${coursesCount >= 1 ? `( ${coursesCount} )` : ""}`}
           </button>
         </div>
       </div>
@@ -677,7 +678,7 @@ export default function Settings() {
 
       {hasVisitedCourses && (
         <div style={{ display: activePage === "courses" ? "block" : "none" }}>
-          <Courses />
+          <Courses setCoursesCount={setCoursesCount} />
         </div>
       )}
     </div>

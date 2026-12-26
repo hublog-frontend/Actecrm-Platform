@@ -379,7 +379,7 @@ export default function LeadManager() {
       const order = [
         "Call",
         "IVR",
-        "Walkin",
+        "Direct",
         "Website",
         "Google Ads",
         "Social Media",

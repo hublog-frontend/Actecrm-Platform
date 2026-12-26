@@ -1271,10 +1271,18 @@ const AddNewLead = forwardRef(
 
       if (courseValidate) return;
 
+      const getLoginUserDetails = localStorage.getItem("loginUserDetails");
+      const convertAsJson = getLoginUserDetails
+        ? JSON.parse(getLoginUserDetails)
+        : null;
+
       const payload = {
         course_name: courseName,
         price: 0,
         offer_price: 0,
+        approval_status: "Pending",
+        created_by: convertAsJson?.user_id || null,
+        created_date: formatToBackendIST(new Date()),
       };
       setAddCourseLoading(true);
 
@@ -1958,7 +1966,7 @@ const AddNewLead = forwardRef(
         counselPts = 5;
         counselStatus = "Given • Poor";
       } else if (counsel === "Given") {
-        counselStatus = "Select Counsel Type";
+        counselStatus = "Select Counselling Type";
       }
 
       // 3. Lead Temperature / Urgency (Max 25)
@@ -2847,30 +2855,6 @@ const AddNewLead = forwardRef(
 
                 <div style={{ marginBottom: "22px" }}>
                   <CommonSelectField
-                    label="Batch Mode"
-                    onChange={(e) => {
-                      setPreferredBatch(e.target.value);
-                    }}
-                    options={[
-                      {
-                        id: 1,
-                        name: "Normal",
-                      },
-                      {
-                        id: 2,
-                        name: "Fastrack",
-                      },
-                    ]}
-                    value={preferredBatch}
-                    height={"35px"}
-                    labelFontSize={"11.5px"}
-                    errorFontSize={"9px"}
-                    labelMarginTop={"0px"}
-                  />
-                </div>
-
-                <div style={{ marginBottom: "0px" }}>
-                  <CommonSelectField
                     label="Batch Type"
                     onChange={(e) => {
                       setBatchTimings(e.target.value);
@@ -2890,6 +2874,30 @@ const AddNewLead = forwardRef(
                       },
                     ]}
                     value={batchTimings}
+                    height={"35px"}
+                    labelFontSize={"11.5px"}
+                    errorFontSize={"9px"}
+                    labelMarginTop={"0px"}
+                  />
+                </div>
+
+                <div style={{ marginBottom: "0px" }}>
+                  <CommonSelectField
+                    label="Batch Mode"
+                    onChange={(e) => {
+                      setPreferredBatch(e.target.value);
+                    }}
+                    options={[
+                      {
+                        id: 1,
+                        name: "Normal",
+                      },
+                      {
+                        id: 2,
+                        name: "Fastrack",
+                      },
+                    ]}
+                    value={preferredBatch}
                     height={"35px"}
                     labelFontSize={"11.5px"}
                     errorFontSize={"9px"}
@@ -3284,7 +3292,7 @@ const AddNewLead = forwardRef(
                     </Col>
                   </Row>
 
-                  {/* 3. Counsel & Conditional Counsel Type */}
+                  {/* 3. Counselling & Conditional Counselling Type */}
                   <div style={{ marginBottom: "11px" }}>
                     <div style={{ marginBottom: "5px" }}>
                       <span
@@ -3294,7 +3302,7 @@ const AddNewLead = forwardRef(
                           color: "#1e293b",
                         }}
                       >
-                        Counsel <span style={{ color: "#ef4444" }}>*</span>
+                        Counselling <span style={{ color: "#ef4444" }}>*</span>
                       </span>
                     </div>
                     <div style={{ display: "flex", gap: "6px" }}>
@@ -3349,7 +3357,7 @@ const AddNewLead = forwardRef(
                             marginBottom: "4px",
                           }}
                         >
-                          Counsel Type{" "}
+                          Counselling Type{" "}
                           <span style={{ color: "#ef4444" }}>*</span>
                         </div>
                         <div style={{ display: "flex", gap: "6px" }}>
@@ -3405,7 +3413,7 @@ const AddNewLead = forwardRef(
                               marginTop: "4px",
                             }}
                           >
-                            Counsel Type {counselTypeError}
+                            Counselling Type {counselTypeError}
                           </div>
                         )}
                       </div>

@@ -2,17 +2,24 @@ const { request, response } = require("express");
 const TrainerModel = require("../models/TrainerModel");
 
 const getTechnologies = async (request, response) => {
-  const { name, start_date, end_date, region_id } = request.body;
+  const { name, start_date, end_date, region_id, approval_status } =
+    request.body;
   try {
-    const tech = await TrainerModel.getTechnologies(
-      name,
-      start_date,
-      end_date,
-      region_id,
-    );
+    const [tech, statusCounts] = await Promise.all([
+      TrainerModel.getTechnologies(
+        name,
+        start_date,
+        end_date,
+        region_id,
+        approval_status,
+      ),
+      TrainerModel.getTechnologyStatusCounts(),
+    ]);
     return response.status(200).send({
       message: "Technologies fetched successfully",
       data: tech,
+      approved_count: statusCounts.approved_count,
+      pending_count: statusCounts.pending_count,
     });
   } catch (error) {
     response.status(500).send({
@@ -356,8 +363,16 @@ const getCusByTrainer = async (request, response) => {
 };
 
 const addTechnologies = async (request, response) => {
-  const { course_name, price, offer_price, brouchures, syllabus } =
-    request.body;
+  const {
+    course_name,
+    price,
+    offer_price,
+    brouchures,
+    syllabus,
+    approval_status,
+    created_by,
+    created_date,
+  } = request.body;
   try {
     const result = await TrainerModel.addTechnologies(
       course_name,
@@ -365,6 +380,9 @@ const addTechnologies = async (request, response) => {
       offer_price,
       brouchures,
       syllabus,
+      approval_status,
+      created_by,
+      created_date,
     );
     return response.status(201).send({
       message: "Course added successfully",
@@ -417,6 +435,47 @@ const deleteTechnologies = async (request, response) => {
   }
 };
 
+const approveTechnology = async (request, response) => {
+  const { course_id } = request.body;
+  try {
+    const result = await TrainerModel.approveTechnology(
+      course_id,
+      request.user?.id,
+    );
+    return response.status(200).send({
+      message: "Course approved successfully",
+      data: result,
+    });
+  } catch (error) {
+    const status = error.statusCode || 500;
+    response.status(status).send({
+      message: error.message || "Error while approving course",
+      details: error.message,
+    });
+  }
+};
+
+const mergeTechnologies = async (request, response) => {
+  const { source_course_id, target_course_id } = request.body;
+  try {
+    const result = await TrainerModel.mergeTechnologies(
+      source_course_id,
+      target_course_id,
+      request.user?.id,
+    );
+    return response.status(200).send({
+      message: "Courses merged successfully",
+      data: result,
+    });
+  } catch (error) {
+    const status = error.statusCode || 500;
+    response.status(status).send({
+      message: error.message || "Error while merging courses",
+      details: error.message,
+    });
+  }
+};
+
 const addSkills = async (request, response) => {
   const { skill_name } = request.body;
   try {
@@ -464,4 +523,6 @@ module.exports = {
   getSkills,
   updateTechnologies,
   deleteTechnologies,
+  approveTechnology,
+  mergeTechnologies,
 };

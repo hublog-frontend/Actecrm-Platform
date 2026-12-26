@@ -280,6 +280,24 @@ export const deleteTechnology = async (course_id) => {
   }
 };
 
+export const approveTechnology = async (payload) => {
+  try {
+    const response = await api.post("/api/approveTechnology", payload);
+    return response;
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const mergeTechnologies = async (payload) => {
+  try {
+    const response = await api.post("/api/mergeTechnologies", payload);
+    return response;
+  } catch (error) {
+    throw error;
+  }
+};
+
 export const getBatches = async (payload) => {
   try {
     const response = await api.get("/api/getBatches", { params: payload });
