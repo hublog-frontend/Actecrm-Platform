@@ -49,6 +49,7 @@ export default function LeadManager() {
   const [pickLeadItem, setPickLeadItem] = useState(null);
   const [editLeadItem, setEditLeadItem] = useState(null);
   const [isReAssignLead, setIsReAssignLead] = useState(false);
+  const [pickedFromLiveLeads, setPickedFromLiveLeads] = useState(false);
   const [allUsersList, setAllUsersList] = useState([]);
 
   const releaseLead = async (lead_id) => {
@@ -155,11 +156,8 @@ export default function LeadManager() {
       mounted.current = true;
       if (location) {
         if (location?.state == "open live_leads") {
-          handleTabClick(
-            permissions.includes("Add Lead Button")
-              ? "live_leads"
-              : "all_leads",
-          );
+          navigate("/live-leads", { replace: true });
+          return;
         }
       }
       // const DefaultStartDateAndEndDate = getCurrentandPreviousweekDate();
@@ -228,7 +226,16 @@ export default function LeadManager() {
     const hasAddLeadPerm = permissions.includes("Add Lead Button");
 
     if (location?.state === "open live_leads") {
-      handleTabClick(hasAddLeadPerm ? "live_leads" : "all_leads");
+      navigate("/live-leads", { replace: true });
+      return;
+    } else if (location?.state?.pickLeadItem) {
+      if (hasAddLeadPerm) {
+        setPickLeadItem(location.state.pickLeadItem);
+        setPickedFromLiveLeads(true);
+        handleTabClick("add_lead");
+      } else {
+        handleTabClick("all_leads");
+      }
     } else if (location?.state === "open leads") {
       handleTabClick("all_leads");
     } else if (location?.state?.editItem) {
@@ -242,7 +249,7 @@ export default function LeadManager() {
     } else {
       if (
         activePage !== "add_lead" &&
-        activePage !== "live_leads" &&
+        activePage !== "direct" &&
         activePage !== "assign_leads" &&
         activePage !== "junk" &&
         ![
@@ -256,10 +263,7 @@ export default function LeadManager() {
         ].includes(activePage)
       ) {
         handleTabClick(hasAddLeadPerm ? "add_lead" : "all_leads");
-      } else if (
-        !hasAddLeadPerm &&
-        (activePage === "add_lead" || activePage === "live_leads")
-      ) {
+      } else if (!hasAddLeadPerm && activePage === "add_lead") {
         handleTabClick("all_leads");
       }
     }
@@ -376,24 +380,7 @@ export default function LeadManager() {
         }),
       );
 
-      const order = [
-        "Call",
-        "IVR",
-        "Direct",
-        "Website",
-        "Google Ads",
-        "Social Media",
-        "Whatsapp",
-        "Live Chat",
-        "Reference",
-      ];
-
-      const sortedLeadTypes = [...updatedLeadTypes].sort(
-        (a, b) => order.indexOf(a.name) - order.indexOf(b.name),
-      );
-
-      setLeadTypeOptions(sortedLeadTypes);
-
+      setLeadTypeOptions(updatedLeadTypes);
       // Courses
       dispatch(storeCourseList(courseRes?.value?.data?.data || []));
 
@@ -611,19 +598,6 @@ export default function LeadManager() {
             </div>
           )}
 
-          {permissions.includes("Add Lead Button") && (
-            <div
-              className={
-                activePage === "live_leads"
-                  ? "livelead_tab_activebutton"
-                  : "livelead_tab_inactivebutton"
-              }
-              onClick={() => handleTabClick("live_leads")}
-            >
-              <p style={{ margin: 0 }}>{`Live Leads (${liveLeadCount})`}</p>
-            </div>
-          )}
-
           <Tooltip
             placement="top"
             title={
@@ -665,6 +639,17 @@ export default function LeadManager() {
             onClick={() => handleTabClick("all_leads")}
           >
             <p style={{ margin: 0 }}>{`All Leads (${bucketCounts.all})`}</p>
+          </div>
+
+          <div
+            className={
+              activePage === "direct"
+                ? "directleads_tab_activebutton"
+                : "directleads_tab_inactivebutton"
+            }
+            onClick={() => handleTabClick("direct")}
+          >
+            <p style={{ margin: 0 }}>Direct</p>
           </div>
           {/* <div
             className={
@@ -755,26 +740,37 @@ export default function LeadManager() {
         </div>
       )}
 
-      {loadedTabs.live_leads && (
+      {activePage === "direct" && (
         <div
           style={{
-            display: activePage === "live_leads" ? "block" : "none",
+            marginTop: "20px",
+            padding: "56px 24px",
+            background: "#ffffff",
+            border: "1px solid #e2e8f0",
+            borderRadius: "10px",
+            textAlign: "center",
           }}
         >
-          <LiveLead
-            key={tabKeys.live_leads}
-            activePage={activePage}
-            setLiveLeadCount={setLiveLeadCount}
-            refreshLeads={refreshLeads}
-            refreshLeadFollowUp={refreshLeadFollowUp}
-            leadTypeOptions={leadTypeOptions}
-            refreshJunkLeads={refreshJunkLeads}
-            refreshAssignLeads={refreshAssignLeads}
-            onPickLead={(itemData) => {
-              setPickLeadItem(itemData);
-              handleTabClick("add_lead");
+          <p
+            style={{
+              margin: "0 0 6px 0",
+              fontSize: "16px",
+              fontWeight: 600,
+              color: "#0f172a",
             }}
-          />
+          >
+            Direct Leads — Coming Soon
+          </p>
+          <p
+            style={{
+              margin: 0,
+              fontSize: "13px",
+              color: "#64748b",
+            }}
+          >
+            This feature is currently under development. Soon you will be able
+            to view and manage all direct walk-in and direct inquiry leads here.
+          </p>
         </div>
       )}
 
@@ -824,8 +820,15 @@ export default function LeadManager() {
                 isCancel,
                 isReAssign,
               );
+              if (isCancel && pickedFromLiveLeads) {
+                setPickLeadItem(null);
+                setPickedFromLiveLeads(false);
+                navigate("/live-leads");
+                return;
+              }
               if (!isCancel) {
                 setPickLeadItem(null);
+                setPickedFromLiveLeads(false);
                 setEditLeadItem(null);
                 setIsReAssignLead(false);
               }

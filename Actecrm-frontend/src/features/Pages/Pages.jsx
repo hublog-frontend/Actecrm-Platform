@@ -17,6 +17,7 @@ import Login from "../Login/Login";
 import SideMenu from "./SideMenu";
 
 // Lead
+import LiveLeadsPage from "../Lead/LiveLeadsPage";
 import LeadManager from "../Lead/LeadManager";
 import LeadFollowUp from "../Lead/LeadFollowUp";
 import LeadFollowups from "../Followups/LeadFollowups";
@@ -319,6 +320,7 @@ export default function Pages() {
               element={<Navigate to="/leads/lead-manager" />}
               path="/leads/add-lead"
             />
+            <Route element={<LiveLeadsPage />} path="/live-leads" />
             <Route element={<LeadManager />} path="/presales" />
             <Route element={<LeadFollowups />} path="/followups" />
             <Route element={<LeadFollowUp />} path="/lead-followup" />
@@ -334,7 +336,38 @@ export default function Pages() {
             <Route element={<TrainerPayment />} path="/trainer-payment" />
             <Route element={<Server />} path="/server" />
             <Route element={<Settings />} path="/settings" />
-            <Route element={<NewReports />} path="/reports" />
+            <Route
+              element={<Navigate to="/reports/pre-sales" replace />}
+              path="/reports"
+            />
+            <Route
+              element={<NewReports initialReport="presales" />}
+              path="/reports/pre-sales"
+            />
+            <Route
+              element={<NewReports initialReport="admissions" />}
+              path="/reports/admissions"
+            />
+            <Route
+              element={<NewReports initialReport="postsales" />}
+              path="/reports/post-sales"
+            />
+            <Route
+              element={<NewReports initialReport="accounts" />}
+              path="/reports/accounts"
+            />
+            <Route
+              element={<NewReports initialReport="trainer_payments" />}
+              path="/reports/trainer-payments"
+            />
+            <Route
+              element={<NewReports initialReport="server" />}
+              path="/reports/server"
+            />
+            <Route
+              element={<NewReports initialReport="tickets" />}
+              path="/reports/tickets"
+            />
             <Route
               element={<TrainerRegistration />}
               path="/trainer-registration"

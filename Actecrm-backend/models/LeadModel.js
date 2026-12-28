@@ -73,7 +73,19 @@ const LeadModel = {
   getLeadType: async () => {
     try {
       const [result] = await pool.query(
-        `SELECT id, name FROM lead_type WHERE is_active = 1`,
+        `SELECT
+           lt.id,
+           lt.name,
+           COALESCE(lm_counts.lead_count, 0) AS lead_count
+         FROM lead_type AS lt
+         LEFT JOIN (
+           SELECT lead_type_id, COUNT(id) AS lead_count
+           FROM lead_master
+           WHERE lead_type_id IS NOT NULL
+           GROUP BY lead_type_id
+         ) AS lm_counts ON lm_counts.lead_type_id = lt.id
+         WHERE lt.is_active = 1
+         ORDER BY lead_count DESC, lt.id ASC`,
       );
       return result;
     } catch (error) {
@@ -381,6 +393,7 @@ const LeadModel = {
             `INSERT INTO lead_follow_up_history(
             lead_id,
             lead_action_id,
+            lead_status_id,
             comments,
             updated_by,
             updated_date,
@@ -390,10 +403,11 @@ const LeadModel = {
             interest_rate,
             response_status
         )
-        VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               result.insertId,
               lead_action_id,
+              lead_status_id || null,
               comments,
               user_id,
               created_date,
@@ -984,10 +998,11 @@ const LeadModel = {
 
       if (leadIds.length > 0) {
         const [historyResult] = await pool.query(
-          `SELECT lh.id, lh.lead_id, lh.comments, lh.updated_by, u.user_name, lh.updated_date, lh.lead_action_id, la.name AS lead_action_name, lh.communication_status, cm.name AS communication_status_name, lh.contact_mode, cm1.name AS contact_mode_name, lh.interest_rate
+          `SELECT lh.id, lh.lead_id, lh.comments, lh.updated_by, u.user_name, lh.updated_date, lh.lead_action_id, la.name AS lead_action_name, lh.lead_status_id, ls.name AS lead_status_name, lh.communication_status, cm.name AS communication_status_name, lh.contact_mode, cm1.name AS contact_mode_name, lh.interest_rate
            FROM lead_follow_up_history AS lh
            LEFT JOIN users AS u ON lh.updated_by = u.user_id
            LEFT JOIN lead_action AS la ON lh.lead_action_id = la.id
+           LEFT JOIN lead_status AS ls ON lh.lead_status_id = ls.id
            LEFT JOIN communication_master AS cm ON
               lh.communication_status = cm.id
            LEFT JOIN contact_mode AS cm1 ON
@@ -1415,11 +1430,13 @@ const LeadModel = {
     response_status,
     counsel = null,
     counsel_type = null,
+    lead_temperature_id = null,
+    lead_score = null,
   ) => {
     try {
       let affectedRows = 0;
 
-      const updateQuery = `UPDATE lead_follow_up_history SET comments = ?, updated_by = ?, updated_date = ?, is_updated = 1, interest_rate = ?, communication_status = ?, contact_mode = ?, lead_action_id = ?, response_status = ? WHERE id = ?`;
+      const updateQuery = `UPDATE lead_follow_up_history SET comments = ?, updated_by = ?, updated_date = ?, is_updated = 1, interest_rate = ?, communication_status = ?, contact_mode = ?, lead_action_id = ?, lead_status_id = ?, response_status = ? WHERE id = ?`;
       const values = [
         comments,
         updated_by,
@@ -1428,6 +1445,7 @@ const LeadModel = {
         communication_status,
         contact_mode,
         lead_action_id,
+        lead_temperature_id || null,
         response_status,
         lead_history_id,
       ];
@@ -1438,24 +1456,34 @@ const LeadModel = {
       if (counsel) {
         const [update_counsel] = await pool.query(
           `UPDATE lead_master SET counsel = ?, counsel_type = ? WHERE id = ?`,
-          [counsel, counsel === "Given" ? counsel_type || null : null, lead_id],
+          [
+            counsel,
+            counsel === "Given" || counsel === "Demo Scheduled"
+              ? counsel_type || null
+              : null,
+            lead_id,
+          ],
         );
         affectedRows += update_counsel.affectedRows;
       }
 
-      const [getAction] = await pool.query(
-        `SELECT id, name FROM lead_action WHERE id = ?`,
-        [lead_action_id],
-      );
-
       const trackQuery = `INSERT INTO lead_track(lead_id, lead_status, status_date, updated_by) VALUES(?, ?, ?, ?)`;
 
-      await pool.query(trackQuery, [
-        lead_id,
-        `Lead moved to ${getAction[0].name}`,
-        updated_date,
-        updated_by,
-      ]);
+      if (lead_action_id) {
+        const [getAction] = await pool.query(
+          `SELECT id, name FROM lead_action WHERE id = ?`,
+          [lead_action_id],
+        );
+
+        if (getAction.length > 0) {
+          await pool.query(trackQuery, [
+            lead_id,
+            `Lead moved to ${getAction[0].name}`,
+            updated_date,
+            updated_by,
+          ]);
+        }
+      }
 
       if (next_follow_up_date) {
         const insertQuery = `INSERT INTO lead_follow_up_history (lead_id, next_follow_up_date, today_followup_date, next_followup_time) VALUES (?, ?, ?, ?)`;
@@ -1468,8 +1496,14 @@ const LeadModel = {
         affectedRows += insert_follow_up.affectedRows;
 
         const [update_lead_master] = await pool.query(
-          `UPDATE lead_master SET next_follow_up_date = ?, comments = ? WHERE id = ?`, // removed lead_status_id
-          [next_follow_up_date, comments, lead_id],
+          `UPDATE lead_master SET next_follow_up_date = ?, comments = ?, lead_status_id = COALESCE(?, lead_status_id), lead_score = COALESCE(?, lead_score) WHERE id = ?`,
+          [
+            next_follow_up_date,
+            comments,
+            lead_temperature_id || null,
+            lead_score !== null && lead_score !== undefined ? lead_score : null,
+            lead_id,
+          ],
         );
 
         affectedRows += update_lead_master.affectedRows;
@@ -1502,9 +1536,17 @@ const LeadModel = {
 
         // affectedRows += updateFollowUp.affectedRows;
 
+        const targetTempId =
+          lead_temperature_id || get_lead_status[0]?.id || null;
+
         const [update_lead_master] = await pool.query(
-          `UPDATE lead_master SET lead_status_id = ?, comments = ? WHERE id = ?`,
-          [get_lead_status[0].id, comments, lead_id],
+          `UPDATE lead_master SET lead_status_id = ?, comments = ?, lead_score = COALESCE(?, lead_score) WHERE id = ?`,
+          [
+            targetTempId,
+            comments,
+            lead_score !== null && lead_score !== undefined ? lead_score : null,
+            lead_id,
+          ],
         );
 
         affectedRows += update_lead_master.affectedRows;
@@ -1681,6 +1723,7 @@ const LeadModel = {
             `INSERT INTO lead_follow_up_history(
             lead_id,
             lead_action_id,
+            lead_status_id,
             comments,
             updated_by,
             updated_date,
@@ -1690,10 +1733,11 @@ const LeadModel = {
             interest_rate,
             response_status
         )
-        VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               lead_id,
               lead_action_id,
+              lead_status_id || null,
               comments,
               updated_by,
               updated_date,
@@ -3184,7 +3228,14 @@ const LeadModel = {
           IFNULL(SUM(CASE WHEN assigned_to IS NOT NULL AND assigned_to != '' THEN 1 ELSE 0 END), 0) AS acquired_total,
           IFNULL(SUM(CASE WHEN assigned_to IS NOT NULL AND assigned_to != '' AND training = 'Online Training' THEN 1 ELSE 0 END), 0) AS acquired_online_count,
           IFNULL(SUM(CASE WHEN assigned_to IS NOT NULL AND assigned_to != '' AND training = 'Classroom Training' THEN 1 ELSE 0 END), 0) AS acquired_classroom_count,
-          IFNULL(SUM(CASE WHEN assigned_to IS NOT NULL AND assigned_to != '' AND training = 'Corporate Training' THEN 1 ELSE 0 END), 0) AS acquired_corporate_count
+          IFNULL(SUM(CASE WHEN assigned_to IS NOT NULL AND assigned_to != '' AND training = 'Corporate Training' THEN 1 ELSE 0 END), 0) AS acquired_corporate_count,
+          ROUND(AVG(
+            CASE
+              WHEN assigned_at IS NOT NULL
+                AND assigned_at >= CONVERT_TZ(created_date, '+00:00', '+05:30')
+              THEN TIMESTAMPDIFF(SECOND, CONVERT_TZ(created_date, '+00:00', '+05:30'), assigned_at)
+            END
+          )) AS avg_speed_to_lead_seconds
         FROM website_leads
         WHERE created_date >= CONVERT_TZ(CONCAT(?, ' 00:00:00'), '+05:30', '+00:00')
           AND created_date < DATE_ADD(CONVERT_TZ(CONCAT(?, ' 00:00:00'), '+05:30', '+00:00'), INTERVAL 1 DAY)
@@ -3283,6 +3334,11 @@ const LeadModel = {
           classroom_count: classroomCount,
           corporate_count: corporateCount,
           total_count: totalCount,
+          avg_speed_to_lead_seconds:
+            todayRow.avg_speed_to_lead_seconds !== null &&
+            todayRow.avg_speed_to_lead_seconds !== undefined
+              ? Number(todayRow.avg_speed_to_lead_seconds)
+              : null,
         },
 
         bucket: {
@@ -4652,6 +4708,8 @@ const LeadModel = {
           includeUser,
           includeDomain,
           includeRegionBranch = true,
+          includeLeadStatus = true,
+          useLatestFollowupTemp = false,
           userConditionOverride,
         } = {},
       ) => {
@@ -4697,8 +4755,12 @@ const LeadModel = {
           whereParts.push(` AND l.lead_sub_source = ?`);
           params.push(sub_source_id);
         }
-        if (lead_status_id) {
-          whereParts.push(` AND l.lead_status_id = ?`);
+        if (includeLeadStatus && lead_status_id) {
+          whereParts.push(
+            useLatestFollowupTemp
+              ? ` AND COALESCE(luh.lead_status_id, l.lead_status_id) = ?`
+              : ` AND l.lead_status_id = ?`,
+          );
           params.push(lead_status_id);
         }
       };
@@ -4755,6 +4817,38 @@ const LeadModel = {
       } else if (bucket === "Joinings") {
         mainNeedsCustomers = true;
         mainBucketWhere += ` AND c.id IS NOT NULL`;
+      } else if (bucket === "Communication") {
+        mainNeedsUpdatedFollowup = true;
+        mainNeedsCommStatus = true;
+        mainBucketWhere += ` AND (luh.communication_status = 1 OR cm.name = 'Communicated')`;
+        if (actionStr && actionStr !== "all") {
+          mainNeedsContactMode = true;
+          if (actionStr === "phone") {
+            mainBucketWhere += ` AND (luh.contact_mode = 1 OR LOWER(cm1.name) IN ('phone call', 'phone', 'call'))`;
+          } else if (actionStr === "whatsapp") {
+            mainBucketWhere += ` AND (luh.contact_mode = 2 OR LOWER(cm1.name) = 'whatsapp')`;
+          } else if (actionStr === "direct") {
+            mainBucketWhere += ` AND (luh.contact_mode = 7 OR LOWER(cm1.name) = 'direct')`;
+          }
+        }
+      } else if (bucket === "Not Communication") {
+        mainNeedsUpdatedFollowup = true;
+        mainNeedsCommStatus = true;
+        mainBucketWhere += ` AND (luh.communication_status = 2 OR cm.name = 'Not Communicated')`;
+        if (actionStr && actionStr !== "all") {
+          mainNeedsContactMode = true;
+          if (actionStr === "ringing") {
+            mainBucketWhere += ` AND (luh.contact_mode = 5 OR LOWER(cm1.name) IN ('rnr', 'ringing', 'rnr/ringing'))`;
+          } else if (actionStr === "switched off") {
+            mainBucketWhere += ` AND (luh.contact_mode = 8 OR LOWER(cm1.name) = 'switched off')`;
+          } else if (actionStr === "busy") {
+            mainBucketWhere += ` AND (luh.contact_mode = 9 OR LOWER(cm1.name) = 'busy')`;
+          } else if (actionStr === "call back") {
+            mainBucketWhere += ` AND (luh.contact_mode = 10 OR LOWER(cm1.name) = 'call back')`;
+          } else if (actionStr === "data incorrect") {
+            mainBucketWhere += ` AND (luh.contact_mode = 6 OR LOWER(cm1.name) = 'data incorrect')`;
+          }
+        }
       } else if (bucket === "Open Leads") {
         mainNeedsCustomers = true;
         mainNeedsLeadStatus = true;
@@ -4802,7 +4896,8 @@ const LeadModel = {
                     LEFT JOIN (
                       SELECT lfh.lead_id,
                              MAX(lfh.id) AS max_id,
-                             MAX(CASE WHEN lfh.is_updated = 1 THEN lfh.id END) AS max_updated_id
+                             MAX(CASE WHEN lfh.is_updated = 1 THEN lfh.id END) AS max_updated_id,
+                             MIN(CASE WHEN lfh.is_updated = 1 THEN lfh.updated_date END) AS first_updated_date
                       FROM lead_follow_up_history AS lfh
                       ${lmJoin}
                       GROUP BY lfh.lead_id
@@ -4864,7 +4959,7 @@ const LeadModel = {
             return `${fromSql}\n${whereParts.join("")}`;
           };
 
-          const countSql = `SELECT COUNT(*) AS total ${buildFollowupFrom(false, countParams)}`;
+          const countSql = `SELECT COUNT(*) AS total, ROUND(AVG(l.lead_score)) AS avg_lead_score ${buildFollowupFrom(false, countParams)}`;
           let idsSql = `SELECT l.id ${buildFollowupFrom(true, idParams)} ORDER BY luh.next_follow_up_date ASC`;
           if (usePagination) {
             idsSql += ` LIMIT ? OFFSET ?`;
@@ -4894,8 +4989,8 @@ const LeadModel = {
           if (mainNeedsLeadStatus) {
             fromSql += ` LEFT JOIN lead_status AS ls ON ls.id = l.lead_status_id`;
           }
-          if (mainNeedsUpdatedFollowup) {
-            // Note: valid/eligible only need max_updated_id (not max_id), so GROUP BY is safe with scopeMaxLh
+          if (mainNeedsUpdatedFollowup || Boolean(lead_status_id)) {
+            // Note: valid/eligible/communication/temp filters use max_updated_id (latest completed follow-up)
             fromSql += scopeMaxLh.sql;
             params.push(...scopeMaxLh.params);
             fromSql += `
@@ -4919,6 +5014,7 @@ const LeadModel = {
           appendCommonFilters(whereParts, params, {
             includeUser: filterUsersOnMain,
             includeDomain: true,
+            useLatestFollowupTemp: true,
           });
           if (hasDateRange) {
             whereParts.push(
@@ -4931,7 +5027,7 @@ const LeadModel = {
 
         const countParams = [];
         const idParams = [];
-        const countSql = `SELECT COUNT(*) AS total ${buildStandardFilterSql(countParams)}`;
+        const countSql = `SELECT COUNT(*) AS total, ROUND(AVG(l.lead_score)) AS avg_lead_score ${buildStandardFilterSql(countParams)}`;
         let idsSql = `SELECT l.id ${buildStandardFilterSql(idParams)} ORDER BY l.created_date DESC`;
         if (usePagination) {
           idsSql += ` LIMIT ? OFFSET ?`;
@@ -4977,7 +5073,7 @@ const LeadModel = {
                         l.secondary_fees,
                         l.lead_type_id,
                         lt.name AS lead_type,
-                        l.lead_status_id,
+                        COALESCE(luh.lead_status_id, l.lead_status_id) AS lead_status_id,
                         ls.name AS lead_status,
                         l.next_follow_up_date,
                         l.expected_join_date,
@@ -5016,8 +5112,7 @@ const LeadModel = {
                         l.counsel,
                         l.counsel_type,
                         l.preferred_branch_id,
-                        l.lead_score,
-                        lsm.total_score AS lead_score,
+                        COALESCE(l.lead_score, lsm.total_score) AS lead_score,
                         IFNULL(max_lh.completed_followup_count, 0) AS completed_followup_count,
                         l.assigned_branch_id
                     FROM lead_master AS l
@@ -5028,7 +5123,6 @@ const LeadModel = {
                     LEFT JOIN technologies AS pt ON pt.id = l.primary_course_id
                     LEFT JOIN technologies AS st ON st.id = l.secondary_course_id
                     LEFT JOIN lead_type AS lt ON lt.id = l.lead_type_id
-                    LEFT JOIN lead_status AS ls ON ls.id = l.lead_status_id
                     LEFT JOIN region AS r ON r.id = l.region_id
                     LEFT JOIN branches AS b ON b.id = l.branch_id
                     LEFT JOIN batch_track AS bt ON bt.id = l.batch_track_id
@@ -5045,6 +5139,7 @@ const LeadModel = {
                     ) AS max_lh ON max_lh.lead_id = l.id
                     LEFT JOIN lead_follow_up_history AS lh ON lh.id = max_lh.max_id
                     LEFT JOIN lead_follow_up_history AS luh ON luh.id = max_lh.max_updated_id
+                    LEFT JOIN lead_status AS ls ON ls.id = COALESCE(luh.lead_status_id, l.lead_status_id)
                     LEFT JOIN lead_action AS ula ON luh.lead_action_id = ula.id
                     LEFT JOIN users AS m ON m.user_id = l.assigned_manager
                     LEFT JOIN users AS bm ON bm.user_id = l.branch_manager_id
@@ -5092,7 +5187,31 @@ const LeadModel = {
           IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Cold' THEN 1 ELSE 0 END), 0) as cold,
           IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Dormant' THEN 1 ELSE 0 END), 0) as dormant,
           IFNULL(SUM(CASE WHEN lh.id IS NOT NULL AND ls.name = 'Not Interested' THEN 1 ELSE 0 END), 0) as not_interested,
-          IFNULL(SUM(CASE WHEN c.id IS NOT NULL THEN 1 ELSE 0 END), 0) as joinings
+          IFNULL(SUM(CASE WHEN (luh.communication_status = 1 OR cm.name = 'Communicated') THEN 1 ELSE 0 END), 0) as communication_leads,
+          IFNULL(SUM(CASE WHEN (luh.communication_status = 1 OR cm.name = 'Communicated') AND (luh.contact_mode = 1 OR LOWER(cm1.name) IN ('phone call', 'phone', 'call')) THEN 1 ELSE 0 END), 0) as comm_phone_leads,
+          IFNULL(SUM(CASE WHEN (luh.communication_status = 1 OR cm.name = 'Communicated') AND (luh.contact_mode = 2 OR LOWER(cm1.name) = 'whatsapp') THEN 1 ELSE 0 END), 0) as comm_whatsapp_leads,
+          IFNULL(SUM(CASE WHEN (luh.communication_status = 1 OR cm.name = 'Communicated') AND (luh.contact_mode = 7 OR LOWER(cm1.name) = 'direct') THEN 1 ELSE 0 END), 0) as comm_direct_leads,
+          IFNULL(SUM(CASE WHEN (luh.communication_status = 2 OR cm.name = 'Not Communicated') THEN 1 ELSE 0 END), 0) as not_communication_leads,
+          IFNULL(SUM(CASE WHEN (luh.communication_status = 2 OR cm.name = 'Not Communicated') AND (luh.contact_mode = 5 OR LOWER(cm1.name) IN ('rnr', 'ringing', 'rnr/ringing')) THEN 1 ELSE 0 END), 0) as not_comm_ringing_leads,
+          IFNULL(SUM(CASE WHEN (luh.communication_status = 2 OR cm.name = 'Not Communicated') AND (luh.contact_mode = 8 OR LOWER(cm1.name) = 'switched off') THEN 1 ELSE 0 END), 0) as not_comm_switched_off_leads,
+          IFNULL(SUM(CASE WHEN (luh.communication_status = 2 OR cm.name = 'Not Communicated') AND (luh.contact_mode = 9 OR LOWER(cm1.name) = 'busy') THEN 1 ELSE 0 END), 0) as not_comm_busy_leads,
+          IFNULL(SUM(CASE WHEN (luh.communication_status = 2 OR cm.name = 'Not Communicated') AND (luh.contact_mode = 10 OR LOWER(cm1.name) = 'call back') THEN 1 ELSE 0 END), 0) as not_comm_call_back_leads,
+          IFNULL(SUM(CASE WHEN (luh.communication_status = 2 OR cm.name = 'Not Communicated') AND (luh.contact_mode = 6 OR LOWER(cm1.name) = 'data incorrect') THEN 1 ELSE 0 END), 0) as not_comm_data_incorrect_leads,
+          IFNULL(SUM(CASE WHEN COALESCE(luh.lead_status_id, l.lead_status_id) = 5 OR ls.name = 'Super Hot' THEN 1 ELSE 0 END), 0) as temp_super_hot,
+          IFNULL(SUM(CASE WHEN COALESCE(luh.lead_status_id, l.lead_status_id) = 1 OR ls.name = 'Hot' THEN 1 ELSE 0 END), 0) as temp_hot,
+          IFNULL(SUM(CASE WHEN COALESCE(luh.lead_status_id, l.lead_status_id) = 2 OR ls.name = 'Warm' THEN 1 ELSE 0 END), 0) as temp_warm,
+          IFNULL(SUM(CASE WHEN COALESCE(luh.lead_status_id, l.lead_status_id) = 3 OR ls.name = 'Cold' THEN 1 ELSE 0 END), 0) as temp_cold,
+          IFNULL(SUM(CASE WHEN COALESCE(luh.lead_status_id, l.lead_status_id) = 7 OR ls.name = 'Only Enquiry' THEN 1 ELSE 0 END), 0) as temp_only_enquiry,
+          IFNULL(SUM(CASE WHEN COALESCE(luh.lead_status_id, l.lead_status_id) = 6 OR ls.name = 'Not Interested' THEN 1 ELSE 0 END), 0) as temp_not_interested,
+          IFNULL(SUM(CASE WHEN COALESCE(luh.lead_status_id, l.lead_status_id) = 4 OR ls.name = 'Dormant' THEN 1 ELSE 0 END), 0) as temp_dormant,
+          IFNULL(SUM(CASE WHEN c.id IS NOT NULL THEN 1 ELSE 0 END), 0) as joinings,
+          ROUND(AVG(
+            CASE
+              WHEN max_lh.first_updated_date IS NOT NULL
+                AND max_lh.first_updated_date >= l.created_date
+              THEN TIMESTAMPDIFF(SECOND, l.created_date, max_lh.first_updated_date)
+            END
+          )) AS avg_speed_to_lead_seconds
         FROM lead_master AS l
         ${needsBranchJoin ? getBranchJoins(true) : ""}
         ${needsCourseJoin ? getCourseJoin(true) : ""}
@@ -5102,7 +5221,7 @@ const LeadModel = {
         LEFT JOIN lead_follow_up_history AS luh ON luh.id = max_lh.max_updated_id
         LEFT JOIN communication_master AS cm ON luh.communication_status = cm.id
         LEFT JOIN contact_mode AS cm1 ON luh.contact_mode = cm1.id
-        LEFT JOIN lead_status AS ls ON ls.id = l.lead_status_id`;
+        LEFT JOIN lead_status AS ls ON ls.id = COALESCE(luh.lead_status_id, l.lead_status_id)`;
 
         const createdWhere = [`WHERE 1 = 1`];
         if (hasDateRange) {
@@ -5114,6 +5233,7 @@ const LeadModel = {
         appendCommonFilters(createdWhere, createdParams, {
           includeUser: filterUsersOnBucket,
           includeDomain: false,
+          includeLeadStatus: false,
           userConditionOverride: hasUserArray
             ? ` AND l.assigned_to IN (${userPlaceholders}) AND (IFNULL(l.is_reassigned, 0) = 0 OR (l.is_reassigned = 1 AND l.is_acknowledged = 1))`
             : hasSingleUser
@@ -5335,9 +5455,20 @@ const LeadModel = {
 
       const result = await fetchFullLeadDetails(idRows.map((r) => r.id));
       const total = countResult[0]?.total || 0;
+      const avgLeadScore =
+        countResult[0]?.avg_lead_score !== null &&
+        countResult[0]?.avg_lead_score !== undefined
+          ? Number(countResult[0].avg_lead_score)
+          : null;
 
       return {
         data: result,
+        avg_lead_score: avgLeadScore,
+        avg_speed_to_lead_seconds:
+          bucketCountResult[0]?.avg_speed_to_lead_seconds !== null &&
+          bucketCountResult[0]?.avg_speed_to_lead_seconds !== undefined
+            ? Number(bucketCountResult[0].avg_speed_to_lead_seconds)
+            : null,
         bucket_counts: {
           all: parseInt(bucketCountResult[0]?.all_leads || 0),
           hub_leads: parseInt(bucketCountResult[0]?.hub_leads || 0),
@@ -5352,6 +5483,39 @@ const LeadModel = {
           followup_leads: parseInt(bucketCountResult[0]?.followup_leads || 0),
           joinings: parseInt(bucketCountResult[0]?.joinings || 0),
           open_leads: parseInt(openLeadsCountResult[0]?.open_leads || 0),
+          communication: parseInt(
+            bucketCountResult[0]?.communication_leads || 0,
+          ),
+          not_communication: parseInt(
+            bucketCountResult[0]?.not_communication_leads || 0,
+          ),
+        },
+        communication_actions: {
+          phone: parseInt(bucketCountResult[0]?.comm_phone_leads || 0),
+          whatsapp: parseInt(bucketCountResult[0]?.comm_whatsapp_leads || 0),
+          direct: parseInt(bucketCountResult[0]?.comm_direct_leads || 0),
+        },
+        not_communication_actions: {
+          ringing: parseInt(bucketCountResult[0]?.not_comm_ringing_leads || 0),
+          switched_off: parseInt(
+            bucketCountResult[0]?.not_comm_switched_off_leads || 0,
+          ),
+          busy: parseInt(bucketCountResult[0]?.not_comm_busy_leads || 0),
+          call_back: parseInt(
+            bucketCountResult[0]?.not_comm_call_back_leads || 0,
+          ),
+          data_incorrect: parseInt(
+            bucketCountResult[0]?.not_comm_data_incorrect_leads || 0,
+          ),
+        },
+        lead_temp_counts: {
+          5: parseInt(bucketCountResult[0]?.temp_super_hot || 0),
+          1: parseInt(bucketCountResult[0]?.temp_hot || 0),
+          2: parseInt(bucketCountResult[0]?.temp_warm || 0),
+          3: parseInt(bucketCountResult[0]?.temp_cold || 0),
+          7: parseInt(bucketCountResult[0]?.temp_only_enquiry || 0),
+          6: parseInt(bucketCountResult[0]?.temp_not_interested || 0),
+          4: parseInt(bucketCountResult[0]?.temp_dormant || 0),
         },
         branch_counts: branchCountsResult,
         valid_lead_actions: {
@@ -7485,7 +7649,7 @@ WHERE 1 = 1
                         l.secondary_fees,
                         l.lead_type_id,
                         lt.name AS lead_type,
-                        l.lead_status_id,
+                        COALESCE(luh.lead_status_id, l.lead_status_id) AS lead_status_id,
                         ls.name AS lead_status,
                         l.next_follow_up_date,
                         lh.next_followup_time,
@@ -7523,10 +7687,10 @@ WHERE 1 = 1
                         l.counsel_type,
                         l.preferred_branch_id,
                         pb.name AS preferred_branch_name,
-                        lh.communication_status AS communication_status_id,
-                        cm.name AS communication_status_name,
-                        lh.contact_mode AS contact_mode_id,
-                        cm1.name AS contact_mode_name,
+                        COALESCE(lh.communication_status, luh.communication_status) AS communication_status_id,
+                        COALESCE(cm.name, luh_cm.name) AS communication_status_name,
+                        COALESCE(lh.contact_mode, luh.contact_mode) AS contact_mode_id,
+                        COALESCE(cm1.name, luh_cm1.name) AS contact_mode_name,
                         l.assigned_branch_id,
                         ab.name AS assigned_branch_name
                     FROM
@@ -7536,7 +7700,6 @@ WHERE 1 = 1
                     LEFT JOIN technologies AS pt ON pt.id = l.primary_course_id
                     LEFT JOIN technologies AS st ON st.id = l.secondary_course_id
                     LEFT JOIN lead_type AS lt ON lt.id = l.lead_type_id
-                    LEFT JOIN lead_status AS ls ON ls.id = l.lead_status_id
                     LEFT JOIN region AS r ON r.id = l.region_id
                     LEFT JOIN branches AS b ON b.id = l.branch_id
                     LEFT JOIN batch_track AS bt ON bt.id = l.batch_track_id
@@ -7547,10 +7710,18 @@ WHERE 1 = 1
                     LEFT JOIN lead_follow_up_history AS lh ON lh.id = (
                       SELECT MAX(id) FROM lead_follow_up_history WHERE lead_id = l.id
                     )
+                    LEFT JOIN lead_follow_up_history AS luh ON luh.id = (
+                      SELECT MAX(id) FROM lead_follow_up_history WHERE lead_id = l.id AND is_updated = 1
+                    )
+                    LEFT JOIN lead_status AS ls ON ls.id = COALESCE(luh.lead_status_id, l.lead_status_id)
                     LEFT JOIN communication_master AS cm ON
                       lh.communication_status = cm.id
+                    LEFT JOIN communication_master AS luh_cm ON
+                      luh.communication_status = luh_cm.id
                     LEFT JOIN contact_mode AS cm1 ON
                       lh.contact_mode = cm1.id
+                    LEFT JOIN contact_mode AS luh_cm1 ON
+                      luh.contact_mode = luh_cm1.id
                     LEFT JOIN lead_action AS la ON
                     	la.id = lh.lead_action_id
                     LEFT JOIN users AS m ON m.user_id = l.assigned_manager
@@ -7573,6 +7744,8 @@ WHERE 1 = 1
             lh.updated_date,
             lh.lead_action_id,
             la.name AS lead_action_name,
+            lh.lead_status_id,
+            ls.name AS lead_status_name,
             lh.communication_status,
             cm.name AS communication_status_name,
             lh.contact_mode,
@@ -7595,6 +7768,8 @@ WHERE 1 = 1
             lh.updated_by = u.user_id
         LEFT JOIN lead_action AS la ON
             lh.lead_action_id = la.id
+        LEFT JOIN lead_status AS ls ON
+            lh.lead_status_id = ls.id
         LEFT JOIN communication_master AS cm ON
             lh.communication_status = cm.id
         LEFT JOIN contact_mode AS cm1 ON
@@ -7607,7 +7782,7 @@ WHERE 1 = 1
 
       return {
         ...result[0],
-        lead_score: await getLeadScore(lead_id),
+        lead_score: result[0]?.lead_score ?? (await getLeadScore(lead_id)),
         history: historyResult,
       };
     } catch (error) {

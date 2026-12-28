@@ -20,7 +20,37 @@ import {
 import { useNavigate } from "react-router-dom";
 import { Country, State } from "country-state-city";
 import { MdAdd, MdPerson, MdCheck } from "react-icons/md";
-import { FiPhone } from "react-icons/fi";
+import { RiGovernmentLine } from "react-icons/ri";
+import { HiOutlineBuildingOffice2 } from "react-icons/hi2";
+import {
+  FiAlertTriangle,
+  FiAward,
+  FiBookOpen,
+  FiBriefcase,
+  FiCalendar,
+  FiClock,
+  FiCompass,
+  FiGlobe,
+  FiLayers,
+  FiMail,
+  FiMapPin,
+  FiMonitor,
+  FiPhone,
+  FiPhoneCall,
+  FiPhoneForwarded,
+  FiPhoneIncoming,
+  FiPhoneMissed,
+  FiPower,
+  FiSun,
+  FiThumbsDown,
+  FiThumbsUp,
+  FiUser,
+  FiUserCheck,
+  FiUserPlus,
+  FiZap,
+} from "react-icons/fi";
+import { BiRupee } from "react-icons/bi";
+import { InputAdornment } from "@mui/material";
 import { FaWhatsapp } from "react-icons/fa";
 import CommonInputField from "../Common/CommonInputField";
 import PhoneWithCountry from "../Common/PhoneWithCountry";
@@ -66,7 +96,13 @@ import EllipsisTooltip from "../Common/EllipsisTooltip";
 import CommonNxtFollowupDatePicker from "../Common/CommonNxtFollowupDatePicker";
 import CommonDatePicker from "../Common/CommonDatePicker";
 import CommonMuiDateTimePicker from "../Common/CommonMuiDateTimePicker";
-import { LEAD_TEMP_OPTIONS } from "./leadTypeVisuals";
+import {
+  BATCH_MODE_OPTIONS,
+  BATCH_TYPE_OPTIONS,
+  LEAD_TEMP_OPTIONS,
+  TRAINING_MODE_OPTIONS,
+  calculateLeadScore,
+} from "./leadTypeVisuals";
 
 const AddNewLead = forwardRef(
   (
@@ -123,6 +159,7 @@ const AddNewLead = forwardRef(
     const [areaSearchOptions, setAreaSearchOptions] = useState([]);
     const [areaSearchLoading, setAreaSearchLoading] = useState(false);
     const [areaSearchText, setAreaSearchText] = useState("");
+    const [isAreaDropdownOpen, setIsAreaDropdownOpen] = useState(false);
     const areaSearchTimeoutRef = useRef(null);
     const areaSearchSeqRef = useRef(0);
     const [primaryCourse, setPrimaryCourse] = useState(null);
@@ -130,6 +167,7 @@ const AddNewLead = forwardRef(
     const [courseSearchOptions, setCourseSearchOptions] = useState([]);
     const [courseSearchLoading, setCourseSearchLoading] = useState(false);
     const [courseSearchText, setCourseSearchText] = useState("");
+    const [isCourseDropdownOpen, setIsCourseDropdownOpen] = useState(false);
     const courseSearchTimeoutRef = useRef(null);
     const courseSearchSeqRef = useRef(0);
     const [useMobileForWhatsApp, setUseMobileForWhatsApp] = useState(false);
@@ -236,7 +274,7 @@ const AddNewLead = forwardRef(
     //response status usestates
     const communicationStatusOptions = [
       { id: 1, name: "Communicated" },
-      { id: 2, name: "Not-Communicated" },
+      { id: 2, name: "Not Communicated" },
     ];
     const [communicationStatus, setCommunicationStatus] = useState(null);
     const [contactMode, setContactMode] = useState(null);
@@ -575,7 +613,13 @@ const AddNewLead = forwardRef(
         setEmail(liveLeadItem.email);
         setMobile(liveLeadItem.phone);
         setWhatsApp(liveLeadItem.phone);
-        setPreferredMode(liveLeadItem?.training?.includes("Classroom") ? 2 : 1);
+        const isClassroom = Boolean(
+          liveLeadItem?.training?.includes("Classroom"),
+        );
+        setPreferredMode(isClassroom ? 2 : 1);
+        if (isClassroom) {
+          fetchClassroomBranches();
+        }
         setLeadSource(4);
         // setLeadSubSource(
         //   liveLeadItem?.domain_origin?.includes("Google") ? 8 : 3,
@@ -1413,26 +1457,19 @@ const AddNewLead = forwardRef(
       const preferredBranchValidate =
         preferredMode == 2 ? selectValidator(preferredBranchId) : "";
       const counselTypeValidate =
-        !hasScreeningSaved && !isReAssign && counsel === "Given"
+        !hasScreeningSaved &&
+        !isReAssign &&
+        communicationStatus == 1 &&
+        (counsel === "Given" || counsel === "Demo Scheduled")
           ? selectValidator(counselType)
           : "";
       const contactModeValidate = communicationStatus
         ? selectValidator(contactMode)
         : "";
-      const responseStatusValidate = communicationStatus
-        ? selectValidator(responseStatus)
-        : "";
-      const leadTemperatureValidate = communicationStatus
-        ? selectValidator(leadTemperature)
-        : "";
-      const followUpStatusIdValidate =
-        communicationStatus == 1
-          ? leadTemperature == 6
-            ? ""
-            : selectValidator(followUpStatusId)
-          : communicationStatus && communicationStatus != 2
-            ? selectValidator(followUpStatusId)
-            : "";
+      const responseStatusValidate = "";
+      const leadTemperatureValidate =
+        communicationStatus == 1 ? selectValidator(leadTemperature) : "";
+      const followUpStatusIdValidate = "";
       const nxtFollowupDateValidate =
         leadTemperature == 6
           ? ""
@@ -1617,8 +1654,12 @@ const AddNewLead = forwardRef(
         preferred_branch_id: preferredMode == 2 ? preferredBranchId : null,
         preferred_batch: preferredBatch,
         batch_track_id: batchTimings,
-        counsel: counsel,
-        counsel_type: counsel === "Given" ? counselType : null,
+        counsel: communicationStatus == 1 ? counsel : "Not Given",
+        counsel_type:
+          communicationStatus == 1 &&
+          (counsel === "Given" || counsel === "Demo Scheduled")
+            ? counselType
+            : null,
         domain_origin:
           updateLeadItem && updateLeadItem.domain_origin
             ? updateLeadItem.domain_origin
@@ -1626,10 +1667,15 @@ const AddNewLead = forwardRef(
               ? liveLeadItem.domain_origin
               : "Direct",
         lead_type_id: leadSource,
-        lead_status_id: leadTemperature,
+        lead_status_id:
+          communicationStatus == 1
+            ? leadTemperature
+            : contactMode == 6
+              ? 4
+              : null,
         lead_sub_source: null,
         referral_name: referralName,
-        lead_action_id: followUpStatusId,
+        lead_action_id: null,
         is_today_followup: addTodayFollowup
           ? formatToBackendIST(new Date())
           : null,
@@ -1640,7 +1686,7 @@ const AddNewLead = forwardRef(
         is_previous_junk: false,
         communication_status: communicationStatus ? communicationStatus : null,
         contact_mode: contactMode ? contactMode : null,
-        response_status: responseStatus,
+        response_status: null,
         interest_rate: interestRate,
         next_follow_up_date: nxtFollowupDate
           ? formatToBackendIST(nxtFollowupDate)
@@ -1649,9 +1695,10 @@ const AddNewLead = forwardRef(
           ? formatToBackendIST(nextFollowupTime)
           : null,
         lead_score: leadScoreResult.totalScore,
-        expected_join_date: expectDateJoin
-          ? formatToBackendIST(expectDateJoin)
-          : null,
+        expected_join_date:
+          communicationStatus == 1 && expectDateJoin
+            ? formatToBackendIST(expectDateJoin)
+            : null,
         region_id: regionId,
         branch_id: leadOwnerBranch,
         comments: comments,
@@ -1930,197 +1977,17 @@ const AddNewLead = forwardRef(
         updateLeadItem?.completed_followup_count != 0),
     );
 
-    const leadScoreResult = useMemo(() => {
-      const isDeadLead =
-        contactMode == 6 || leadTemperature == 4 || leadTemperature == 6;
-
-      // 1. Communication & Reachability (Max 15)
-      let commPts = 0;
-      let commStatus = "Pending";
-      if (communicationStatus == 1 && responseStatus === "Received") {
-        commPts = 15;
-        commStatus = "Communicated + Received";
-      } else if (
-        communicationStatus == 2 &&
-        [5, 8, 9, 10].includes(Number(contactMode))
-      ) {
-        commPts = 5;
-        commStatus = "Attempted (No Response)";
-      } else if (contactMode == 6) {
-        commStatus = "Data Incorrect";
-      }
-
-      // 2. Counseling / Demo (Max 20)
-      let counselPts = 0;
-      let counselStatus = "Not Given";
-      if (counsel === "Given" && counselType === "Excellent") {
-        counselPts = 20;
-        counselStatus = "Given • Excellent";
-      } else if (counsel === "Given" && counselType === "Good") {
-        counselPts = 15;
-        counselStatus = "Given • Good";
-      } else if (counsel === "Demo Scheduled") {
-        counselPts = 15;
-        counselStatus = "Demo Scheduled";
-      } else if (counsel === "Given" && counselType === "Poor") {
-        counselPts = 5;
-        counselStatus = "Given • Poor";
-      } else if (counsel === "Given") {
-        counselStatus = "Select Counselling Type";
-      }
-
-      // 3. Lead Temperature / Urgency (Max 25)
-      let tempPts = 0;
-      let tempStatus = "Not Selected";
-      if (leadTemperature == 5) {
-        tempPts = 25;
-        tempStatus = "Super Hot (0-7 Days)";
-      } else if (leadTemperature == 1) {
-        tempPts = 18;
-        tempStatus = "Hot (8-30 Days)";
-      } else if (leadTemperature == 2) {
-        tempPts = 10;
-        tempStatus = "Warm (Next month)";
-      } else if (leadTemperature == 3) {
-        tempPts = 5;
-        tempStatus = "Cold (2-3 months)";
-      } else if (leadTemperature == 7) {
-        tempPts = 5;
-        tempStatus = "Only Enquiry";
-      } else if (leadTemperature == 6 || leadTemperature == 4) {
-        tempStatus = leadTemperature == 6 ? "Not Interested" : "Dormant";
-      }
-
-      // 4. Follow-Up Disposition (Max 20)
-      let followupPts = 0;
-      let followupStatus = "Not Selected";
-      if (followUpStatusId == 5) {
-        followupPts = 20;
-        followupStatus = "Sales Ready";
-      } else if (followUpStatusId == 1) {
-        followupPts = 15;
-        followupStatus = "Highly Interested";
-      } else if (followUpStatusId == 8) {
-        followupPts = 10;
-        followupStatus = "Interested";
-      } else if (followUpStatusId == 9) {
-        followupPts = 5;
-        followupStatus = "Exploring";
-      } else if (followUpStatusId == 10) {
-        followupStatus = "Not Responding";
-      }
-
-      // 5. Course & Joining Readiness (Max 20)
-      let joinDatePts = 0;
-      if (expectDateJoin) {
-        const daysAway = moment(expectDateJoin)
-          .startOf("day")
-          .diff(moment().startOf("day"), "days");
-        if (daysAway <= 7) {
-          joinDatePts = 12;
-        } else if (daysAway <= 30) {
-          joinDatePts = 8;
-        } else {
-          joinDatePts = 3;
-        }
-      }
-      const courseReadyPts =
-        primaryCourse && Number(primaryFees) > 0 && preferredMode ? 8 : 0;
-      const readinessPts = joinDatePts + courseReadyPts;
-      const readinessParts = [];
-      if (joinDatePts > 0) readinessParts.push(`Join +${joinDatePts}`);
-      if (courseReadyPts > 0) readinessParts.push("Course & Fees +8");
-      const readinessStatus =
-        readinessParts.length > 0 ? readinessParts.join(" • ") : "Pending";
-
-      const rawTotal =
-        commPts + counselPts + tempPts + followupPts + readinessPts;
-      const totalScore = isDeadLead ? 0 : Math.min(100, rawTotal);
-
-      let band = {
-        label: "Cold / Dead",
-        color: "#b91c1c",
-        bg: "#fee2e2",
-        barColor: "#ef4444",
-      };
-      if (totalScore >= 80) {
-        band = {
-          label: "Priority",
-          color: "#15803d",
-          bg: "#dcfce7",
-          barColor: "#16a34a",
-        };
-      } else if (totalScore >= 50) {
-        band = {
-          label: "Warm / Nurture",
-          color: "#1d4ed8",
-          bg: "#dbeafe",
-          barColor: "#3b82f6",
-        };
-      } else if (totalScore >= 20) {
-        band = {
-          label: "Early Stage",
-          color: "#b45309",
-          bg: "#fef3c7",
-          barColor: "#f59e0b",
-        };
-      }
-
-      return {
-        isDeadLead,
-        totalScore,
-        band,
-        items: [
-          {
-            key: "comm",
-            label: "Communication & Reachability",
-            detail: commStatus,
-            earned: isDeadLead ? 0 : commPts,
-            max: 15,
-          },
-          {
-            key: "counsel",
-            label: "Counseling / Demo",
-            detail: counselStatus,
-            earned: isDeadLead ? 0 : counselPts,
-            max: 20,
-          },
-          {
-            key: "temp",
-            label: "Lead Temperature / Urgency",
-            detail: tempStatus,
-            earned: isDeadLead ? 0 : tempPts,
-            max: 25,
-          },
-          {
-            key: "followup",
-            label: "Follow-Up Disposition",
-            detail: followupStatus,
-            earned: isDeadLead ? 0 : followupPts,
-            max: 20,
-          },
-          {
-            key: "readiness",
-            label: "Course & Joining Readiness",
-            detail: readinessStatus,
-            earned: isDeadLead ? 0 : readinessPts,
-            max: 20,
-          },
-        ],
-      };
-    }, [
-      communicationStatus,
-      responseStatus,
-      contactMode,
-      counsel,
-      counselType,
-      leadTemperature,
-      followUpStatusId,
-      expectDateJoin,
-      primaryCourse,
-      primaryFees,
-      preferredMode,
-    ]);
+    const leadScoreResult = useMemo(
+      () =>
+        calculateLeadScore({
+          communicationStatus,
+          contactMode,
+          counsel,
+          counselType,
+          leadTemperature,
+        }),
+      [communicationStatus, contactMode, counsel, counselType, leadTemperature],
+    );
 
     const SectionHeader = ({ title }) => {
       const parts = title.split(". ");
@@ -2300,6 +2167,14 @@ const AddNewLead = forwardRef(
                   label="Candidate Name"
                   required={true}
                   value={name}
+                  startAdornment={
+                    <InputAdornment
+                      position="start"
+                      sx={{ mr: "8px", color: "#64748b" }}
+                    >
+                      <FiUser size={14} />
+                    </InputAdornment>
+                  }
                   onChange={(e) => {
                     setName(e.target.value);
                     if (validationTrigger)
@@ -2393,11 +2268,13 @@ const AddNewLead = forwardRef(
                           handleWhatsAppNumber(mobile, mobileCountry);
                         }
                       }}
+                      role="button"
+                      tabIndex={0}
                       style={{
                         display: "flex",
                         alignItems: "center",
-                        gap: "4px",
-                        padding: "0 7px",
+                        gap: "5px",
+                        padding: "0 9px",
                         marginLeft: "4px",
                         height: "32px",
                         borderLeft: "1px solid #e2e8f0",
@@ -2414,29 +2291,9 @@ const AddNewLead = forwardRef(
                             : "pointer",
                         userSelect: "none",
                         flexShrink: 0,
+                        transition: "background-color 0.15s ease",
                       }}
                     >
-                      <Checkbox
-                        checked={useMobileForWhatsApp}
-                        style={{ transform: "scale(0.82)", lineHeight: 1 }}
-                        disabled={
-                          isReAssign
-                            ? true
-                            : permissions.includes("Edit Lead Mobile Number")
-                              ? false
-                              : Boolean(updateLeadItem)
-                        }
-                        onChange={(e) => {
-                          e.stopPropagation();
-                          const nextChecked = e.target.checked;
-                          setUseMobileForWhatsApp(nextChecked);
-                          if (nextChecked) {
-                            setWhatsAppCountry(mobileCountry);
-                            setWhatsAppCountryCode(mobileCountryCode);
-                            handleWhatsAppNumber(mobile, mobileCountry);
-                          }
-                        }}
-                      />
                       <FiPhone
                         size={12}
                         color={useMobileForWhatsApp ? "#15803d" : "#475569"}
@@ -2444,7 +2301,7 @@ const AddNewLead = forwardRef(
                       <span
                         style={{
                           fontSize: "11px",
-                          fontWeight: 500,
+                          fontWeight: useMobileForWhatsApp ? 600 : 500,
                           color: useMobileForWhatsApp ? "#15803d" : "#475569",
                           whiteSpace: "nowrap",
                         }}
@@ -2460,6 +2317,14 @@ const AddNewLead = forwardRef(
                   label="Email"
                   required={true}
                   value={email}
+                  startAdornment={
+                    <InputAdornment
+                      position="start"
+                      sx={{ mr: "8px", color: "#64748b" }}
+                    >
+                      <FiMail size={14} />
+                    </InputAdornment>
+                  }
                   onChange={handleEmail}
                   error={emailError}
                   height={"35px"}
@@ -2478,6 +2343,14 @@ const AddNewLead = forwardRef(
                   height={"35px"}
                   labelFontSize={"11.5px"}
                   errorFontSize={"9px"}
+                  startAdornment={
+                    <InputAdornment
+                      position="start"
+                      sx={{ mr: "8px", color: "#64748b" }}
+                    >
+                      <FiGlobe size={14} />
+                    </InputAdornment>
+                  }
                 />
               </div>
               <div style={{ marginBottom: "26px" }}>
@@ -2491,14 +2364,32 @@ const AddNewLead = forwardRef(
                   height={"35px"}
                   labelFontSize={"11.5px"}
                   errorFontSize={"9px"}
+                  startAdornment={
+                    <InputAdornment
+                      position="start"
+                      sx={{ mr: "8px", color: "#64748b" }}
+                    >
+                      <HiOutlineBuildingOffice2 size={15} />
+                    </InputAdornment>
+                  }
                 />
               </div>
               <div style={{ marginBottom: "0px" }}>
                 <CommonSelectField
                   label="Area"
                   placeholder="Type to search for an area"
+                  startAdornment={
+                    <InputAdornment
+                      position="start"
+                      sx={{ mr: "8px", color: "#64748b" }}
+                    >
+                      <FiMapPin size={14} />
+                    </InputAdornment>
+                  }
                   onChange={(e) => {
                     if (e.target.value === "__ADD_AREA__") {
+                      setAreaName(areaSearchText.trim());
+                      setAreaNameError("");
                       setIsOpenAddAreaModal(true);
                       return;
                     }
@@ -2515,9 +2406,23 @@ const AddNewLead = forwardRef(
                   }}
                   inputValue={areaSearchText}
                   onInputChange={handleAreaSearchInput}
+                  open={isAreaDropdownOpen && Boolean(areaSearchText.trim())}
+                  onOpen={() => setIsAreaDropdownOpen(true)}
+                  onClose={() => setIsAreaDropdownOpen(false)}
                   filterOptions={(options) => options}
                   loading={areaSearchLoading}
                   options={[
+                    ...(areaSearchText.trim()
+                      ? [
+                          {
+                            id: "__ADD_AREA__",
+                            name: `Add "${areaSearchText.trim()}"`,
+                            subLabel: "Not in list · Add as new area",
+                            isAddAction: true,
+                            position: "top",
+                          },
+                        ]
+                      : []),
                     ...(areaSearchLoading
                       ? [
                           {
@@ -2537,11 +2442,6 @@ const AddNewLead = forwardRef(
                               isHint: true,
                             },
                           ]),
-                    {
-                      id: "__ADD_AREA__",
-                      name: "Add New Area",
-                      isAddAction: true,
-                    },
                   ]}
                   value={areaId}
                   error={areaError}
@@ -2616,6 +2516,14 @@ const AddNewLead = forwardRef(
                     labelMarginTop={"0px"}
                     disableClearable={false}
                     disabled={liveLeadItem}
+                    startAdornment={
+                      <InputAdornment
+                        position="start"
+                        sx={{ mr: "8px", color: "#64748b" }}
+                      >
+                        <FiCompass size={14} />
+                      </InputAdornment>
+                    }
                   />
                 </div>
 
@@ -2690,6 +2598,14 @@ const AddNewLead = forwardRef(
                       height={"35px"}
                       labelFontSize={"11.5px"}
                       errorFontSize={"9px"}
+                      startAdornment={
+                        <InputAdornment
+                          position="start"
+                          sx={{ mr: "8px", color: "#64748b" }}
+                        >
+                          <FiUserPlus size={14} />
+                        </InputAdornment>
+                      }
                     />
                   </div>
                 )}
@@ -2714,8 +2630,18 @@ const AddNewLead = forwardRef(
                     label="Primary Course"
                     placeholder="Type to search for a course"
                     value={primaryCourse}
+                    startAdornment={
+                      <InputAdornment
+                        position="start"
+                        sx={{ mr: "8px", color: "#64748b" }}
+                      >
+                        <FiBookOpen size={14} />
+                      </InputAdornment>
+                    }
                     onChange={(e) => {
                       if (e.target.value === "__ADD_COURSE__") {
+                        setCourseName(courseSearchText.trim());
+                        setCourseNameError("");
                         setIsOpenAddCourseModal(true);
                         return;
                       }
@@ -2739,9 +2665,25 @@ const AddNewLead = forwardRef(
                     }}
                     inputValue={courseSearchText}
                     onInputChange={handleCourseSearchInput}
+                    open={
+                      isCourseDropdownOpen && Boolean(courseSearchText.trim())
+                    }
+                    onOpen={() => setIsCourseDropdownOpen(true)}
+                    onClose={() => setIsCourseDropdownOpen(false)}
                     filterOptions={(options) => options}
                     loading={courseSearchLoading}
                     options={[
+                      ...(courseSearchText.trim()
+                        ? [
+                            {
+                              id: "__ADD_COURSE__",
+                              name: `Add "${courseSearchText.trim()}"`,
+                              subLabel: "Not in list · Add as new course",
+                              isAddAction: true,
+                              position: "top",
+                            },
+                          ]
+                        : []),
                       ...(courseSearchLoading
                         ? [
                             {
@@ -2761,11 +2703,6 @@ const AddNewLead = forwardRef(
                                 isHint: true,
                               },
                             ]),
-                      {
-                        id: "__ADD_COURSE__",
-                        name: "Add New Course",
-                        isAddAction: true,
-                      },
                     ]}
                     error={primaryCourseError}
                     required={false}
@@ -2783,6 +2720,14 @@ const AddNewLead = forwardRef(
                     required={false}
                     value={primaryFees}
                     type={"number"}
+                    startAdornment={
+                      <InputAdornment
+                        position="start"
+                        sx={{ mr: "8px", color: "#64748b" }}
+                      >
+                        <BiRupee size={15} />
+                      </InputAdornment>
+                    }
                     onChange={(e) => {
                       setPrimaryFees(e.target.value);
                       if (communicationStatus && validationTrigger) {
@@ -2805,6 +2750,14 @@ const AddNewLead = forwardRef(
                   <CommonSelectField
                     label="Training Mode"
                     value={preferredMode}
+                    startAdornment={
+                      <InputAdornment
+                        position="start"
+                        sx={{ mr: "8px", color: "#64748b" }}
+                      >
+                        <FiMonitor size={14} />
+                      </InputAdornment>
+                    }
                     onChange={(e) => {
                       const modeVal = e.target.value;
                       setPreferredMode(modeVal);
@@ -2815,10 +2768,7 @@ const AddNewLead = forwardRef(
                         setPreferredBranchError("");
                       }
                     }}
-                    options={[
-                      { id: 1, name: "Online" },
-                      { id: 2, name: "Classroom" },
-                    ]}
+                    options={TRAINING_MODE_OPTIONS}
                     error={""}
                     height={"35px"}
                     labelFontSize={"11.5px"}
@@ -2834,6 +2784,14 @@ const AddNewLead = forwardRef(
                       label="Branch"
                       required={true}
                       value={preferredBranchId}
+                      startAdornment={
+                        <InputAdornment
+                          position="start"
+                          sx={{ mr: "8px", color: "#64748b" }}
+                        >
+                          <FiMapPin size={14} />
+                        </InputAdornment>
+                      }
                       onChange={(e) => {
                         setPreferredBranchId(e.target.value);
                         if (validationTrigger) {
@@ -2856,23 +2814,18 @@ const AddNewLead = forwardRef(
                 <div style={{ marginBottom: "22px" }}>
                   <CommonSelectField
                     label="Batch Type"
+                    startAdornment={
+                      <InputAdornment
+                        position="start"
+                        sx={{ mr: "8px", color: "#64748b" }}
+                      >
+                        <FiCalendar size={14} />
+                      </InputAdornment>
+                    }
                     onChange={(e) => {
                       setBatchTimings(e.target.value);
                     }}
-                    options={[
-                      {
-                        id: 1,
-                        name: "Week Day",
-                      },
-                      {
-                        id: 2,
-                        name: "Week End",
-                      },
-                      {
-                        id: 3,
-                        name: "Flexible",
-                      },
-                    ]}
+                    options={BATCH_TYPE_OPTIONS}
                     value={batchTimings}
                     height={"35px"}
                     labelFontSize={"11.5px"}
@@ -2884,19 +2837,18 @@ const AddNewLead = forwardRef(
                 <div style={{ marginBottom: "0px" }}>
                   <CommonSelectField
                     label="Batch Mode"
+                    startAdornment={
+                      <InputAdornment
+                        position="start"
+                        sx={{ mr: "8px", color: "#64748b" }}
+                      >
+                        <FiLayers size={14} />
+                      </InputAdornment>
+                    }
                     onChange={(e) => {
                       setPreferredBatch(e.target.value);
                     }}
-                    options={[
-                      {
-                        id: 1,
-                        name: "Normal",
-                      },
-                      {
-                        id: 2,
-                        name: "Fastrack",
-                      },
-                    ]}
+                    options={BATCH_MODE_OPTIONS}
                     value={preferredBatch}
                     height={"35px"}
                     labelFontSize={"11.5px"}
@@ -2937,8 +2889,8 @@ const AddNewLead = forwardRef(
                 <div
                   style={{
                     padding: "10px 14px",
-                    borderBottom: "1px solid #f1f5f9",
-                    background: "#fafbfc",
+                    // borderBottom: "1px solid #f1f5f9",
+                    // background: "#fafbfc",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
@@ -2969,7 +2921,7 @@ const AddNewLead = forwardRef(
                         className="addnewlead_card_headings"
                         style={{ fontSize: "13px" }}
                       >
-                        Screening &amp; Follow-Up Planning
+                        Screening
                       </div>
                     </div>
                   </div>
@@ -3062,9 +3014,11 @@ const AddNewLead = forwardRef(
                                   selectValidator(Number(primaryFees)),
                                 );
                                 setContactModeError(selectValidator(null));
-                                setResponseStatusError(selectValidator(null));
-                                setLeadTemperatureError(selectValidator(null));
-                                setFollowUpStatusIdError(selectValidator(null));
+                                setResponseStatusError("");
+                                setLeadTemperatureError(
+                                  value == 1 ? selectValidator(null) : "",
+                                );
+                                setFollowUpStatusIdError("");
                                 setNxtFollowupDateError(selectValidator(null));
                               } else {
                                 setLeadSourceError("");
@@ -3072,6 +3026,7 @@ const AddNewLead = forwardRef(
                                 setPrimaryFeesError("");
                                 setContactModeError("");
                                 setResponseStatusError("");
+                                setLeadTemperatureError("");
                                 setNxtFollowupDateError("");
                               }
                             }}
@@ -3079,7 +3034,8 @@ const AddNewLead = forwardRef(
                               flex: 1,
                               justifyContent: "center",
                               padding: "5px 10px",
-                              "--pill-color": "#4f46e5",
+                              "--pill-color":
+                                Number(opt.id) === 2 ? "#ea580c" : "#059669",
                               ...(isDisabled
                                 ? { opacity: 0.55, cursor: "not-allowed" }
                                 : active
@@ -3087,214 +3043,24 @@ const AddNewLead = forwardRef(
                                   : {}),
                             }}
                           >
-                            {opt.name}
+                            {opt.icon}
+                            <span>{opt.name}</span>
                           </button>
                         );
                       })}
                     </div>
                   </div>
 
-                  {/* 2. Mode / Reason + Response Status */}
-                  <Row gutter={[10, 0]} style={{ marginBottom: "11px" }}>
-                    <Col xs={24} sm={13}>
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          marginBottom: "5px",
-                        }}
-                      >
-                        <span
-                          style={{
-                            fontSize: "11px",
-                            fontWeight: 600,
-                            color: "#1e293b",
-                          }}
-                        >
-                          {communicationStatus == 2 ? "Reason" : "Mode"}
-                          {communicationStatus ? (
-                            <span style={{ color: "#ef4444" }}> *</span>
-                          ) : null}
-                        </span>
-                      </div>
-                      <div
-                        style={{
-                          display: "flex",
-                          flexWrap: "wrap",
-                          gap: "8px",
-                        }}
-                      >
-                        {(communicationStatus == 2
-                          ? [
-                              { id: 5, name: "Ringing" },
-                              { id: 8, name: "Switched Off" },
-                              { id: 9, name: "Busy" },
-                              { id: 10, name: "Call Back" },
-                              { id: 6, name: "Data Incorrect" },
-                            ]
-                          : [
-                              { id: 1, name: "Phone Call" },
-                              { id: 2, name: "WhatsApp" },
-                              { id: 4, name: "Email" },
-                              { id: 7, name: "Direct" },
-                            ]
-                        ).map((opt) => {
-                          const active = String(contactMode) === String(opt.id);
-                          const isDisabled =
-                            (updateLeadItem?.completed_followup_count != null &&
-                              updateLeadItem?.completed_followup_count != 0) ||
-                            !communicationStatus;
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              disabled={isDisabled}
-                              className={`adm_filter_pill ${active ? "active" : ""}`}
-                              onClick={() => {
-                                const value = opt.id;
-                                setContactMode(value);
-                                if ([5, 8, 9, 10].includes(Number(value))) {
-                                  setComments(
-                                    comments == "Junk" ? "" : comments,
-                                  );
-                                  setLeadTemperature(1);
-                                  setLeadTemperatureError("");
-                                  setFollowUpStatusId(1);
-                                  setFollowUpStatusIdError("");
-                                  setCounsel("Not Given");
-                                  setCounselType(null);
-                                  setCounselTypeError("");
-                                  setResponseStatus("Not-Received");
-                                  setResponseStatusError("");
-                                } else if (value == 6) {
-                                  setLeadTemperature(4);
-                                  setLeadTemperatureError("");
-                                  setFollowUpStatusId(null);
-                                  setFollowUpStatusIdError("");
-                                  setNxtFollowupDate(null);
-                                  setNxtFollowupDateError("");
-                                  setNextFollowupTime(null);
-                                  setCounsel("Not Given");
-                                  setCounselType(null);
-                                  setCounselTypeError("");
-                                  setResponseStatus("Not-Received");
-                                  setResponseStatusError("");
-                                  setComments("Junk");
-                                  setExpectDateJoin(null);
-                                } else {
-                                  setComments(
-                                    comments == "Junk" ? "" : comments,
-                                  );
-                                  setResponseStatus(null);
-                                  setResponseStatusError("");
-                                  setLeadTemperature(null);
-                                  setLeadTemperatureError("");
-                                  setFollowUpStatusId(null);
-                                  setFollowUpStatusIdError("");
-                                }
-                                if (validationTrigger) {
-                                  setContactModeError(selectValidator(value));
-                                }
-                              }}
-                              style={{
-                                "--pill-color": "#4f46e5",
-                                ...(isDisabled
-                                  ? { opacity: 0.55, cursor: "not-allowed" }
-                                  : {}),
-                              }}
-                            >
-                              {opt.name}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {contactModeError && (
-                        <div
-                          style={{
-                            fontSize: "10px",
-                            color: "#d32f2f",
-                            marginTop: "4px",
-                          }}
-                        >
-                          {communicationStatus == 2 ? "Reason" : "Mode"}{" "}
-                          {contactModeError}
-                        </div>
-                      )}
-                    </Col>
-
-                    <Col xs={24} sm={11}>
-                      <div style={{ marginBottom: "5px" }}>
-                        <span
-                          style={{
-                            fontSize: "11px",
-                            fontWeight: 600,
-                            color: "#1e293b",
-                          }}
-                        >
-                          Response Status
-                          {communicationStatus ? (
-                            <span style={{ color: "#ef4444" }}> *</span>
-                          ) : null}
-                        </span>
-                      </div>
-                      <div style={{ display: "flex", gap: "6px" }}>
-                        {[
-                          { id: "Received", name: "Received" },
-                          { id: "Not-Received", name: "Not-Received" },
-                        ].map((opt) => {
-                          const active = responseStatus === opt.id;
-                          const isDisabled =
-                            [5, 8, 9, 10].includes(Number(contactMode)) ||
-                            contactMode == 6 ||
-                            !communicationStatus;
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              disabled={isDisabled}
-                              className={`adm_filter_pill ${active ? "active" : ""}`}
-                              onClick={() => {
-                                const value = opt.id;
-                                setResponseStatus(value);
-                                if (value == "Not-Received") {
-                                  setCounsel("Not Given");
-                                  setCounselType(null);
-                                  setCounselTypeError("");
-                                }
-                                setResponseStatusError(selectValidator(value));
-                              }}
-                              style={{
-                                flex: 1,
-                                justifyContent: "center",
-                                "--pill-color": "#4f46e5",
-                                ...(isDisabled
-                                  ? { opacity: 0.55, cursor: "not-allowed" }
-                                  : {}),
-                              }}
-                            >
-                              {opt.name}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {responseStatusError && (
-                        <div
-                          style={{
-                            fontSize: "10px",
-                            color: "#d32f2f",
-                            marginTop: "4px",
-                          }}
-                        >
-                          Response Status {responseStatusError}
-                        </div>
-                      )}
-                    </Col>
-                  </Row>
-
-                  {/* 3. Counselling & Conditional Counselling Type */}
+                  {/* 2. Mode / Reason */}
                   <div style={{ marginBottom: "11px" }}>
-                    <div style={{ marginBottom: "5px" }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        marginBottom: "5px",
+                      }}
+                    >
                       <span
                         style={{
                           fontSize: "11px",
@@ -3302,153 +3068,79 @@ const AddNewLead = forwardRef(
                           color: "#1e293b",
                         }}
                       >
-                        Counselling <span style={{ color: "#ef4444" }}>*</span>
-                      </span>
-                    </div>
-                    <div style={{ display: "flex", gap: "6px" }}>
-                      {[
-                        { id: "Given", name: "Given" },
-                        { id: "Not Given", name: "Not Given" },
-                        { id: "Demo Scheduled", name: "Demo Scheduled" },
-                      ].map((opt) => {
-                        const active = counsel === opt.id;
-                        const isDisabled =
-                          [5, 8, 9, 10].includes(Number(contactMode)) ||
-                          contactMode == 6 ||
-                          responseStatus == "Not-Received" ||
-                          !communicationStatus;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            disabled={isDisabled}
-                            className={`adm_filter_pill ${active ? "active" : ""}`}
-                            onClick={() => {
-                              const val = opt.id;
-                              setCounsel(val);
-                              if (val !== "Given") {
-                                setCounselType(null);
-                                setCounselTypeError("");
-                              }
-                            }}
-                            style={{
-                              flex: 1,
-                              justifyContent: "center",
-                              padding: "5px 10px",
-                              "--pill-color": "#4f46e5",
-                              ...(isDisabled
-                                ? { opacity: 0.55, cursor: "not-allowed" }
-                                : {}),
-                            }}
-                          >
-                            {opt.name}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {counsel === "Given" && (
-                      <div style={{ marginTop: "8px" }}>
-                        <div
-                          style={{
-                            fontSize: "10.5px",
-                            fontWeight: 500,
-                            color: "#475569",
-                            marginBottom: "4px",
-                          }}
-                        >
-                          Counselling Type{" "}
-                          <span style={{ color: "#ef4444" }}>*</span>
-                        </div>
-                        <div style={{ display: "flex", gap: "6px" }}>
-                          {[
-                            {
-                              id: "Excellent",
-                              label: "Excellent",
-                              color: "#15803d",
-                              bg: "#dcfce7",
-                            },
-                            {
-                              id: "Good",
-                              label: "Good",
-                              color: "#1d4ed8",
-                              bg: "#dbeafe",
-                            },
-                            {
-                              id: "Poor",
-                              label: "Poor",
-                              color: "#b91c1c",
-                              bg: "#fee2e2",
-                            },
-                          ].map((opt) => {
-                            const active = counselType === opt.id;
-                            return (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                className={`adm_filter_pill ${active ? "active" : ""}`}
-                                onClick={() => {
-                                  setCounselType(opt.id);
-                                  if (validationTrigger) {
-                                    setCounselTypeError("");
-                                  }
-                                }}
-                                style={{
-                                  flex: 1,
-                                  justifyContent: "center",
-                                  "--pill-color": opt.color,
-                                }}
-                              >
-                                <span className="adm_filter_pill_dot" />
-                                <span>{opt.label}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                        {counselTypeError && (
-                          <div
-                            style={{
-                              fontSize: "10px",
-                              color: "#d32f2f",
-                              marginTop: "4px",
-                            }}
-                          >
-                            Counselling Type {counselTypeError}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* 4. Lead Temp. (Colored Pills) */}
-                  <div style={{ marginBottom: "11px" }}>
-                    <div style={{ marginBottom: "5px" }}>
-                      <span
-                        style={{
-                          fontSize: "11px",
-                          fontWeight: 600,
-                          color: "#1e293b",
-                        }}
-                      >
-                        Lead Temp. <span style={{ color: "#ef4444" }}>*</span>
+                        {communicationStatus == 2
+                          ? "Non-Communication Reason"
+                          : "Communication Mode"}
+                        {communicationStatus ? (
+                          <span style={{ color: "#ef4444" }}> *</span>
+                        ) : null}
                       </span>
                     </div>
                     <div
                       style={{
                         display: "flex",
                         flexWrap: "wrap",
-                        gap: "10px",
+                        gap: "8px",
                       }}
                     >
-                      {(contactMode == 6
-                        ? LEAD_TEMP_OPTIONS
-                        : LEAD_TEMP_OPTIONS.filter((opt) => opt.id !== 4)
+                      {(communicationStatus == 2
+                        ? [
+                            {
+                              id: 5,
+                              name: "RNR/Ringing",
+                              icon: <FiPhoneIncoming size={13} />,
+                              color: "#d97706",
+                            },
+                            {
+                              id: 8,
+                              name: "Switched Off",
+                              icon: <FiPower size={13} />,
+                              color: "#64748b",
+                            },
+                            {
+                              id: 9,
+                              name: "Busy",
+                              icon: <FiPhoneMissed size={13} />,
+                              color: "#ea580c",
+                            },
+                            {
+                              id: 10,
+                              name: "Call Back",
+                              icon: <FiPhoneForwarded size={13} />,
+                              color: "#0284c7",
+                            },
+                            {
+                              id: 6,
+                              name: "Data Incorrect",
+                              icon: <FiAlertTriangle size={13} />,
+                              color: "#dc2626",
+                            },
+                          ]
+                        : [
+                            {
+                              id: 1,
+                              name: "Phone Call",
+                              icon: <FiPhoneCall size={13} />,
+                              color: "#2563eb",
+                            },
+                            {
+                              id: 2,
+                              name: "WhatsApp",
+                              icon: <FaWhatsapp size={14} />,
+                              color: "#16a34a",
+                            },
+                            {
+                              id: 7,
+                              name: "Direct",
+                              icon: <FiUserCheck size={13} />,
+                              color: "#7c3aed",
+                            },
+                          ]
                       ).map((opt) => {
-                        const active =
-                          String(leadTemperature) === String(opt.id);
+                        const active = String(contactMode) === String(opt.id);
                         const isDisabled =
-                          [5, 8, 9, 10].includes(Number(contactMode)) ||
-                          contactMode == 6 ||
+                          (updateLeadItem?.completed_followup_count != null &&
+                            updateLeadItem?.completed_followup_count != 0) ||
                           !communicationStatus;
                         return (
                           <button
@@ -3458,17 +3150,45 @@ const AddNewLead = forwardRef(
                             className={`adm_filter_pill ${active ? "active" : ""}`}
                             onClick={() => {
                               const value = opt.id;
-                              setLeadTemperature(value);
-                              if (value == 6) {
+                              setContactMode(value);
+                              if ([5, 8, 9, 10].includes(Number(value))) {
+                                setComments(comments == "Junk" ? "" : comments);
+                                setLeadTemperature(null);
+                                setLeadTemperatureError("");
+                                setFollowUpStatusId(null);
+                                setFollowUpStatusIdError("");
+                                setCounsel("Not Given");
+                                setCounselType(null);
+                                setCounselTypeError("");
+                                setResponseStatus(null);
+                                setResponseStatusError("");
+                                setExpectDateJoin(null);
+                              } else if (value == 6) {
+                                setLeadTemperature(4);
+                                setLeadTemperatureError("");
                                 setFollowUpStatusId(null);
                                 setFollowUpStatusIdError("");
                                 setNxtFollowupDate(null);
                                 setNxtFollowupDateError("");
                                 setNextFollowupTime(null);
-                                setAddTodayFollowup(false);
+                                setCounsel("Not Given");
+                                setCounselType(null);
+                                setCounselTypeError("");
+                                setResponseStatus(null);
+                                setResponseStatusError("");
+                                setComments("Junk");
+                                setExpectDateJoin(null);
+                              } else {
+                                setComments(comments == "Junk" ? "" : comments);
+                                setResponseStatus(null);
+                                setResponseStatusError("");
+                                setLeadTemperature(null);
+                                setLeadTemperatureError("");
+                                setFollowUpStatusId(null);
+                                setFollowUpStatusIdError("");
                               }
                               if (validationTrigger) {
-                                setLeadTemperatureError(selectValidator(value));
+                                setContactModeError(selectValidator(value));
                               }
                             }}
                             style={{
@@ -3478,13 +3198,13 @@ const AddNewLead = forwardRef(
                                 : {}),
                             }}
                           >
-                            <span className="adm_filter_pill_dot" />
+                            {opt.icon}
                             <span>{opt.name}</span>
                           </button>
                         );
                       })}
                     </div>
-                    {leadTemperatureError && (
+                    {contactModeError && (
                       <div
                         style={{
                           fontSize: "10px",
@@ -3492,178 +3212,367 @@ const AddNewLead = forwardRef(
                           marginTop: "4px",
                         }}
                       >
-                        Lead Temp. {leadTemperatureError}
+                        {communicationStatus == 2 ? "Reason" : "Mode"}{" "}
+                        {contactModeError}
                       </div>
                     )}
                   </div>
 
-                  {/* 5. Follow-up Type (1-tap dot pills) */}
-                  <div style={{ marginBottom: "11px" }}>
-                    <div style={{ marginBottom: "5px" }}>
-                      <span
-                        style={{
-                          fontSize: "11px",
-                          fontWeight: 600,
-                          color: "#1e293b",
-                        }}
-                      >
-                        Follow-up Type
-                      </span>
-                    </div>
-                    <div
-                      style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        gap: "10px",
-                      }}
-                    >
-                      {[
-                        { id: 5, name: "Sales Ready", color: "#dc2626" },
-                        {
-                          id: 1,
-                          name: "Highly Interested",
-                          color: "#f97316",
-                        },
-                        { id: 8, name: "Interested", color: "#eab308" },
-                        { id: 9, name: "Exploring", color: "#3b82f6" },
-                        { id: 10, name: "Not Responding", color: "#4b5563" },
-                      ].map((opt) => {
-                        const active =
-                          String(followUpStatusId) === String(opt.id);
-                        const isDisabled =
-                          communicationStatus == null ||
-                          communicationStatus == "" ||
-                          [5, 8, 9, 10].includes(Number(contactMode)) ||
-                          contactMode == 6 ||
-                          leadTemperature == 6;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            disabled={isDisabled}
-                            className={`adm_filter_pill ${active ? "active" : ""}`}
-                            onClick={() => {
-                              setFollowUpStatusId(opt.id);
-                              if (validationTrigger) {
-                                setFollowUpStatusIdError(
-                                  selectValidator(opt.id),
-                                );
-                              }
-                            }}
-                            style={{
-                              "--pill-color": opt.color,
-                              ...(isDisabled
-                                ? { opacity: 0.55, cursor: "not-allowed" }
-                                : {}),
-                            }}
-                          >
-                            <span className="adm_filter_pill_dot" />
-                            <span>{opt.name}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {followUpStatusIdError && (
-                      <div
-                        style={{
-                          fontSize: "10px",
-                          color: "#d32f2f",
-                          marginTop: "4px",
-                        }}
-                      >
-                        Follow-up Type {followUpStatusIdError}
+                  {/* 3. Counselling & Conditional Counselling Efficiency (Communicated only) */}
+                  {communicationStatus != 2 && (
+                    <div style={{ marginBottom: "11px" }}>
+                      <div style={{ marginBottom: "5px" }}>
+                        <span
+                          style={{
+                            fontSize: "11px",
+                            fontWeight: 600,
+                            color: "#1e293b",
+                          }}
+                        >
+                          Counselling{" "}
+                          <span style={{ color: "#ef4444" }}>*</span>
+                        </span>
                       </div>
-                    )}
-                  </div>
-
-                  {/* 6. Expected Join Date + Presets */}
-                  <div style={{ marginBottom: "11px" }}>
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "flex-end",
-                        flexWrap: "wrap",
-                        gap: "6px",
-                        marginBottom: "10px",
-                      }}
-                    >
-                      {/* <span
-                        style={{
-                          fontSize: "11px",
-                          fontWeight: 600,
-                          color: "#1e293b",
-                        }}
-                      >
-                        Expected Join Date
-                      </span> */}
-                      <div style={{ display: "flex", gap: "4px" }}>
+                      <div style={{ display: "flex", gap: "6px" }}>
                         {[
-                          {
-                            label: "This Week",
-                            getDate: () => moment().endOf("week").toDate(),
-                          },
-                          {
-                            label: "Next Week",
-                            getDate: () =>
-                              moment()
-                                .add(1, "week")
-                                .startOf("isoWeek")
-                                .toDate(),
-                          },
-                          {
-                            label: "Next Month",
-                            getDate: () =>
-                              moment()
-                                .add(1, "month")
-                                .startOf("month")
-                                .toDate(),
-                          },
-                        ].map((preset) => {
+                          { id: "Given", name: "Given" },
+                          { id: "Not Given", name: "Not Given" },
+                          { id: "Demo Scheduled", name: "Demo Scheduled" },
+                        ].map((opt) => {
+                          const active = counsel === opt.id;
                           const isDisabled =
-                            contactMode == 6 || !communicationStatus;
+                            [5, 8, 9, 10].includes(Number(contactMode)) ||
+                            contactMode == 6 ||
+                            responseStatus == "Not-Received" ||
+                            !communicationStatus;
                           return (
                             <button
-                              key={preset.label}
+                              key={opt.id}
                               type="button"
                               disabled={isDisabled}
-                              className="adm_filter_pill"
-                              onClick={() =>
-                                setExpectDateJoin(preset.getDate())
-                              }
+                              className={`adm_filter_pill ${active ? "active" : ""}`}
+                              onClick={() => {
+                                const val = opt.id;
+                                setCounsel(val);
+                                if (val === "Not Given") {
+                                  setCounselType(null);
+                                  setCounselTypeError("");
+                                }
+                              }}
                               style={{
-                                padding: "2px 8px",
-                                fontSize: "10px",
-                                marginBottom: 0,
+                                flex: 1,
+                                justifyContent: "center",
+                                padding: "5px 10px",
+                                "--pill-color": "#4f46e5",
                                 ...(isDisabled
                                   ? { opacity: 0.55, cursor: "not-allowed" }
                                   : {}),
                               }}
                             >
-                              {preset.label}
+                              {opt.name}
                             </button>
                           );
                         })}
                       </div>
-                    </div>
-                    <CommonMuiDatePicker
-                      label="Expected Join Date"
-                      required={false}
-                      onChange={(value) => {
-                        setExpectDateJoin(value);
-                      }}
-                      value={expectDateJoin}
-                      error=""
-                      disablePreviousDates={true}
-                      height={"32px"}
-                      labelFontSize={"11px"}
-                      labelMarginTop={"0px"}
-                      iconSize={"15px"}
-                      disabled={contactMode == 6 || !communicationStatus}
-                    />
-                  </div>
 
-                  {/* 7. Next Follow-Up Date & Time + Presets */}
+                      {(counsel === "Given" ||
+                        counsel === "Demo Scheduled") && (
+                        <div style={{ marginTop: "8px" }}>
+                          <div style={{ marginBottom: "5px" }}>
+                            <span
+                              style={{
+                                fontSize: "11px",
+                                fontWeight: 600,
+                                color: "#1e293b",
+                              }}
+                            >
+                              Counselling Efficiency{" "}
+                              <span style={{ color: "#ef4444" }}>*</span>
+                            </span>
+                          </div>
+                          <div style={{ display: "flex", gap: "6px" }}>
+                            {[
+                              {
+                                id: "Excellent",
+                                label: "Excellent",
+                                color: "#15803d",
+                                bg: "#dcfce7",
+                                icon: <FiAward size={13} />,
+                              },
+                              {
+                                id: "Good",
+                                label: "Good",
+                                color: "#1d4ed8",
+                                bg: "#dbeafe",
+                                icon: <FiThumbsUp size={13} />,
+                              },
+                              {
+                                id: "Poor",
+                                label: "Poor",
+                                color: "#b91c1c",
+                                bg: "#fee2e2",
+                                icon: <FiThumbsDown size={13} />,
+                              },
+                            ].map((opt) => {
+                              const active = counselType === opt.id;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  className={`adm_filter_pill ${active ? "active" : ""}`}
+                                  onClick={() => {
+                                    setCounselType(opt.id);
+                                    if (validationTrigger) {
+                                      setCounselTypeError("");
+                                    }
+                                  }}
+                                  style={{
+                                    flex: 1,
+                                    justifyContent: "center",
+                                    "--pill-color": opt.color,
+                                  }}
+                                >
+                                  <span
+                                    style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      color: active ? "#ffffff" : opt.color,
+                                    }}
+                                  >
+                                    {opt.icon}
+                                  </span>
+                                  <span>{opt.label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {counselTypeError && (
+                            <div
+                              style={{
+                                fontSize: "10px",
+                                color: "#d32f2f",
+                                marginTop: "4px",
+                              }}
+                            >
+                              Counselling Efficiency {counselTypeError}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {communicationStatus != 2 && (
+                    <>
+                      {/* 4. Lead Temperature (Colored Pills) */}
+                      <div style={{ marginBottom: "11px" }}>
+                        <div style={{ marginBottom: "5px" }}>
+                          <span
+                            style={{
+                              fontSize: "11px",
+                              fontWeight: 600,
+                              color: "#1e293b",
+                            }}
+                          >
+                            Lead Temperature{" "}
+                            <span style={{ color: "#ef4444" }}>*</span>
+                          </span>
+                        </div>
+                        <div
+                          style={{
+                            display: "flex",
+                            flexWrap: "wrap",
+                            gap: "10px",
+                          }}
+                        >
+                          {(contactMode == 6
+                            ? LEAD_TEMP_OPTIONS
+                            : LEAD_TEMP_OPTIONS.filter((opt) => opt.id !== 4)
+                          ).map((opt) => {
+                            const active =
+                              String(leadTemperature) === String(opt.id);
+                            const isDisabled =
+                              [5, 8, 9, 10].includes(Number(contactMode)) ||
+                              contactMode == 6 ||
+                              !communicationStatus;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                disabled={isDisabled}
+                                className={`adm_filter_pill ${active ? "active" : ""}`}
+                                onClick={() => {
+                                  const value = opt.id;
+                                  setLeadTemperature(value);
+                                  if (value == 6) {
+                                    setFollowUpStatusId(null);
+                                    setFollowUpStatusIdError("");
+                                    setNxtFollowupDate(null);
+                                    setNxtFollowupDateError("");
+                                    setNextFollowupTime(null);
+                                    setAddTodayFollowup(false);
+                                  }
+                                  if (validationTrigger) {
+                                    setLeadTemperatureError(
+                                      selectValidator(value),
+                                    );
+                                  }
+                                }}
+                                style={{
+                                  "--pill-color": opt.color || "#4f46e5",
+                                  ...(isDisabled
+                                    ? { opacity: 0.55, cursor: "not-allowed" }
+                                    : {}),
+                                }}
+                              >
+                                {opt.icon ? (
+                                  <span
+                                    style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      color: active
+                                        ? "#ffffff"
+                                        : opt.color || "#4f46e5",
+                                    }}
+                                  >
+                                    {opt.icon}
+                                  </span>
+                                ) : (
+                                  <span className="adm_filter_pill_dot" />
+                                )}
+                                <span>{opt.name}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {leadTemperatureError && (
+                          <div
+                            style={{
+                              fontSize: "10px",
+                              color: "#d32f2f",
+                              marginTop: "4px",
+                            }}
+                          >
+                            Lead Temperature {leadTemperatureError}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 5. Expected Join Date + Presets */}
+                      <div style={{ marginBottom: "11px" }}>
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            flexWrap: "wrap",
+                            gap: "6px",
+                            marginBottom: "10px",
+                          }}
+                        >
+                          <span
+                            style={{
+                              fontSize: "11px",
+                              fontWeight: 600,
+                              color: "#1e293b",
+                            }}
+                          >
+                            Expected Join Date
+                          </span>
+                          <div
+                            style={{
+                              display: "flex",
+                              gap: "4px",
+                              flexWrap: "wrap",
+                            }}
+                          >
+                            {[
+                              {
+                                label: "Today",
+                                getDate: () => moment().toDate(),
+                              },
+                              {
+                                label: "Tomorrow",
+                                getDate: () => moment().add(1, "day").toDate(),
+                              },
+                              {
+                                label: "This Week",
+                                getDate: () => moment().endOf("week").toDate(),
+                              },
+                              {
+                                label: "Next Week",
+                                getDate: () =>
+                                  moment()
+                                    .add(1, "week")
+                                    .startOf("isoWeek")
+                                    .toDate(),
+                              },
+                              {
+                                label: "Next Month",
+                                getDate: () =>
+                                  moment()
+                                    .add(1, "month")
+                                    .startOf("month")
+                                    .toDate(),
+                              },
+                            ].map((preset) => {
+                              const isDisabled =
+                                contactMode == 6 || !communicationStatus;
+                              return (
+                                <button
+                                  key={preset.label}
+                                  type="button"
+                                  disabled={isDisabled}
+                                  className="adm_filter_pill"
+                                  onClick={() =>
+                                    setExpectDateJoin(preset.getDate())
+                                  }
+                                  style={{
+                                    padding: "2px 8px",
+                                    fontSize: "10px",
+                                    marginBottom: 0,
+                                    ...(isDisabled
+                                      ? { opacity: 0.55, cursor: "not-allowed" }
+                                      : {}),
+                                  }}
+                                >
+                                  {preset.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                        <CommonMuiDatePicker
+                          label="Expected Join Date"
+                          required={false}
+                          onChange={(value) => {
+                            setExpectDateJoin(value);
+                          }}
+                          value={expectDateJoin}
+                          error=""
+                          disablePreviousDates={true}
+                          height={"32px"}
+                          labelFontSize={"11px"}
+                          labelMarginTop={"0px"}
+                          iconSize={"15px"}
+                          disabled={contactMode == 6 || !communicationStatus}
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  {/* Follow-Up Planning */}
+                  <div
+                    style={{
+                      borderTop: "1px solid #e2e8f0",
+                      margin: "12px 0 10px 0px",
+                      paddingTop: "10px",
+                    }}
+                  >
+                    <div>
+                      <SectionHeader title="5. Follow-Up Planning" />
+                    </div>
+                  </div>
                   <div style={{ marginBottom: "4px" }}>
                     <div
                       style={{
@@ -3687,14 +3596,20 @@ const AddNewLead = forwardRef(
                           <span style={{ color: "#ef4444" }}> *</span>
                         ) : null}
                       </span>
-                      <div style={{ display: "flex", gap: "4px" }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          gap: "4px",
+                          flexWrap: "wrap",
+                        }}
+                      >
                         {[
                           {
-                            label: "+2 Hours",
+                            label: "Next 2 Hours",
                             getDate: () => moment().add(2, "hours").toDate(),
                           },
                           {
-                            label: "Tomorrow 10 AM",
+                            label: "Tomorrow",
                             getDate: () =>
                               moment()
                                 .add(1, "day")
@@ -3703,12 +3618,25 @@ const AddNewLead = forwardRef(
                                 .second(0)
                                 .toDate(),
                           },
+                          {
+                            label: "Next Week",
+                            getDate: () =>
+                              moment()
+                                .add(1, "week")
+                                .startOf("isoWeek")
+                                .hour(10)
+                                .minute(0)
+                                .second(0)
+                                .toDate(),
+                          },
                         ].map((preset) => {
                           const isDisabled =
+                            !communicationStatus ||
                             contactMode == 6 ||
-                            leadTemperature == "" ||
-                            leadTemperature == null ||
-                            leadTemperature == 6;
+                            (communicationStatus == 1 &&
+                              (leadTemperature == "" ||
+                                leadTemperature == null ||
+                                leadTemperature == 6));
                           return (
                             <button
                               key={preset.label}
@@ -3763,10 +3691,12 @@ const AddNewLead = forwardRef(
                           labelMarginTop={"0px"}
                           iconSize={"15px"}
                           disabled={
+                            !communicationStatus ||
                             contactMode == 6 ||
-                            leadTemperature == "" ||
-                            leadTemperature == null ||
-                            leadTemperature == 6 ||
+                            (communicationStatus == 1 &&
+                              (leadTemperature == "" ||
+                                leadTemperature == null ||
+                                leadTemperature == 6)) ||
                             (updateLeadItem?.completed_followup_count != null &&
                               updateLeadItem?.completed_followup_count != 0 &&
                               isReAssign == false)
@@ -3796,36 +3726,6 @@ const AddNewLead = forwardRef(
                     </Row>
                   </div>
                 </div>
-
-                {/* Footer bar */}
-                <div
-                  style={{
-                    padding: "8px 14px",
-                    borderTop: "1px solid #f1f5f9",
-                    background: "#fafbfc",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "flex-end",
-                    flexWrap: "wrap",
-                    gap: "8px",
-                  }}
-                >
-                  <Checkbox
-                    checked={addTodayFollowup}
-                    onChange={(e) => setAddTodayFollowup(e.target.checked)}
-                    disabled={contactMode == 6}
-                  >
-                    <span
-                      style={{
-                        fontSize: "11px",
-                        color: "#475569",
-                        fontWeight: 500,
-                      }}
-                    >
-                      Add to today's follow-up list
-                    </span>
-                  </Checkbox>
-                </div>
               </div>
             </div>
           </Col>
@@ -3848,7 +3748,7 @@ const AddNewLead = forwardRef(
                   flexDirection: "column",
                 }}
               >
-                <SectionHeader title="5. Remarks" />
+                <SectionHeader title="6. Remarks" />
                 <div
                   style={{
                     marginBottom: "8px",
@@ -3884,209 +3784,95 @@ const AddNewLead = forwardRef(
           </Col>
           <Col span={12}>
             <div style={{ ...cardStyle, padding: "0" }}>
-              <div
-                style={{
-                  background: "#f8fafc",
-                  borderBottom: "1px solid #e2e8f0",
-                  borderRadius: "9px 9px 0 0",
-                  padding: "10px 16px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: "10px",
-                }}
-              >
+              <div className="leadscore_header">
                 <div>
-                  <div
-                    style={{
-                      color: "#0f172a",
-                      fontWeight: 600,
-                      fontSize: "13px",
-                    }}
-                  >
+                  <div className="leadscore_header_title">
                     Score Criteria (Max 100)
                   </div>
-                  <div style={{ fontSize: "10.5px", color: "#64748b" }}>
+                  <div className="leadscore_header_subtitle">
                     Updates live as you fill the form
                   </div>
                 </div>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "8px",
-                  }}
-                >
+                <div className="leadscore_header_right">
                   <span
+                    className="leadscore_band_badge"
                     style={{
-                      padding: "2px 9px",
-                      borderRadius: "999px",
                       background: leadScoreResult.band.bg,
                       color: leadScoreResult.band.color,
-                      fontSize: "11px",
-                      fontWeight: 600,
                     }}
                   >
                     {leadScoreResult.band.label}
                   </span>
-                  <span
-                    style={{
-                      fontSize: "14px",
-                      fontWeight: 700,
-                      color: "#0f172a",
-                    }}
-                  >
+                  <span className="leadscore_total_badge">
                     {leadScoreResult.totalScore}
-                    <span
-                      style={{
-                        fontSize: "11px",
-                        fontWeight: 500,
-                        color: "#64748b",
-                      }}
-                    >
-                      /100
-                    </span>
+                    <span className="leadscore_total_max">/100</span>
                   </span>
                 </div>
               </div>
-              <div
-                style={{
-                  height: "4px",
-                  width: "100%",
-                  background: "#e2e8f0",
-                }}
-              >
+              <div className="leadscore_top_bar_track">
                 <div
+                  className="leadscore_top_bar_fill"
                   style={{
-                    height: "100%",
                     width: `${leadScoreResult.totalScore}%`,
                     background: leadScoreResult.band.barColor,
-                    transition: "width 0.25s ease",
                   }}
                 />
               </div>
-              <div style={{ padding: "8px 16px 12px" }}>
+              <div className="leadscore_body">
                 {leadScoreResult.items.map((item, idx) => {
-                  const pct = Math.round((item.earned / item.max) * 100);
                   const active = item.earned > 0;
+                  const isFull = item.max > 0 && item.earned >= item.max;
+                  const isLast = idx === leadScoreResult.items.length - 1;
                   return (
                     <div
                       key={item.key}
-                      style={{
-                        padding: "7px 0",
-                        borderBottom:
-                          idx < leadScoreResult.items.length - 1
-                            ? "1px dashed #e2e8f0"
-                            : "1px solid #e2e8f0",
-                      }}
+                      className={`leadscore_criteria_row ${
+                        isLast ? "leadscore_criteria_row--last" : ""
+                      }`}
                     >
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: "8px",
-                          marginBottom: "4px",
-                        }}
-                      >
+                      <div className="leadscore_criteria_left">
+                        <span
+                          className={`leadscore_criteria_check ${
+                            isFull ? "leadscore_criteria_check--full" : ""
+                          }`}
+                        >
+                          {isFull && <MdCheck size={11} color="#ffffff" />}
+                        </span>
                         <div style={{ minWidth: 0 }}>
-                          <span
-                            style={{
-                              fontSize: "12px",
-                              fontWeight: 600,
-                              color: "#1e293b",
-                            }}
-                          >
+                          <span className="leadscore_criteria_title">
                             {item.label}
                           </span>
-                          <span
-                            style={{
-                              marginLeft: "6px",
-                              fontSize: "11px",
-                              color: active ? "#4f46e5" : "#94a3b8",
-                              fontWeight: active ? 500 : 400,
-                            }}
-                          >
+                          <span className="leadscore_criteria_detail">
                             ({item.detail})
                           </span>
                         </div>
-                        <span
-                          style={{
-                            fontSize: "12px",
-                            fontWeight: 700,
-                            color: active ? "#16a34a" : "#94a3b8",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          +{item.earned}
-                          <span
-                            style={{
-                              fontSize: "10.5px",
-                              fontWeight: 500,
-                              color: "#94a3b8",
-                            }}
-                          >
-                            {" "}
-                            / {item.max}
-                          </span>
-                        </span>
                       </div>
-                      <div
-                        style={{
-                          height: "4px",
-                          borderRadius: "999px",
-                          background: "#f1f5f9",
-                          overflow: "hidden",
-                        }}
+                      <span
+                        className={`leadscore_criteria_points ${
+                          active ? "leadscore_criteria_points--active" : ""
+                        }`}
                       >
-                        <div
-                          style={{
-                            height: "100%",
-                            width: `${pct}%`,
-                            borderRadius: "999px",
-                            background: active ? "#4f46e5" : "transparent",
-                            transition: "width 0.25s ease",
-                          }}
-                        />
-                      </div>
+                        +{item.earned}
+                        <span className="leadscore_criteria_max">
+                          {" "}
+                          / {item.max}
+                        </span>
+                      </span>
                     </div>
                   );
                 })}
-                <div
-                  style={{
-                    paddingTop: "8px",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: "12.5px",
-                      fontWeight: 700,
-                      color: "#0f172a",
-                    }}
-                  >
+                <div className="leadscore_footer_row">
+                  <span className="leadscore_footer_label">
                     Total Score
                     {leadScoreResult.isDeadLead && (
-                      <span
-                        style={{
-                          marginLeft: "8px",
-                          fontSize: "10.5px",
-                          fontWeight: 500,
-                          color: "#dc2626",
-                        }}
-                      >
+                      <span className="leadscore_dead_note">
                         (Overridden to 0 — Dead / Data Incorrect)
                       </span>
                     )}
                   </span>
                   <span
-                    style={{
-                      fontSize: "13px",
-                      fontWeight: 700,
-                      color: leadScoreResult.band.color,
-                    }}
+                    className="leadscore_footer_total"
+                    style={{ color: leadScoreResult.band.color }}
                   >
                     {leadScoreResult.totalScore} / 100
                   </span>

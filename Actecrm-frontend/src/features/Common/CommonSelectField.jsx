@@ -4,6 +4,7 @@ import FormControl from "@mui/material/FormControl";
 import FormHelperText from "@mui/material/FormHelperText";
 import Autocomplete from "@mui/material/Autocomplete";
 import TextField from "@mui/material/TextField";
+import InputAdornment from "@mui/material/InputAdornment";
 import "./commonstyles.css";
 
 export default function CommonSelectField({
@@ -40,6 +41,10 @@ export default function CommonSelectField({
   inputValue,
   errorLabel,
   loading = false, // ✅ Add this
+  open,
+  onOpen,
+  onClose,
+  startAdornment,
 }) {
   const formatOptionLabel = (option) => {
     if (!option) return "";
@@ -54,6 +59,26 @@ export default function CommonSelectField({
     }
     return option?.exp_range || option?.name || option?.label || "";
   };
+
+  const selectedOption =
+    options.find((opt) => String(opt.user_id ?? opt.id) === String(value)) ||
+    null;
+
+  const effectiveStartAdornment = selectedOption?.icon ? (
+    <InputAdornment
+      position="start"
+      sx={{
+        mr: "4px",
+        color: selectedOption.color || "#64748b",
+        display: "inline-flex",
+        alignItems: "center",
+      }}
+    >
+      {selectedOption.icon}
+    </InputAdornment>
+  ) : (
+    startAdornment
+  );
 
   return (
     <div style={style}>
@@ -89,12 +114,11 @@ export default function CommonSelectField({
           loading={loading}
           filterOptions={filterOptions}
           onInputChange={onInputChange}
+          {...(open !== undefined ? { open } : {})}
+          {...(onOpen ? { onOpen } : {})}
+          {...(onClose ? { onClose } : {})}
           {...(inputValue !== undefined ? { inputValue } : {})}
-          value={
-            options.find(
-              (opt) => String(opt.user_id ?? opt.id) === String(value),
-            ) || null
-          }
+          value={selectedOption}
           getOptionLabel={formatOptionLabel}
           onChange={(event, newValue) =>
             onChange({
@@ -161,10 +185,26 @@ export default function CommonSelectField({
               size="small"
               label={label}
               required={required}
+              InputProps={{
+                ...params.InputProps,
+                ...(effectiveStartAdornment
+                  ? {
+                      startAdornment: (
+                        <>
+                          {effectiveStartAdornment}
+                          {params.InputProps.startAdornment}
+                        </>
+                      ),
+                    }
+                  : {}),
+              }}
               sx={{
                 "& .MuiInputBase-input": {
                   fontSize: fontSize || "12px",
                   transform: "translateY(-0.8px)",
+                  ...(effectiveStartAdornment
+                    ? { paddingLeft: "0px !important" }
+                    : {}),
 
                   "&::placeholder": {
                     fontSize: "12px",
@@ -173,6 +213,13 @@ export default function CommonSelectField({
                     opacity: 1,
                   },
                 },
+                ...(effectiveStartAdornment
+                  ? {
+                      "& .MuiInputAdornment-positionStart": {
+                        marginRight: "8px",
+                      },
+                    }
+                  : {}),
                 "& .MuiOutlinedInput-notchedOutline": {
                   borderRight: borderRightNone ? "none" : "", // ⬅️ removes the right border
                   borderLeft: borderLeftNone ? "none" : "",
@@ -209,17 +256,25 @@ export default function CommonSelectField({
             ((props, option) => {
               const { key, ...restProps } = props;
               if (option?.isAddAction) {
+                const isTop = option?.position === "top";
                 return (
                   <li
                     key={key}
                     {...restProps}
                     style={{
-                      borderTop: "1px dashed #e2e8f0",
-                      marginTop: "4px",
+                      ...(isTop
+                        ? {
+                            borderBottom: "1px solid #f1f5f9",
+                            marginBottom: "4px",
+                          }
+                        : {
+                            borderTop: "1px dashed #e2e8f0",
+                            marginTop: "4px",
+                          }),
                       padding: "8px 12px",
                       display: "flex",
                       alignItems: "center",
-                      gap: "8px",
+                      gap: "10px",
                       color: "#4f46e5",
                       fontWeight: 600,
                       fontSize: "12.5px",
@@ -228,27 +283,46 @@ export default function CommonSelectField({
                   >
                     <span
                       style={{
-                        width: "22px",
-                        height: "22px",
+                        width: "26px",
+                        height: "26px",
                         borderRadius: "6px",
                         backgroundColor: "#eef2ff",
                         color: "#4f46e5",
                         display: "inline-flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        fontSize: "15px",
-                        fontWeight: 700,
+                        fontSize: "16px",
+                        fontWeight: 600,
                         lineHeight: 1,
                         flexShrink: 0,
                       }}
                     >
                       +
                     </span>
-                    <span>
-                      {option?.label ||
-                        option?.name?.replace(/^\+\s*/, "") ||
-                        "Add New"}
-                    </span>
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        lineHeight: 1.3,
+                      }}
+                    >
+                      <span>
+                        {option?.label ||
+                          option?.name?.replace(/^\+\s*/, "") ||
+                          "Add New"}
+                      </span>
+                      {option?.subLabel && (
+                        <span
+                          style={{
+                            fontSize: "11px",
+                            fontWeight: 400,
+                            color: "#64748b",
+                          }}
+                        >
+                          {option.subLabel}
+                        </span>
+                      )}
+                    </div>
                   </li>
                 );
               }

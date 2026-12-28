@@ -83,13 +83,21 @@ function NewReportsSkeleton({ cardCount = 4 }) {
   );
 }
 
-export default function NewReports() {
+export default function NewReports({ initialReport = null }) {
   const downlineUsers = useSelector((state) => state.downlineusers);
   const permissions = useSelector((state) => state.userpermissions) || [];
 
-  const [activeReport, setActiveReport] = useState(null);
-  const [selectedDates, setSelectedDates] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [activeReport, setActiveReport] = useState(initialReport);
+  const [selectedDates, setSelectedDates] = useState(() =>
+    getThisMonthDateRange(),
+  );
+  const [isLoading, setIsLoading] = useState(!initialReport);
+
+  useEffect(() => {
+    if (initialReport) {
+      setActiveReport(initialReport);
+    }
+  }, [initialReport]);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [summaryCounts, setSummaryCounts] = useState(null);
   const [saleDownliners, setSaleDownliners] = useState([]);
@@ -223,11 +231,13 @@ export default function NewReports() {
       console.log("sale downliners", sale_downlines);
       setSaleDownliners(sale_downlines);
 
-      fetchNewReportsSummary({
-        startDate: DefaultStartDateAndEndDate[0],
-        endDate: DefaultStartDateAndEndDate[1],
-        user_ids: sale_downlines.map((su) => su.user_id),
-      });
+      if (!initialReport) {
+        fetchNewReportsSummary({
+          startDate: DefaultStartDateAndEndDate[0],
+          endDate: DefaultStartDateAndEndDate[1],
+          user_ids: sale_downlines.map((su) => su.user_id),
+        });
+      }
     } catch (error) {
       console.log("get sale users error", error);
       setIsLoading(false);
@@ -341,11 +351,13 @@ export default function NewReports() {
     });
   };
 
+  const handleBack = initialReport ? null : () => setActiveReport(null);
+
   // If user selected the Pre-Sales report, render the dedicated PreSalesReports component
   if (activeReport === "presales" && permissions.includes("Pre-Sales Report")) {
     return (
       <PreSalesReports
-        onBack={() => setActiveReport(null)}
+        onBack={handleBack}
         summaryStartAndEndDate={selectedDates}
         saleRoleId={saleRoleId}
       />
@@ -359,7 +371,7 @@ export default function NewReports() {
   ) {
     return (
       <AdmissionReport
-        onBack={() => setActiveReport(null)}
+        onBack={handleBack}
         summaryStartAndEndDate={selectedDates}
         roleIds={roleIds}
       />
@@ -373,7 +385,7 @@ export default function NewReports() {
   ) {
     return (
       <PostSalesReport
-        onBack={() => setActiveReport(null)}
+        onBack={handleBack}
         summaryStartAndEndDate={selectedDates}
         roleIds={roleIds}
       />
@@ -384,7 +396,7 @@ export default function NewReports() {
   if (activeReport === "accounts" && permissions.includes("Accounts Report")) {
     return (
       <AccountsReport
-        onBack={() => setActiveReport(null)}
+        onBack={handleBack}
         summaryStartAndEndDate={selectedDates}
         roleIds={roleIds}
       />
@@ -398,7 +410,7 @@ export default function NewReports() {
   ) {
     return (
       <TrainerPaymentReport
-        onBack={() => setActiveReport(null)}
+        onBack={handleBack}
         summaryStartAndEndDate={selectedDates}
         roleIds={roleIds}
       />
@@ -409,7 +421,7 @@ export default function NewReports() {
   if (activeReport === "server" && permissions.includes("Server Report")) {
     return (
       <ServerReport
-        onBack={() => setActiveReport(null)}
+        onBack={handleBack}
         summaryStartAndEndDate={selectedDates}
         roleIds={roleIds}
       />
@@ -420,7 +432,7 @@ export default function NewReports() {
   if (activeReport === "tickets" && permissions.includes("Tickets Report")) {
     return (
       <TicketsReport
-        onBack={() => setActiveReport(null)}
+        onBack={handleBack}
         summaryStartAndEndDate={selectedDates}
       />
     );

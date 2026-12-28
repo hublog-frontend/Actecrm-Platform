@@ -74,7 +74,9 @@ const FollowupModel = {
     from_date = "",
     to_date = "",
     lead_status_id = "",
+    communication_status = "all",
     action_filter = "all",
+    kpi_filter = "unhandled",
     search = "",
     page = 1,
     limit = 10,
@@ -89,6 +91,7 @@ const FollowupModel = {
         clauses,
         paramsArr,
         includeRegionBranch = true,
+        { includeLeadStatus = true, useLatestFollowupTemp = false } = {},
       ) => {
         if (user_id) {
           clauses.push(
@@ -113,8 +116,12 @@ const FollowupModel = {
           paramsArr.push(branch_id);
         }
 
-        if (lead_status_id) {
-          clauses.push(`l.lead_status_id = ?`);
+        if (includeLeadStatus && lead_status_id) {
+          clauses.push(
+            useLatestFollowupTemp
+              ? `COALESCE(luh.lead_status_id, l.lead_status_id) = ?`
+              : `l.lead_status_id = ?`,
+          );
           paramsArr.push(lead_status_id);
         }
 
@@ -188,50 +195,171 @@ const FollowupModel = {
 
       if (from_date && to_date) {
         pillDateExpr = `((lh.next_follow_up_date >= ? AND lh.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY)) OR (lh.today_followup_date >= ? AND lh.today_followup_date < DATE_ADD(?, INTERVAL 1 DAY)))`;
-        combinedParams.push(from_date, to_date, from_date, to_date);
+        combinedParams.push(
+          from_date,
+          to_date,
+          from_date,
+          to_date,
+          from_date,
+          to_date,
+          from_date,
+          to_date,
+          from_date,
+          to_date,
+          from_date,
+          to_date,
+        );
       }
 
-      const combinedScopeWhere = buildScopeFilters([], combinedParams, false);
+      const combinedScopeWhere = buildScopeFilters([], combinedParams, false, {
+        includeLeadStatus: false,
+      });
 
       if (from_date && to_date) {
         combinedDateOrOverdueWhere = ` AND (
           (lh.next_follow_up_date >= ? AND lh.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY))
           OR (lh.today_followup_date >= ? AND lh.today_followup_date < DATE_ADD(?, INTERVAL 1 DAY))
-          OR lh.next_follow_up_date < CURDATE()
+          OR (lh.next_follow_up_date >= DATE_SUB(CURDATE(), INTERVAL 90 DAY) AND lh.next_follow_up_date < CURDATE())
         )`;
         combinedParams.push(from_date, to_date, from_date, to_date);
       }
 
+      const commFilter =
+        communication_status === 1 ||
+        communication_status === "1" ||
+        String(communication_status).toLowerCase() === "communicated" ||
+        String(communication_status).toLowerCase() === "communication"
+          ? 1
+          : communication_status === 2 ||
+              communication_status === "2" ||
+              String(communication_status).toLowerCase() === "not_communicated" ||
+              String(communication_status).toLowerCase() === "not communicated" ||
+              String(communication_status).toLowerCase() === "not communication"
+            ? 2
+            : null;
+
+      const subFilter =
+        action_filter && action_filter !== "all"
+          ? String(action_filter).toLowerCase().trim()
+          : null;
+
       const combinedUnhandledSql = `
         SELECT
-          IFNULL(ula.name, 'No Status') AS status_name,
+          luh.communication_status,
+          luh.contact_mode,
+          LOWER(cm1.name) AS contact_mode_name,
+          COALESCE(luh.lead_status_id, l.lead_status_id) AS lead_temp_id,
           aub.id AS user_branch_id,
           aur.id AS user_region_id,
           SUM(CASE WHEN ${pillDateExpr} THEN 1 ELSE 0 END) AS pill_total,
-          SUM(CASE WHEN lh.next_follow_up_date < CURDATE() THEN 1 ELSE 0 END) AS overdue_total
+          SUM(CASE WHEN ${pillDateExpr} AND l.lead_score IS NOT NULL THEN l.lead_score ELSE 0 END) AS score_sum,
+          SUM(CASE WHEN ${pillDateExpr} AND l.lead_score IS NOT NULL THEN 1 ELSE 0 END) AS score_count,
+          SUM(CASE WHEN lh.next_follow_up_date >= DATE_SUB(CURDATE(), INTERVAL 90 DAY) AND lh.next_follow_up_date < CURDATE() THEN 1 ELSE 0 END) AS overdue_total
         FROM (${latestUnhandledSubquery}) AS ml
         INNER JOIN lead_follow_up_history AS lh ON lh.id = ml.max_id
         INNER JOIN lead_master AS l ON l.id = ml.lead_id
         ${fullBranchJoinsSql}
         LEFT JOIN lead_follow_up_history AS luh ON luh.id = ml.max_updated_id
-        LEFT JOIN lead_action AS ula ON ula.id = luh.lead_action_id
+        LEFT JOIN contact_mode AS cm1 ON cm1.id = luh.contact_mode
         WHERE lh.is_updated = 0
           AND NOT EXISTS (SELECT 1 FROM customers AS c WHERE c.lead_id = l.id)
           ${combinedScopeWhere}
           ${combinedDateOrOverdueWhere}
-        GROUP BY ula.name, aub.id, aur.id
+        GROUP BY luh.communication_status, luh.contact_mode, LOWER(cm1.name), COALESCE(luh.lead_status_id, l.lead_status_id), aub.id, aur.id
       `;
+
+      const normalizedKpi = ["total", "handled", "unhandled", "overdue"].includes(
+        String(kpi_filter || "").toLowerCase(),
+      )
+        ? String(kpi_filter).toLowerCase()
+        : "unhandled";
+
+      const buildCommAndSubWhere = (
+        alias,
+        cmAlias,
+        clauses,
+        paramsArr,
+        includeCommFilter = true,
+      ) => {
+        if (includeCommFilter && commFilter !== null) {
+          clauses.push(`${alias}.communication_status = ?`);
+          paramsArr.push(commFilter);
+          if (subFilter) {
+            if (commFilter === 1) {
+              if (subFilter === "phone") {
+                clauses.push(
+                  `(${alias}.contact_mode = 1 OR LOWER(${cmAlias}.name) IN ('phone call', 'phone', 'call'))`,
+                );
+              } else if (subFilter === "whatsapp") {
+                clauses.push(
+                  `(${alias}.contact_mode = 2 OR LOWER(${cmAlias}.name) = 'whatsapp')`,
+                );
+              } else if (subFilter === "direct") {
+                clauses.push(
+                  `(${alias}.contact_mode = 7 OR LOWER(${cmAlias}.name) = 'direct')`,
+                );
+              }
+            } else if (commFilter === 2) {
+              if (subFilter === "ringing") {
+                clauses.push(
+                  `(${alias}.contact_mode = 5 OR LOWER(${cmAlias}.name) IN ('rnr', 'ringing', 'rnr/ringing'))`,
+                );
+              } else if (
+                subFilter === "switched_off" ||
+                subFilter === "switched off"
+              ) {
+                clauses.push(
+                  `(${alias}.contact_mode = 8 OR LOWER(${cmAlias}.name) = 'switched off')`,
+                );
+              } else if (subFilter === "busy") {
+                clauses.push(
+                  `(${alias}.contact_mode = 9 OR LOWER(${cmAlias}.name) = 'busy')`,
+                );
+              } else if (
+                subFilter === "call_back" ||
+                subFilter === "call back"
+              ) {
+                clauses.push(
+                  `(${alias}.contact_mode = 10 OR LOWER(${cmAlias}.name) = 'call back')`,
+                );
+              } else if (
+                subFilter === "data_incorrect" ||
+                subFilter === "data incorrect"
+              ) {
+                clauses.push(
+                  `(${alias}.contact_mode = 6 OR LOWER(${cmAlias}.name) = 'data incorrect')`,
+                );
+              }
+            }
+          }
+        } else if (
+          includeCommFilter &&
+          action_filter &&
+          action_filter !== "all"
+        ) {
+          clauses.push(`LOWER(ula.name) = ?`);
+          paramsArr.push(String(action_filter).toLowerCase());
+        }
+      };
 
       // 2B. Fast 2-step pagination: fetch only the page's lead_ids & lh.id first (zero correlated subqueries)
       const buildFollowupWhere = (
         paramsArr,
-        includeActionFilter,
+        includeCommFilter,
         includeRegionBranch = true,
+        { useOverdueDate = false } = {},
       ) => {
         const clauses = [];
-        buildScopeFilters(clauses, paramsArr, includeRegionBranch);
+        buildScopeFilters(clauses, paramsArr, includeRegionBranch, {
+          includeLeadStatus: true,
+          useLatestFollowupTemp: true,
+        });
 
-        if (from_date && to_date) {
+        if (useOverdueDate) {
+          clauses.push(
+            `lh.next_follow_up_date >= DATE_SUB(CURDATE(), INTERVAL 90 DAY) AND lh.next_follow_up_date < CURDATE()`,
+          );
+        } else if (from_date && to_date) {
           clauses.push(`(
             (lh.next_follow_up_date >= ? AND lh.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY))
             OR (lh.today_followup_date >= ? AND lh.today_followup_date < DATE_ADD(?, INTERVAL 1 DAY))
@@ -239,10 +367,7 @@ const FollowupModel = {
           paramsArr.push(from_date, to_date, from_date, to_date);
         }
 
-        if (includeActionFilter && action_filter && action_filter !== "all") {
-          clauses.push(`LOWER(ula.name) = ?`);
-          paramsArr.push(String(action_filter).toLowerCase());
-        }
+        buildCommAndSubWhere("luh", "cm1", clauses, paramsArr, includeCommFilter);
 
         return clauses.length > 0 ? ` AND ${clauses.join(" AND ")}` : "";
       };
@@ -252,62 +377,381 @@ const FollowupModel = {
       const offset = (pageNumber - 1) * limitNumber;
 
       const needsActionJoin = Boolean(
-        action_filter && action_filter !== "all",
+        commFilter === null && action_filter && action_filter !== "all",
       );
-      const idsParams = [];
-      const idsWhere = buildFollowupWhere(idsParams, true, true);
-      const pageIdsSql = `
-        SELECT
-          l.id AS lead_id,
-          lh.id AS lead_history_id
-        FROM (${latestUnhandledSubquery}) AS ml
-        INNER JOIN lead_follow_up_history AS lh ON lh.id = ml.max_id
-        INNER JOIN lead_master AS l ON l.id = ml.lead_id
-        ${scopeJoinsSql}
-        LEFT JOIN lead_follow_up_history AS luh ON luh.id = ml.max_updated_id
-        ${needsActionJoin ? "LEFT JOIN lead_action AS ula ON ula.id = luh.lead_action_id" : ""}
-        WHERE lh.is_updated = 0
-          AND NOT EXISTS (SELECT 1 FROM customers AS c WHERE c.lead_id = l.id)
-          ${idsWhere}
-        ORDER BY luh.next_follow_up_date ASC, lh.next_follow_up_date ASC, l.id DESC
-        LIMIT ? OFFSET ?
-      `;
+      const needsContactModeJoin = Boolean(commFilter !== null && subFilter);
 
-      const [[[handledRow]], [combinedRows], [pageIdRows], branchCatalog] =
-        await Promise.all([
-          pool.query(handledSql, handledParams),
-          pool.query(combinedUnhandledSql, combinedParams),
-          pool.query(pageIdsSql, [...idsParams, limitNumber, offset]),
-          getBranchCatalog(),
-        ]);
+      let pageIdsSql = "";
+      let idsParams = [];
+      let kpiAggSql = null;
+      let kpiAggParams = [];
 
-      // Roll up status pill counts, branch_counts, unhandled_count & overdue_count in one pass
-      const statusCounts = { all: 0 };
-      FOLLOWUP_STATUS_PILLS.forEach((s) => {
-        statusCounts[s] = 0;
-      });
+      if (normalizedKpi === "unhandled" || normalizedKpi === "overdue") {
+        const isOverdueMode = normalizedKpi === "overdue";
+        const idsWhere = buildFollowupWhere(idsParams, true, true, {
+          useOverdueDate: isOverdueMode,
+        });
+        pageIdsSql = `
+          SELECT
+            l.id AS lead_id,
+            lh.id AS lead_history_id
+          FROM (${latestUnhandledSubquery}) AS ml
+          INNER JOIN lead_follow_up_history AS lh ON lh.id = ml.max_id
+          INNER JOIN lead_master AS l ON l.id = ml.lead_id
+          ${scopeJoinsSql}
+          LEFT JOIN lead_follow_up_history AS luh ON luh.id = ml.max_updated_id
+          ${needsContactModeJoin ? "LEFT JOIN contact_mode AS cm1 ON cm1.id = luh.contact_mode" : ""}
+          ${needsActionJoin ? "LEFT JOIN lead_action AS ula ON ula.id = luh.lead_action_id" : ""}
+          WHERE lh.is_updated = 0
+            AND NOT EXISTS (SELECT 1 FROM customers AS c WHERE c.lead_id = l.id)
+            ${idsWhere}
+          ORDER BY luh.next_follow_up_date ASC, lh.next_follow_up_date ASC, l.id DESC
+          LIMIT ? OFFSET ?
+        `;
+        if (isOverdueMode) {
+          const aggScopeWhere = buildScopeFilters([], kpiAggParams, false, {
+            includeLeadStatus: false,
+          });
+          kpiAggSql = `
+            SELECT
+              luh.communication_status,
+              luh.contact_mode,
+              LOWER(cm1.name) AS contact_mode_name,
+              COALESCE(luh.lead_status_id, l.lead_status_id) AS lead_temp_id,
+              aub.id AS user_branch_id,
+              aur.id AS user_region_id,
+              COUNT(*) AS pill_total,
+              SUM(CASE WHEN l.lead_score IS NOT NULL THEN l.lead_score ELSE 0 END) AS score_sum,
+              SUM(CASE WHEN l.lead_score IS NOT NULL THEN 1 ELSE 0 END) AS score_count
+            FROM (${latestUnhandledSubquery}) AS ml
+            INNER JOIN lead_follow_up_history AS lh ON lh.id = ml.max_id
+            INNER JOIN lead_master AS l ON l.id = ml.lead_id
+            ${fullBranchJoinsSql}
+            LEFT JOIN lead_follow_up_history AS luh ON luh.id = ml.max_updated_id
+            LEFT JOIN contact_mode AS cm1 ON cm1.id = luh.contact_mode
+            WHERE lh.is_updated = 0
+              AND NOT EXISTS (SELECT 1 FROM customers AS c WHERE c.lead_id = l.id)
+              AND lh.next_follow_up_date >= DATE_SUB(CURDATE(), INTERVAL 90 DAY)
+              AND lh.next_follow_up_date < CURDATE()
+              ${aggScopeWhere}
+            GROUP BY luh.communication_status, luh.contact_mode, LOWER(cm1.name), COALESCE(luh.lead_status_id, l.lead_status_id), aub.id, aur.id
+          `;
+        }
+      } else if (normalizedKpi === "handled") {
+        const hClauses = [];
+        buildScopeFilters(hClauses, idsParams, true, {
+          includeLeadStatus: true,
+          useLatestFollowupTemp: false,
+        });
+        // Replace l.lead_status_id check with COALESCE(lf.lead_status_id, l.lead_status_id) when lead_status_id is present
+        const hScopeWhere = buildScopeFilters([], kpiAggParams, false, {
+          includeLeadStatus: false,
+        });
+        const handledMainWhereParts = [];
+        const hMainParams = [];
+        buildScopeFilters(handledMainWhereParts, hMainParams, true, {
+          includeLeadStatus: false,
+        });
+        if (lead_status_id) {
+          handledMainWhereParts.push(
+            `COALESCE(lf.lead_status_id, l.lead_status_id) = ?`,
+          );
+          hMainParams.push(lead_status_id);
+        }
+        if (from_date && to_date) {
+          handledMainWhereParts.push(
+            `lf.next_follow_up_date >= ? AND lf.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY)`,
+          );
+          hMainParams.push(from_date, to_date);
+        }
+        buildCommAndSubWhere("lf", "cm1", handledMainWhereParts, hMainParams, true);
+        idsParams = hMainParams;
+        const hWhereSql =
+          handledMainWhereParts.length > 0
+            ? ` AND ${handledMainWhereParts.join(" AND ")}`
+            : "";
+
+        pageIdsSql = `
+          SELECT
+            l.id AS lead_id,
+            lf.id AS lead_history_id
+          FROM lead_follow_up_history AS lf
+          INNER JOIN lead_master AS l ON l.id = lf.lead_id
+          ${scopeJoinsSql}
+          ${needsContactModeJoin ? "LEFT JOIN contact_mode AS cm1 ON cm1.id = lf.contact_mode" : ""}
+          ${needsActionJoin ? "LEFT JOIN lead_action AS ula ON ula.id = lf.lead_action_id" : ""}
+          WHERE lf.is_updated = 1
+            AND NOT EXISTS (SELECT 1 FROM customers AS c WHERE c.lead_id = l.id)
+            ${hWhereSql}
+          ORDER BY lf.next_follow_up_date ASC, lf.id DESC
+          LIMIT ? OFFSET ?
+        `;
+
+        const hAggDateWhere =
+          from_date && to_date
+            ? ` AND lf.next_follow_up_date >= ? AND lf.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY)`
+            : "";
+        if (from_date && to_date) {
+          kpiAggParams.push(from_date, to_date);
+        }
+        kpiAggSql = `
+          SELECT
+            lf.communication_status,
+            lf.contact_mode,
+            LOWER(cm1.name) AS contact_mode_name,
+            COALESCE(lf.lead_status_id, l.lead_status_id) AS lead_temp_id,
+            aub.id AS user_branch_id,
+            aur.id AS user_region_id,
+            COUNT(*) AS pill_total,
+            SUM(CASE WHEN l.lead_score IS NOT NULL THEN l.lead_score ELSE 0 END) AS score_sum,
+            SUM(CASE WHEN l.lead_score IS NOT NULL THEN 1 ELSE 0 END) AS score_count
+          FROM lead_follow_up_history AS lf
+          INNER JOIN lead_master AS l ON l.id = lf.lead_id
+          ${fullBranchJoinsSql}
+          LEFT JOIN contact_mode AS cm1 ON cm1.id = lf.contact_mode
+          WHERE lf.is_updated = 1
+            AND NOT EXISTS (SELECT 1 FROM customers AS c WHERE c.lead_id = l.id)
+            ${hScopeWhere}
+            ${hAggDateWhere}
+          GROUP BY lf.communication_status, lf.contact_mode, LOWER(cm1.name), COALESCE(lf.lead_status_id, l.lead_status_id), aub.id, aur.id
+        `;
+      } else {
+        // normalizedKpi === "total": Handled + Unhandled combined for the active date range
+        const buildUnionSql = (includeRegionBranch, includeTempFilter, includeCommSub) => {
+          const uParams = [];
+          const hParts = [];
+          buildScopeFilters(hParts, uParams, includeRegionBranch, {
+            includeLeadStatus: false,
+          });
+          if (includeTempFilter && lead_status_id) {
+            hParts.push(`COALESCE(lf.lead_status_id, l.lead_status_id) = ?`);
+            uParams.push(lead_status_id);
+          }
+          if (from_date && to_date) {
+            hParts.push(
+              `lf.next_follow_up_date >= ? AND lf.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY)`,
+            );
+            uParams.push(from_date, to_date);
+          }
+          if (includeCommSub) {
+            buildCommAndSubWhere("lf", "cm1", hParts, uParams, true);
+          }
+
+          const uParts = [];
+          buildScopeFilters(uParts, uParams, includeRegionBranch, {
+            includeLeadStatus: false,
+          });
+          if (includeTempFilter && lead_status_id) {
+            uParts.push(`COALESCE(luh.lead_status_id, l.lead_status_id) = ?`);
+            uParams.push(lead_status_id);
+          }
+          if (from_date && to_date) {
+            uParts.push(`(
+              (lh.next_follow_up_date >= ? AND lh.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY))
+              OR (lh.today_followup_date >= ? AND lh.today_followup_date < DATE_ADD(?, INTERVAL 1 DAY))
+            )`);
+            uParams.push(from_date, to_date, from_date, to_date);
+          }
+          if (includeCommSub) {
+            buildCommAndSubWhere("luh", "cm1", uParts, uParams, true);
+          }
+
+          const joinsSql = includeRegionBranch ? scopeJoinsSql : fullBranchJoinsSql;
+          const hWhere = hParts.length > 0 ? ` AND ${hParts.join(" AND ")}` : "";
+          const uWhere = uParts.length > 0 ? ` AND ${uParts.join(" AND ")}` : "";
+
+          const sql = `
+            SELECT
+              l.id AS lead_id,
+              lf.id AS lead_history_id,
+              lf.communication_status,
+              lf.contact_mode,
+              LOWER(cm1.name) AS contact_mode_name,
+              COALESCE(lf.lead_status_id, l.lead_status_id) AS lead_temp_id,
+              ${includeRegionBranch ? "NULL AS user_branch_id, NULL AS user_region_id," : "aub.id AS user_branch_id, aur.id AS user_region_id,"}
+              l.lead_score,
+              lf.next_follow_up_date AS sort_date
+            FROM lead_follow_up_history AS lf
+            INNER JOIN lead_master AS l ON l.id = lf.lead_id
+            ${joinsSql}
+            LEFT JOIN contact_mode AS cm1 ON cm1.id = lf.contact_mode
+            ${needsActionJoin && includeCommSub ? "LEFT JOIN lead_action AS ula ON ula.id = lf.lead_action_id" : ""}
+            WHERE lf.is_updated = 1
+              AND NOT EXISTS (SELECT 1 FROM customers AS c WHERE c.lead_id = l.id)
+              ${hWhere}
+            UNION ALL
+            SELECT
+              l.id AS lead_id,
+              lh.id AS lead_history_id,
+              luh.communication_status,
+              luh.contact_mode,
+              LOWER(cm1.name) AS contact_mode_name,
+              COALESCE(luh.lead_status_id, l.lead_status_id) AS lead_temp_id,
+              ${includeRegionBranch ? "NULL AS user_branch_id, NULL AS user_region_id," : "aub.id AS user_branch_id, aur.id AS user_region_id,"}
+              l.lead_score,
+              COALESCE(luh.next_follow_up_date, lh.next_follow_up_date) AS sort_date
+            FROM (${latestUnhandledSubquery}) AS ml
+            INNER JOIN lead_follow_up_history AS lh ON lh.id = ml.max_id
+            INNER JOIN lead_master AS l ON l.id = ml.lead_id
+            ${joinsSql}
+            LEFT JOIN lead_follow_up_history AS luh ON luh.id = ml.max_updated_id
+            LEFT JOIN contact_mode AS cm1 ON cm1.id = luh.contact_mode
+            ${needsActionJoin && includeCommSub ? "LEFT JOIN lead_action AS ula ON ula.id = luh.lead_action_id" : ""}
+            WHERE lh.is_updated = 0
+              AND NOT EXISTS (SELECT 1 FROM customers AS c WHERE c.lead_id = l.id)
+              ${uWhere}
+          `;
+          return { sql, params: uParams };
+        };
+
+        const mainUnion = buildUnionSql(true, true, true);
+        idsParams = mainUnion.params;
+        pageIdsSql = `
+          SELECT lead_id, lead_history_id
+          FROM (${mainUnion.sql}) AS u_all
+          ORDER BY sort_date ASC, lead_id DESC
+          LIMIT ? OFFSET ?
+        `;
+
+        const aggUnion = buildUnionSql(false, false, false);
+        kpiAggParams = aggUnion.params;
+        kpiAggSql = `
+          SELECT
+            communication_status,
+            contact_mode,
+            contact_mode_name,
+            lead_temp_id,
+            user_branch_id,
+            user_region_id,
+            COUNT(*) AS pill_total,
+            SUM(CASE WHEN lead_score IS NOT NULL THEN lead_score ELSE 0 END) AS score_sum,
+            SUM(CASE WHEN lead_score IS NOT NULL THEN 1 ELSE 0 END) AS score_count
+          FROM (${aggUnion.sql}) AS u_agg
+          GROUP BY communication_status, contact_mode, contact_mode_name, lead_temp_id, user_branch_id, user_region_id
+        `;
+      }
+
+      const [
+        [[handledRow]],
+        [combinedRows],
+        [pageIdRows],
+        branchCatalog,
+        kpiAggResult,
+      ] = await Promise.all([
+        pool.query(handledSql, handledParams),
+        pool.query(combinedUnhandledSql, combinedParams),
+        pool.query(pageIdsSql, [...idsParams, limitNumber, offset]),
+        getBranchCatalog(),
+        kpiAggSql ? pool.query(kpiAggSql, kpiAggParams) : Promise.resolve([null]),
+      ]);
+      const kpiAggRows = kpiAggResult ? kpiAggResult[0] : null;
+
+      // Roll up communication status pill counts, sub-bucket counts, lead_temp_counts, branch_counts, unhandled_count & overdue_count in one pass
+      const statusCounts = {
+        all: 0,
+        communicated: 0,
+        not_communicated: 0,
+      };
+      const communicationActions = {
+        phone: 0,
+        whatsapp: 0,
+        direct: 0,
+      };
+      const notCommunicationActions = {
+        ringing: 0,
+        switched_off: 0,
+        busy: 0,
+        call_back: 0,
+        data_incorrect: 0,
+      };
+      const leadTempCounts = {
+        5: 0,
+        1: 0,
+        2: 0,
+        3: 0,
+        7: 0,
+        6: 0,
+        4: 0,
+      };
       const branchCountMap = new Map();
       const filterRegionId = region_id ? Number(region_id) : null;
       const filterBranchId = branch_id ? Number(branch_id) : null;
-      const normalizedActionFilter =
-        action_filter && action_filter !== "all"
-          ? String(action_filter).toLowerCase()
-          : null;
+      const filterTempId = lead_status_id ? Number(lead_status_id) : null;
 
       let unhandledCount = 0;
       let overdueCount = 0;
+      let filteredSubTotal = 0;
+      let scoreSum = 0;
+      let scoreCount = 0;
 
+      const getModeKey = (commSt, modeId, modeName) => {
+        const mId = modeId != null ? Number(modeId) : null;
+        const mName = modeName ? String(modeName).toLowerCase() : "";
+        if (commSt === 1) {
+          if (mId === 1 || ["phone call", "phone", "call"].includes(mName))
+            return "phone";
+          if (mId === 2 || mName === "whatsapp") return "whatsapp";
+          if (mId === 7 || mName === "direct") return "direct";
+        } else if (commSt === 2) {
+          if (mId === 5 || ["rnr", "ringing", "rnr/ringing"].includes(mName))
+            return "ringing";
+          if (mId === 8 || mName === "switched off") return "switched_off";
+          if (mId === 9 || mName === "busy") return "busy";
+          if (mId === 10 || mName === "call back") return "call_back";
+          if (mId === 6 || mName === "data incorrect") return "data_incorrect";
+        }
+        return null;
+      };
+
+      const normalizedSubFilter = subFilter
+        ? subFilter.replace(/ /g, "_")
+        : null;
+
+      // First compute summary unhandledCount & overdueCount from combinedRows (so KPI cards stay accurate regardless of active kpi_filter)
       combinedRows.forEach((r) => {
         const pillCnt = Number(r.pill_total || 0);
         const overdueCnt = Number(r.overdue_total || 0);
+        const rowTempId = r.lead_temp_id != null ? Number(r.lead_temp_id) : null;
+        const matchesTemp = filterTempId === null || rowTempId === filterTempId;
+        const matchesRegion =
+          filterRegionId === null ||
+          (r.user_region_id != null &&
+            Number(r.user_region_id) === filterRegionId);
+        const matchesBranch =
+          filterBranchId === null ||
+          (r.user_branch_id != null &&
+            Number(r.user_branch_id) === filterBranchId);
 
-        if (pillCnt > 0) {
-          const matchesAction =
-            normalizedActionFilter === null ||
-            (r.status_name &&
-              String(r.status_name).toLowerCase() === normalizedActionFilter);
+        if (matchesRegion && matchesBranch && matchesTemp) {
+          overdueCount += overdueCnt;
+          if (pillCnt > 0) {
+            unhandledCount += pillCnt;
+          }
+        }
+      });
 
-          if (matchesAction && r.user_branch_id != null) {
+      const activeAggRows = kpiAggRows || combinedRows;
+      activeAggRows.forEach((r) => {
+        const pillCnt = Number(r.pill_total || 0);
+        const rowCommStatus =
+          r.communication_status != null
+            ? Number(r.communication_status)
+            : null;
+        const rowTempId = r.lead_temp_id != null ? Number(r.lead_temp_id) : null;
+        const rowModeKey = getModeKey(
+          rowCommStatus,
+          r.contact_mode,
+          r.contact_mode_name,
+        );
+
+        const matchesTemp = filterTempId === null || rowTempId === filterTempId;
+        const matchesComm =
+          commFilter === null || rowCommStatus === commFilter;
+        const matchesSub =
+          !normalizedSubFilter || rowModeKey === normalizedSubFilter;
+
+        if (pillCnt > 0 && matchesTemp && matchesComm && matchesSub) {
+          if (r.user_branch_id != null) {
             const bId = Number(r.user_branch_id);
             branchCountMap.set(bId, (branchCountMap.get(bId) || 0) + pillCnt);
           }
@@ -323,14 +767,32 @@ const FollowupModel = {
             Number(r.user_branch_id) === filterBranchId);
 
         if (matchesRegion && matchesBranch) {
-          overdueCount += overdueCnt;
-          if (pillCnt > 0) {
-            unhandledCount += pillCnt;
-            statusCounts.all += pillCnt;
-            if (r.status_name) {
-              statusCounts[r.status_name] =
-                (statusCounts[r.status_name] || 0) + pillCnt;
+          if (matchesTemp) {
+            if (pillCnt > 0) {
+              statusCounts.all += pillCnt;
+              if (rowCommStatus === 1) {
+                statusCounts.communicated += pillCnt;
+                if (rowModeKey && communicationActions[rowModeKey] !== undefined) {
+                  communicationActions[rowModeKey] += pillCnt;
+                }
+              } else if (rowCommStatus === 2) {
+                statusCounts.not_communicated += pillCnt;
+                if (
+                  rowModeKey &&
+                  notCommunicationActions[rowModeKey] !== undefined
+                ) {
+                  notCommunicationActions[rowModeKey] += pillCnt;
+                }
+              }
+              if (matchesComm && matchesSub) {
+                filteredSubTotal += pillCnt;
+                scoreSum += Number(r.score_sum || 0);
+                scoreCount += Number(r.score_count || 0);
+              }
             }
+          }
+          if (pillCnt > 0 && rowTempId && leadTempCounts[rowTempId] !== undefined) {
+            leadTempCounts[rowTempId] += pillCnt;
           }
         }
       });
@@ -342,8 +804,8 @@ const FollowupModel = {
       );
 
       const totalRows =
-        action_filter && action_filter !== "all"
-          ? Number(statusCounts[action_filter] || 0)
+        commFilter !== null || normalizedSubFilter
+          ? filteredSubTotal
           : statusCounts.all;
 
       // 3. Hydrate only the 10-row page
@@ -367,8 +829,9 @@ const FollowupModel = {
               pt.name AS primary_course,
               l.lead_type_id,
               lt.name AS lead_type,
-              l.lead_status_id,
-              ls.name AS lead_status,
+              COALESCE(luh.lead_status_id, l.lead_status_id) AS lead_status_id,
+              COALESCE(luh_ls.name, ls.name) AS lead_status,
+              l.lead_score,
               aub.id AS branch_id,
               aub.name AS branch_name,
               aur.id AS region_id,
@@ -382,6 +845,15 @@ const FollowupModel = {
               l.counsel,
               l.counsel_type,
               COALESCE(NULLIF(luh.comments, ''), l.comments) AS comments,
+              luh.id AS last_followup_id,
+              luh.comments AS last_followup_comments,
+              luh.communication_status,
+              cm_status.name AS communication_status_name,
+              luh.contact_mode,
+              cm_mode.name AS contact_mode_name,
+              luh.response_status,
+              luh.updated_by,
+              uu.user_name AS updated_by_name,
               luh.updated_date,
               lh.is_updated,
               ula.id AS action_id,
@@ -402,7 +874,11 @@ const FollowupModel = {
               WHERE is_updated = 1 AND lead_id IN (?)
               GROUP BY lead_id
             ) AS cnt_tbl ON cnt_tbl.lead_id = l.id
-            LEFT JOIN lead_follow_up_history AS luh ON luh.id = cnt_tbl.max_u_id
+            LEFT JOIN lead_follow_up_history AS luh ON luh.id = CASE WHEN lh.is_updated = 1 THEN lh.id ELSE cnt_tbl.max_u_id END
+            LEFT JOIN lead_status AS luh_ls ON luh_ls.id = luh.lead_status_id
+            LEFT JOIN communication_master AS cm_status ON cm_status.id = luh.communication_status
+            LEFT JOIN contact_mode AS cm_mode ON cm_mode.id = luh.contact_mode
+            LEFT JOIN users AS uu ON uu.user_id = luh.updated_by
             LEFT JOIN lead_action AS ula ON ula.id = luh.lead_action_id
             WHERE lh.id IN (?)
             ORDER BY FIELD(lh.id, ?)
@@ -415,6 +891,9 @@ const FollowupModel = {
       const handledCount = Number(handledRow?.handled_count || 0);
       const totalFollowups = handledCount + unhandledCount;
 
+      const avgLeadScore =
+        scoreCount > 0 ? Math.round(scoreSum / scoreCount) : null;
+
       return {
         summary: {
           total_followups: totalFollowups,
@@ -422,7 +901,11 @@ const FollowupModel = {
           handled_count: handledCount,
           unhandled_count: unhandledCount,
         },
+        avg_lead_score: avgLeadScore,
         status_counts: statusCounts,
+        communication_actions: communicationActions,
+        not_communication_actions: notCommunicationActions,
+        lead_temp_counts: leadTempCounts,
         branch_counts,
         data: rows,
         pagination: {
@@ -450,6 +933,8 @@ const FollowupModel = {
             lh.updated_date,
             lh.lead_action_id,
             la.name AS lead_action_name,
+            lh.lead_status_id,
+            ls.name AS lead_status_name,
             lh.communication_status,
             cm.name AS communication_status_name,
             lh.contact_mode,
@@ -460,6 +945,7 @@ const FollowupModel = {
           FROM lead_follow_up_history AS lh
           LEFT JOIN users AS u ON lh.updated_by = u.user_id
           LEFT JOIN lead_action AS la ON lh.lead_action_id = la.id
+          LEFT JOIN lead_status AS ls ON lh.lead_status_id = ls.id
           LEFT JOIN communication_master AS cm ON lh.communication_status = cm.id
           LEFT JOIN contact_mode AS cm1 ON lh.contact_mode = cm1.id
           WHERE lh.is_updated = 1 AND lh.lead_id = ?

@@ -15,20 +15,39 @@ import {
   message,
 } from "antd";
 import { RedoOutlined } from "@ant-design/icons";
+import { MdOutlineSpeed } from "react-icons/md";
 import {
   FiAlertCircle,
+  FiAlertTriangle,
+  FiAward,
   FiCalendar,
   FiCheckCircle,
   FiClock,
   FiFilter,
+  FiHelpCircle,
+  FiMessageSquare,
   FiMinusCircle,
+  FiPhone,
+  FiPhoneCall,
+  FiPhoneForwarded,
+  FiPhoneIncoming,
+  FiPhoneMissed,
+  FiPower,
   FiSun,
+  FiTrash2,
+  FiUser,
+  FiUserCheck,
 } from "react-icons/fi";
 import { IoFilter } from "react-icons/io5";
 import { CiSearch } from "react-icons/ci";
 import { IoIosClose } from "react-icons/io";
 import { AiOutlineEdit } from "react-icons/ai";
-import { FaRegAddressCard, FaRegEye, FaRegSnowflake } from "react-icons/fa";
+import {
+  FaRegAddressCard,
+  FaRegEye,
+  FaRegSnowflake,
+  FaWhatsapp,
+} from "react-icons/fa";
 import { HiOutlineAcademicCap, HiOutlineFire } from "react-icons/hi2";
 import { useSelector } from "react-redux";
 import moment from "moment";
@@ -54,6 +73,7 @@ import MakeAsCustomer from "../Lead/MakeAsCustomer";
 import CustomerCelebrationOverlay from "../Common/CustomerCelebrationOverlay";
 import {
   enrichLeadTypesWithIcons,
+  getLeadScoreBand,
   LEAD_TEMP_OPTIONS,
 } from "../Lead/leadTypeVisuals";
 import CommonTable from "../Common/CommonTable";
@@ -68,32 +88,16 @@ import CandidateNumberWithWhatsApp from "../Common/CandidateNumberWithWhatsApp";
 const STATUS_PILLS = [
   { key: "all", label: "All", bucketClass: "all" },
   {
-    key: "Sales Ready",
-    label: "Sales Ready",
-    bucketClass: "sales_ready_leads",
+    key: "communicated",
+    label: "Communicated",
+    bucketClass: "communicated_bucket",
   },
   {
-    key: "Highly Interested",
-    label: "Highly Interested",
-    bucketClass: "highly_interested_leads",
-  },
-  { key: "Interested", label: "Interested", bucketClass: "interested_leads" },
-  { key: "Exploring", label: "Exploring", bucketClass: "exploring_leads" },
-  {
-    key: "Not Responding",
-    label: "Not Responding",
-    bucketClass: "not_responding_leads",
+    key: "not_communicated",
+    label: "Not Communicated",
+    bucketClass: "not_communicated_bucket",
   },
 ];
-
-const STATUS_COLORS = {
-  "Sales Ready": "#dc2626",
-  "Highly Interested": "#f97316",
-  Interested: "#eab308",
-  Exploring: "#3b82f6",
-  "Not Responding": "#4b5563",
-  "Not Interested": "#111827",
-};
 
 export default function LeadFollowups() {
   const downlineUsers = useSelector((state) => state.downlineusers || []);
@@ -126,7 +130,10 @@ export default function LeadFollowups() {
     moment().format("YYYY-MM-DD"),
   ]);
   const [leadStatusId, setLeadStatusId] = useState(null);
+  const [datePreset, setDatePreset] = useState("today");
   const [actionFilter, setActionFilter] = useState("all");
+  const [subActionFilter, setSubActionFilter] = useState("all");
+  const [kpiFilter, setKpiFilter] = useState("unhandled");
   const [pagination, setPagination] = useState({ page: 1, limit: 10 });
 
   // Dropdown Options (Admissions.jsx pattern)
@@ -142,11 +149,15 @@ export default function LeadFollowups() {
     unhandled_count: 0,
   });
   const [statusCounts, setStatusCounts] = useState({ all: 0 });
+  const [communicationActions, setCommunicationActions] = useState({});
+  const [notCommunicationActions, setNotCommunicationActions] = useState({});
+  const [leadTempCounts, setLeadTempCounts] = useState({});
   const [regionAndBranchWiseCounts, setRegionAndBranchWiseCounts] = useState(
     [],
   );
   const [rows, setRows] = useState([]);
   const [totalRows, setTotalRows] = useState(0);
+  const [avgLeadScore, setAvgLeadScore] = useState(null);
 
   // View Details Drawer State (ViewLeadDetails)
   const [isOpenViewDrawer, setIsOpenViewDrawer] = useState(false);
@@ -302,6 +313,10 @@ export default function LeadFollowups() {
       overrides.actionFilter !== undefined
         ? overrides.actionFilter
         : actionFilter,
+      overrides.subActionFilter !== undefined
+        ? overrides.subActionFilter
+        : subActionFilter,
+      overrides.kpiFilter !== undefined ? overrides.kpiFilter : kpiFilter,
       overrides.search !== undefined ? overrides.search : searchInput.trim(),
       overrides.pageNumber !== undefined
         ? overrides.pageNumber
@@ -318,6 +333,8 @@ export default function LeadFollowups() {
     toDateParam,
     leadStatusParam,
     actionFilterParam,
+    subActionFilterParam,
+    kpiFilterParam,
     searchParam,
     pageParam,
     limitParam,
@@ -331,7 +348,9 @@ export default function LeadFollowups() {
         from_date: fromDateParam || "",
         to_date: toDateParam || "",
         lead_status_id: leadStatusParam || "",
-        action_filter: actionFilterParam,
+        communication_status: actionFilterParam || "all",
+        action_filter: subActionFilterParam || "all",
+        kpi_filter: kpiFilterParam || "unhandled",
         search: searchParam || "",
         page: pageParam,
         limit: limitParam,
@@ -340,9 +359,13 @@ export default function LeadFollowups() {
       const payload = res?.data?.data || {};
       setSummary(payload.summary || {});
       setStatusCounts(payload.status_counts || { all: 0 });
+      setCommunicationActions(payload.communication_actions || {});
+      setNotCommunicationActions(payload.not_communication_actions || {});
+      setLeadTempCounts(payload.lead_temp_counts || {});
       setRegionAndBranchWiseCounts(payload.branch_counts || []);
       setRows(payload.data || []);
       setTotalRows(payload.pagination?.total || 0);
+      setAvgLeadScore(payload.avg_lead_score ?? null);
     } catch (error) {
       console.error("Failed to fetch follow-ups:", error);
       setRegionAndBranchWiseCounts([]);
@@ -540,8 +563,11 @@ export default function LeadFollowups() {
     setAllDownliners(defaultAllDownliners);
     prevSelectedUserIdsRef.current = JSON.stringify([]);
     setSelectedDates([today, today]);
+    setDatePreset("today");
     setLeadStatusId(null);
     setActionFilter("all");
+    setSubActionFilter("all");
+    setKpiFilter("unhandled");
     setPagination({ page: 1, limit: 10 });
 
     fetchFollowups({
@@ -553,6 +579,8 @@ export default function LeadFollowups() {
       toDate: today,
       leadStatusId: null,
       actionFilter: "all",
+      subActionFilter: "all",
+      kpiFilter: "unhandled",
       pageNumber: 1,
       limit: 10,
     });
@@ -564,7 +592,7 @@ export default function LeadFollowups() {
         title: "Sl. No",
         key: "sl_no",
         dataIndex: "sl_no",
-        width: 70,
+        width: 60,
         isChecked: true,
         render: (_, __, index) =>
           (pagination.page - 1) * pagination.limit + index + 1,
@@ -609,32 +637,190 @@ export default function LeadFollowups() {
         dataIndex: "candidate_name",
         width: 140,
         isChecked: true,
-        render: (text, record) => (
-          <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-            <span style={{ fontWeight: 600, color: "#0f172a" }}>
-              <OverflowTooltip title={text || "-"}>
-                {text || "-"}
-              </OverflowTooltip>
-            </span>
-            <CandidateNumberWithWhatsApp
-              text={record.phone}
-              whatsapp={record.whatsapp}
-              phoneCode={record.phone_code}
-              whatsappPhoneCode={record.whatsapp_phone_code}
-            />
-          </div>
-        ),
+        render: (text, record) => {
+          return (
+            <div
+              style={{ display: "flex", flexDirection: "column", gap: "2px" }}
+            >
+              <span
+                style={{
+                  fontWeight: 600,
+                  color: "#0f172a",
+                }}
+              >
+                <OverflowTooltip title={text || "-"}>
+                  {text || "-"}
+                </OverflowTooltip>
+              </span>
+              <CandidateNumberWithWhatsApp
+                text={record.phone}
+                whatsapp={record.whatsapp}
+                phoneCode={record.phone_code}
+                whatsappPhoneCode={record.whatsapp_phone_code}
+              />
+            </div>
+          );
+        },
+      },
+      {
+        title: "Comm. Status",
+        key: "communication_status",
+        dataIndex: "communication_status",
+        fixed: "right",
+        width: 130,
+        isChecked: true,
+        render: (_, record) => {
+          const commStatus =
+            record.communication_status != null
+              ? Number(record.communication_status)
+              : null;
+          const isCommunicated = commStatus === 1;
+          const isNotCommunicated = commStatus === 2;
+
+          const badgeClass = isCommunicated
+            ? "fu_comm_badge--communicated"
+            : isNotCommunicated
+              ? "fu_comm_badge--not-communicated"
+              : "fu_comm_badge--unknown";
+          const dotColor = isCommunicated
+            ? "#16a34a"
+            : isNotCommunicated
+              ? "#ea580c"
+              : "#94a3b8";
+          const statusLabel = isCommunicated
+            ? "Communicated"
+            : isNotCommunicated
+              ? "Not Communicated"
+              : "Unknown";
+
+          const detailRows = [
+            {
+              key: "status",
+              icon: isCommunicated ? (
+                <FiCheckCircle size={12} color="#16a34a" />
+              ) : isNotCommunicated ? (
+                <FiClock size={12} color="#ea580c" />
+              ) : (
+                <FiHelpCircle size={12} color="#64748b" />
+              ),
+              label: "Status",
+              value: statusLabel,
+            },
+            record.contact_mode_name && {
+              key: "mode",
+              icon: <FiPhone size={12} />,
+              label: isNotCommunicated ? "Reason" : "Mode",
+              value: record.contact_mode_name,
+            },
+            isCommunicated &&
+              record.lead_status && {
+                key: "temp",
+                icon: <HiOutlineFire size={12} />,
+                label: "Lead Temp",
+                value: record.lead_status,
+              },
+            isCommunicated &&
+              record.expected_join_date && {
+                key: "joining",
+                icon: <FiCalendar size={12} />,
+                label: "Expected Joining",
+                value: moment(record.expected_join_date).format("DD MMM YYYY"),
+              },
+            !isCommunicated &&
+              !isNotCommunicated &&
+              record.response_status && {
+                key: "resp",
+                icon: <FiCheckCircle size={12} />,
+                label: "Response Status",
+                value: record.response_status,
+              },
+            record.next_follow_up_date && {
+              key: "next",
+              icon: <FiCalendar size={12} />,
+              label: "Next Follow-Up",
+              value: moment(record.next_follow_up_date).format("DD MMM YYYY"),
+            },
+            (record.last_followup_comments || record.comments) && {
+              key: "remarks",
+              icon: <FiMessageSquare size={12} />,
+              label: "Remarks",
+              value: record.last_followup_comments || record.comments,
+            },
+            (record.updated_by_name || record.updated_by) && {
+              key: "by",
+              icon: <FiUser size={12} />,
+              label: "Updated By",
+              value: record.updated_by_name || record.updated_by,
+            },
+            record.updated_date && {
+              key: "at",
+              icon: <FiClock size={12} />,
+              label: "Updated At",
+              value: moment(record.updated_date).format("DD MMM YYYY, hh:mm A"),
+            },
+          ].filter(Boolean);
+
+          return (
+            <Popover
+              trigger={["hover", "click"]}
+              placement="left"
+              overlayClassName="fu_details_popover"
+              title={<div className="fu_popover_title">Follow-Up Details</div>}
+              content={
+                <div className="fu_popover_content">
+                  {detailRows.map((item) => (
+                    <div key={item.key} className="fu_popover_row">
+                      <span className="fu_popover_label">
+                        {item.icon}
+                        <span>{item.label}</span>
+                      </span>
+                      <span
+                        className={`fu_popover_value ${
+                          item.key === "status"
+                            ? isCommunicated
+                              ? "fu_popover_value--communicated"
+                              : isNotCommunicated
+                                ? "fu_popover_value--not-communicated"
+                                : ""
+                            : ""
+                        }`}
+                      >
+                        {item.value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              }
+            >
+              <span
+                role="button"
+                tabIndex={0}
+                className={`fu_comm_badge ${badgeClass}`}
+              >
+                {isCommunicated ? (
+                  <FiPhoneCall size={12} color="#059669" />
+                ) : isNotCommunicated ? (
+                  <FiPhoneMissed size={12} color="#ea580c" />
+                ) : (
+                  <span
+                    className="fu_comm_badge_dot"
+                    style={{ backgroundColor: dotColor }}
+                  />
+                )}
+                <span>{statusLabel}</span>
+              </span>
+            </Popover>
+          );
+        },
       },
       {
         title: "Lead Temp.",
         key: "lead_status",
         dataIndex: "lead_status",
-        width: 110,
+        width: 145,
         align: "center",
         isChecked: true,
-        sorter: (a, b) =>
-          (a.lead_status || "").localeCompare(b.lead_status || ""),
-        render: (text) => {
+        render: (text, record) => {
           const tempConfig = {
             "Super Hot": {
               color: "#be123c",
@@ -656,15 +842,25 @@ export default function LeadFollowups() {
               bg: "#dbeafe",
               icon: <FaRegSnowflake size={12} />,
             },
+            "Only Enquiry": {
+              color: "#0284c7",
+              bg: "#e0f2fe",
+              icon: <FiHelpCircle size={13} />,
+            },
             "Not Interested": {
-              color: "#475569",
-              bg: "#f1f5f9",
+              color: "#991b1b",
+              bg: "#991b1b13",
               icon: <FiMinusCircle size={12} />,
             },
             Dormant: {
-              color: "#6b7280",
-              bg: "#f3f4f6",
-              icon: <FiClock size={12} />,
+              color: "#dc2626",
+              bg: "#fef2f2",
+              icon: <FiTrash2 size={12} />,
+            },
+            Junk: {
+              color: "#dc2626",
+              bg: "#fef2f2",
+              icon: <FiTrash2 size={12} />,
             },
           };
           const theme = tempConfig[text] || {
@@ -672,13 +868,21 @@ export default function LeadFollowups() {
             bg: "#f1f5f9",
             icon: null,
           };
+          const hasScore =
+            record?.lead_score !== null &&
+            record?.lead_score !== undefined &&
+            record?.lead_score !== "";
+          const score = Number(record?.lead_score ?? 0);
+          const scoreTheme = getLeadScoreBand(score);
           return (
             <div
               style={{
                 display: "flex",
-                justifyContent: "center",
+                justifyContent: "space-between",
                 alignItems: "center",
+                gap: "8px",
                 width: "100%",
+                flexWrap: "nowrap",
               }}
             >
               {text ? (
@@ -693,10 +897,27 @@ export default function LeadFollowups() {
                   }}
                 >
                   {theme.icon}
-                  <span>{text}</span>
+                  <span>{text === "Dormant" ? "Junk" : text}</span>
                 </div>
               ) : (
                 "-"
+              )}
+              {hasScore && (
+                <Tooltip
+                  title={`Lead Score: ${score} / 100 (${scoreTheme.label})`}
+                  placement="top"
+                >
+                  <span
+                    className="lead_score_badge"
+                    style={{ "--ls-color": scoreTheme.color }}
+                  >
+                    <span className="lead_score_icon">
+                      <MdOutlineSpeed size={12} />
+                    </span>
+                    <span className="lead_score_label">LS</span>
+                    <span className="lead_score_value">{score}</span>
+                  </span>
+                </Tooltip>
               )}
             </div>
           );
@@ -711,32 +932,6 @@ export default function LeadFollowups() {
         render: (text) => (
           <OverflowTooltip title={text || "-"}>{text || "-"}</OverflowTooltip>
         ),
-      },
-      {
-        title: "Followup Status",
-        key: "action_name",
-        dataIndex: "action_name",
-        fixed: "right",
-        width: 120,
-        isChecked: true,
-        sorter: (a, b) =>
-          (a.action_name || "").localeCompare(b.action_name || ""),
-        render: (text) => {
-          const baseColor = STATUS_COLORS[text] || "#4338ca";
-          return text ? (
-            <div
-              className="leadfollwup_table_status_container"
-              style={{
-                background: `${baseColor}1A`,
-                color: baseColor,
-              }}
-            >
-              {text}
-            </div>
-          ) : (
-            "-"
-          );
-        },
       },
       {
         title: "Action",
@@ -797,10 +992,47 @@ export default function LeadFollowups() {
       .filter(Boolean);
   }, [manageColumns, baseColumns]);
 
-  const visibleTableColumns = useMemo(
-    () => columnsWithRenderers.filter((col) => col.isChecked),
-    [columnsWithRenderers],
-  );
+  const visibleTableColumns = useMemo(() => {
+    const hasAvg =
+      avgLeadScore !== null &&
+      avgLeadScore !== undefined &&
+      !Number.isNaN(Number(avgLeadScore));
+    const avgValue = hasAvg ? Math.round(Number(avgLeadScore)) : 0;
+    const avgTheme = getLeadScoreBand(avgValue);
+
+    return columnsWithRenderers
+      .filter((col) => col.isChecked)
+      .map((col) => {
+        if (col.key === "lead_status") {
+          return {
+            ...col,
+            title: (
+              <div className="lead_temp_header">
+                <span>Lead Temp.</span>
+                {hasAvg && (
+                  <Tooltip
+                    title={`Overall Average Lead Score: ${avgValue} / 100`}
+                    placement="top"
+                  >
+                    <span
+                      className="lead_temp_avg_badge"
+                      style={{ "--ls-color": avgTheme.color }}
+                    >
+                      <span className="lead_score_icon">
+                        <MdOutlineSpeed size={12} />
+                      </span>
+                      <span className="lead_score_label">Avg LS</span>
+                      <span className="lead_score_value">{avgValue}</span>
+                    </span>
+                  </Tooltip>
+                )}
+              </div>
+            ),
+          };
+        }
+        return col;
+      });
+  }, [columnsWithRenderers, avgLeadScore]);
 
   const baseColumnsRef = useRef(baseColumns);
   baseColumnsRef.current = baseColumns;
@@ -855,6 +1087,15 @@ export default function LeadFollowups() {
         });
         currentBase.forEach((bc) => {
           if (!seen.has(bc.key)) {
+            if (bc.key === "lead_status") {
+              const afterIdx = merged.findIndex(
+                (m) => m.key === "communication_status",
+              );
+              if (afterIdx !== -1) {
+                merged.splice(afterIdx + 1, 0, bc);
+                return;
+              }
+            }
             merged.push(bc);
           }
         });
@@ -1005,7 +1246,13 @@ export default function LeadFollowups() {
               return (
                 <div className="fu_kpi_grid_4">
                   <div
-                    className="fu_dash_card"
+                    className={`fu_dash_card fu_dash_card--clickable ${kpiFilter === "total" ? "active" : ""}`}
+                    onClick={() => {
+                      if (kpiFilter === "total") return;
+                      setKpiFilter("total");
+                      setPagination((prev) => ({ ...prev, page: 1 }));
+                      fetchFollowups({ kpiFilter: "total", pageNumber: 1 });
+                    }}
                     style={{
                       "--fu-accent": "#4f46e5",
                       "--fu-accent-soft": "#eef2ff",
@@ -1031,7 +1278,13 @@ export default function LeadFollowups() {
                   </div>
 
                   <div
-                    className="fu_dash_card"
+                    className={`fu_dash_card fu_dash_card--clickable ${kpiFilter === "handled" ? "active" : ""}`}
+                    onClick={() => {
+                      if (kpiFilter === "handled") return;
+                      setKpiFilter("handled");
+                      setPagination((prev) => ({ ...prev, page: 1 }));
+                      fetchFollowups({ kpiFilter: "handled", pageNumber: 1 });
+                    }}
                     style={{
                       "--fu-accent": "#10b981",
                       "--fu-accent-soft": "#d1fae5",
@@ -1057,7 +1310,13 @@ export default function LeadFollowups() {
                   </div>
 
                   <div
-                    className="fu_dash_card"
+                    className={`fu_dash_card fu_dash_card--clickable ${kpiFilter === "unhandled" ? "active" : ""}`}
+                    onClick={() => {
+                      if (kpiFilter === "unhandled") return;
+                      setKpiFilter("unhandled");
+                      setPagination((prev) => ({ ...prev, page: 1 }));
+                      fetchFollowups({ kpiFilter: "unhandled", pageNumber: 1 });
+                    }}
                     style={{
                       "--fu-accent": "#f59e0b",
                       "--fu-accent-soft": "#fef3c7",
@@ -1083,7 +1342,13 @@ export default function LeadFollowups() {
                   </div>
 
                   <div
-                    className="fu_dash_card"
+                    className={`fu_dash_card fu_dash_card--clickable ${kpiFilter === "overdue" ? "active" : ""}`}
+                    onClick={() => {
+                      if (kpiFilter === "overdue") return;
+                      setKpiFilter("overdue");
+                      setPagination((prev) => ({ ...prev, page: 1 }));
+                      fetchFollowups({ kpiFilter: "overdue", pageNumber: 1 });
+                    }}
                     style={{
                       "--fu-accent": "#e11d48",
                       "--fu-accent-soft": "#ffe4e6",
@@ -1101,7 +1366,7 @@ export default function LeadFollowups() {
                       </div>
                     </div>
                     <div className="fu_dash_footer">
-                      <span className="fu_dash_badge">Before Today</span>
+                      <span className="fu_dash_badge">Last 90 Days</span>
                       <span>Needs Action</span>
                     </div>
                   </div>
@@ -1186,33 +1451,6 @@ export default function LeadFollowups() {
                   </div>
                 </Col>
 
-                <Col
-                  flex={
-                    isLargeScreen
-                      ? isVeryLargeScreen
-                        ? "0 1 240px"
-                        : "0 1 190px"
-                      : "1 1 160px"
-                  }
-                  style={{ minWidth: "130px" }}
-                >
-                  <CommonSelectField
-                    height="33px"
-                    label="Lead Temp."
-                    labelMarginTop="0px"
-                    labelFontSize="11px"
-                    options={LEAD_TEMP_OPTIONS}
-                    value={leadStatusId}
-                    disableClearable={false}
-                    onChange={(e) => {
-                      const val = e.target.value || null;
-                      setLeadStatusId(val);
-                      setPagination((prev) => ({ ...prev, page: 1 }));
-                      fetchFollowups({ leadStatusId: val, pageNumber: 1 });
-                    }}
-                  />
-                </Col>
-
                 {permissions.includes("User-Wise Filtering") && (
                   <Col
                     flex={
@@ -1253,22 +1491,179 @@ export default function LeadFollowups() {
                   </Col>
                 )}
 
-                <Col flex={isVeryLargeScreen ? "0 1 320px" : "0 1 275px"}>
-                  <CommonMuiCustomDatePicker
-                    label="Filter by Nxt Followup Date"
-                    width="100%"
-                    dateFontSize="12.5px"
-                    value={selectedDates}
-                    onDateChange={(dates) => {
-                      setSelectedDates(dates);
-                      setPagination((prev) => ({ ...prev, page: 1 }));
-                      fetchFollowups({
-                        fromDate: dates?.[0] || "",
-                        toDate: dates?.[1] || "",
-                        pageNumber: 1,
-                      });
+                <Col flex="none">
+                  <div
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      gap: "6px",
                     }}
-                  />
+                  >
+                    {[
+                      {
+                        key: "today",
+                        label: "Today",
+                        getDates: () => {
+                          const d = moment().format("YYYY-MM-DD");
+                          return [d, d];
+                        },
+                      },
+                      {
+                        key: "tomorrow",
+                        label: "Tomorrow",
+                        getDates: () => {
+                          const d = moment().add(1, "day").format("YYYY-MM-DD");
+                          return [d, d];
+                        },
+                      },
+                      {
+                        key: "this_week",
+                        label: "This Week",
+                        getDates: () => [
+                          moment().startOf("isoWeek").format("YYYY-MM-DD"),
+                          moment().endOf("isoWeek").format("YYYY-MM-DD"),
+                        ],
+                      },
+                      {
+                        key: "next_week",
+                        label: "Next Week",
+                        getDates: () => [
+                          moment()
+                            .add(1, "week")
+                            .startOf("isoWeek")
+                            .format("YYYY-MM-DD"),
+                          moment()
+                            .add(1, "week")
+                            .endOf("isoWeek")
+                            .format("YYYY-MM-DD"),
+                        ],
+                      },
+                      {
+                        key: "this_month",
+                        label: "This Month",
+                        getDates: () => {
+                          const now = moment();
+                          const start =
+                            now.date() >= 26
+                              ? now.clone().date(26)
+                              : now.clone().subtract(1, "month").date(26);
+                          const end = start.clone().add(1, "month").date(25);
+                          return [
+                            start.format("YYYY-MM-DD"),
+                            end.format("YYYY-MM-DD"),
+                          ];
+                        },
+                      },
+                      {
+                        key: "next_month",
+                        label: "Next Month",
+                        getDates: () => {
+                          const now = moment();
+                          const thisStart =
+                            now.date() >= 26
+                              ? now.clone().date(26)
+                              : now.clone().subtract(1, "month").date(26);
+                          const nextStart = thisStart.clone().add(1, "month");
+                          const nextEnd = nextStart
+                            .clone()
+                            .add(1, "month")
+                            .date(25);
+                          return [
+                            nextStart.format("YYYY-MM-DD"),
+                            nextEnd.format("YYYY-MM-DD"),
+                          ];
+                        },
+                      },
+                    ].map((preset) => {
+                      const active = datePreset === preset.key;
+                      const [startDate, endDate] = preset.getDates();
+                      return (
+                        <Tooltip
+                          key={preset.key}
+                          color="#ffffff"
+                          placement="top"
+                          overlayInnerStyle={{
+                            color: "#1e293b",
+                            border: "1px solid #e2e8f0",
+                            borderRadius: "8px",
+                            padding: "6px 10px",
+                            boxShadow: "0 4px 12px rgba(15, 23, 42, 0.1)",
+                          }}
+                          title={
+                            <div
+                              style={{
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: "4px",
+                                fontSize: "11.5px",
+                                color: "#1e293b",
+                              }}
+                            >
+                              <div
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: "6px",
+                                }}
+                              >
+                                <FiCalendar size={12} color="#5b69ca" />
+                                <span
+                                  style={{ color: "#64748b", fontWeight: 500 }}
+                                >
+                                  Start:
+                                </span>
+                                <span style={{ fontWeight: 600 }}>
+                                  {moment(startDate).format("DD/MM/YYYY")}
+                                </span>
+                              </div>
+                              <div
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: "6px",
+                                }}
+                              >
+                                <FiCalendar size={12} color="#0d9488" />
+                                <span
+                                  style={{ color: "#64748b", fontWeight: 500 }}
+                                >
+                                  End:
+                                </span>
+                                <span style={{ fontWeight: 600 }}>
+                                  {moment(endDate).format("DD/MM/YYYY")}
+                                </span>
+                              </div>
+                            </div>
+                          }
+                        >
+                          <button
+                            type="button"
+                            className={`adm_filter_pill ${active ? "active" : ""}`}
+                            style={{
+                              "--pill-color": "#5b69ca",
+                              padding: "5px 11px",
+                              fontSize: "11.5px",
+                            }}
+                            onClick={() => {
+                              if (active) return;
+                              setDatePreset(preset.key);
+                              setSelectedDates([startDate, endDate]);
+                              setPagination((prev) => ({ ...prev, page: 1 }));
+                              fetchFollowups({
+                                fromDate: startDate,
+                                toDate: endDate,
+                                pageNumber: 1,
+                              });
+                            }}
+                          >
+                            <FiCalendar size={12} />
+                            <span>{preset.label}</span>
+                          </button>
+                        </Tooltip>
+                      );
+                    })}
+                  </div>
                 </Col>
               </Row>
             </Col>
@@ -1350,32 +1745,262 @@ export default function LeadFollowups() {
             }}
           />
 
-          {/* Status Filter Pills matching Leads.jsx Followup Leads */}
-          <div className="fu_status_pills_row">
-            {STATUS_PILLS.map((pill) => {
-              const isActive = actionFilter === pill.key;
-              const count = statusCounts[pill.key] ?? 0;
-
-              return (
-                <div
-                  key={pill.key}
-                  className={`leadmanager_bucket ${pill.bucketClass} ${isActive ? "active" : ""}`}
+          {/* Communication, Not Communication & Lead Temperature Bucket Filters */}
+          <div className="leads_stage_card" style={{ marginBottom: "12px" }}>
+            <div className="leads_stage_tabs_row">
+              <div className="leads_stage_tabs_left">
+                <button
+                  type="button"
+                  className={`adm_filter_pill ${actionFilter === "all" ? "active" : ""}`}
+                  style={{ "--pill-color": "#0959d9" }}
                   onClick={() => {
-                    if (actionFilter === pill.key) return;
-                    setActionFilter(pill.key);
+                    if (actionFilter === "all" && subActionFilter === "all")
+                      return;
+                    setActionFilter("all");
+                    setSubActionFilter("all");
                     setPagination((prev) => ({ ...prev, page: 1 }));
-                    fetchFollowups({ actionFilter: pill.key, pageNumber: 1 });
+                    fetchFollowups({
+                      actionFilter: "all",
+                      subActionFilter: "all",
+                      pageNumber: 1,
+                    });
                   }}
                 >
-                  {pill.label} {`( ${count} )`}
-                </div>
-              );
-            })}
+                  <span>{`All (${statusCounts?.all ?? 0})`}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`adm_filter_pill ${actionFilter === "communicated" ? "active" : ""}`}
+                  style={{ "--pill-color": "#059669" }}
+                  onClick={() => {
+                    const isAlreadyActive = actionFilter === "communicated";
+                    const nextFilter = isAlreadyActive ? "all" : "communicated";
+                    setActionFilter(nextFilter);
+                    setSubActionFilter("all");
+                    setPagination((prev) => ({ ...prev, page: 1 }));
+                    fetchFollowups({
+                      actionFilter: nextFilter,
+                      subActionFilter: "all",
+                      pageNumber: 1,
+                    });
+                  }}
+                >
+                  <FiPhoneCall size={13} />
+                  <span>{`Communication (${statusCounts?.communicated ?? 0})`}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`adm_filter_pill ${actionFilter === "not_communicated" ? "active" : ""}`}
+                  style={{ "--pill-color": "#ea580c" }}
+                  onClick={() => {
+                    const isAlreadyActive = actionFilter === "not_communicated";
+                    const nextFilter = isAlreadyActive
+                      ? "all"
+                      : "not_communicated";
+                    setActionFilter(nextFilter);
+                    setSubActionFilter("all");
+                    setPagination((prev) => ({ ...prev, page: 1 }));
+                    fetchFollowups({
+                      actionFilter: nextFilter,
+                      subActionFilter: "all",
+                      pageNumber: 1,
+                    });
+                  }}
+                >
+                  <FiPhoneMissed size={13} />
+                  <span>{`Not Communication (${statusCounts?.not_communicated ?? 0})`}</span>
+                </button>
+              </div>
+
+              <div className="adm_summary_right">
+                {(actionFilter !== "all" ||
+                  subActionFilter !== "all" ||
+                  Boolean(leadStatusId)) && (
+                  <button
+                    type="button"
+                    className="adm_summary_clear_btn"
+                    onClick={() => {
+                      setActionFilter("all");
+                      setSubActionFilter("all");
+                      setLeadStatusId(null);
+                      setPagination((prev) => ({ ...prev, page: 1 }));
+                      fetchFollowups({
+                        actionFilter: "all",
+                        subActionFilter: "all",
+                        leadStatusId: null,
+                        pageNumber: 1,
+                      });
+                    }}
+                  >
+                    Clear filter
+                  </button>
+                )}
+                <span className="adm_summary_hint">
+                  Click any pill to filter
+                </span>
+              </div>
+            </div>
+
+            {actionFilter === "communicated" && (
+              <div className="leads_stage_sub_row">
+                {[
+                  {
+                    key: "phone",
+                    label: "Phone",
+                    icon: <FiPhoneCall size={13} />,
+                    color: "#2563eb",
+                    count: communicationActions?.phone ?? 0,
+                  },
+                  {
+                    key: "whatsapp",
+                    label: "WhatsApp",
+                    icon: <FaWhatsapp size={14} />,
+                    color: "#16a34a",
+                    count: communicationActions?.whatsapp ?? 0,
+                  },
+                  {
+                    key: "direct",
+                    label: "Direct",
+                    icon: <FiUserCheck size={13} />,
+                    color: "#7c3aed",
+                    count: communicationActions?.direct ?? 0,
+                  },
+                ].map((sub) => {
+                  const isActive = subActionFilter === sub.key;
+                  return (
+                    <button
+                      key={sub.key}
+                      type="button"
+                      className={`adm_filter_pill ${isActive ? "active" : ""}`}
+                      style={{ "--pill-color": sub.color }}
+                      onClick={() => {
+                        const nextSub = isActive ? "all" : sub.key;
+                        setSubActionFilter(nextSub);
+                        setPagination((prev) => ({ ...prev, page: 1 }));
+                        fetchFollowups({
+                          actionFilter: "communicated",
+                          subActionFilter: nextSub,
+                          pageNumber: 1,
+                        });
+                      }}
+                    >
+                      {sub.icon}
+                      <span>{`${sub.label} (${sub.count})`}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {actionFilter === "not_communicated" && (
+              <div className="leads_stage_sub_row">
+                {[
+                  {
+                    key: "ringing",
+                    label: "Ringing",
+                    icon: <FiPhoneIncoming size={13} />,
+                    color: "#d97706",
+                    count: notCommunicationActions?.ringing ?? 0,
+                  },
+                  {
+                    key: "switched_off",
+                    label: "Switched Off",
+                    icon: <FiPower size={13} />,
+                    color: "#64748b",
+                    count: notCommunicationActions?.switched_off ?? 0,
+                  },
+                  {
+                    key: "busy",
+                    label: "Busy",
+                    icon: <FiPhoneMissed size={13} />,
+                    color: "#ea580c",
+                    count: notCommunicationActions?.busy ?? 0,
+                  },
+                  {
+                    key: "call_back",
+                    label: "Call Back",
+                    icon: <FiPhoneForwarded size={13} />,
+                    color: "#0284c7",
+                    count: notCommunicationActions?.call_back ?? 0,
+                  },
+                  {
+                    key: "data_incorrect",
+                    label: "Data Incorrect",
+                    icon: <FiAlertTriangle size={13} />,
+                    color: "#dc2626",
+                    count: notCommunicationActions?.data_incorrect ?? 0,
+                  },
+                ].map((sub) => {
+                  const isActive = subActionFilter === sub.key;
+                  return (
+                    <button
+                      key={sub.key}
+                      type="button"
+                      className={`adm_filter_pill ${isActive ? "active" : ""}`}
+                      style={{ "--pill-color": sub.color }}
+                      onClick={() => {
+                        const nextSub = isActive ? "all" : sub.key;
+                        setSubActionFilter(nextSub);
+                        setPagination((prev) => ({ ...prev, page: 1 }));
+                        fetchFollowups({
+                          actionFilter: "not_communicated",
+                          subActionFilter: nextSub,
+                          pageNumber: 1,
+                        });
+                      }}
+                    >
+                      {sub.icon}
+                      <span>{`${sub.label} (${sub.count})`}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="leads_stage_sub_row leads_temp_bucket_row">
+              <span className="leads_stage_section_label">Lead Temp:</span>
+              {LEAD_TEMP_OPTIONS.map((opt) => {
+                const active = String(leadStatusId) === String(opt.id);
+                const count = leadTempCounts?.[opt.id] ?? 0;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`adm_filter_pill ${active ? "active" : ""}`}
+                    style={{ "--pill-color": opt.color || "#4f46e5" }}
+                    onClick={() => {
+                      const nextTempId = active ? null : opt.id;
+                      setLeadStatusId(nextTempId);
+                      setPagination((prev) => ({ ...prev, page: 1 }));
+                      fetchFollowups({
+                        leadStatusId: nextTempId,
+                        pageNumber: 1,
+                      });
+                    }}
+                  >
+                    {opt.icon && (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          color: active ? "#ffffff" : opt.color || "#4f46e5",
+                        }}
+                      >
+                        {opt.icon}
+                      </span>
+                    )}
+                    <span>{`${opt.name} (${count})`}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Follow-ups Table */}
           <CommonTable
-            scroll={{ x: 900 }}
+            scroll={{ x: 1200 }}
             columns={visibleTableColumns}
             dataSource={rows}
             dataPerPage={pagination.limit}

@@ -541,6 +541,15 @@
   cursor: default;
 }
 
+.adm_filter_pill > svg {
+  color: var(--pill-color, #4f46e5);
+  flex-shrink: 0;
+}
+
+.adm_filter_pill.active > svg {
+  color: #ffffff;
+}
+
 .adm_filter_pill_dot {
   width: 7px;
   height: 7px;
@@ -560,4 +569,271 @@
 
 .adm_filter_pill.active .adm_filter_pill_count {
   color: #ffffff;
+}
+
+/* Lead Score Criteria Card */
+.leadscore_header {
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  border-radius: 9px 9px 0 0;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.leadscore_header_title {
+  color: #0f172a;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.leadscore_header_subtitle {
+  font-size: 10.5px;
+  color: #64748b;
+}
+
+.leadscore_header_right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.leadscore_band_badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.leadscore_total_badge {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.leadscore_total_max {
+  font-size: 11px;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.leadscore_top_bar_track {
+  height: 4px;
+  width: 100%;
+  background: #e2e8f0;
+}
+
+.leadscore_top_bar_fill {
+  height: 100%;
+  transition: width 0.25s ease;
+}
+
+.leadscore_body {
+  padding: 8px 16px 12px;
+}
+
+.leadscore_criteria_row {
+  padding: 9px 0;
+  border-bottom: 1px dashed #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.leadscore_criteria_row--last {
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.leadscore_criteria_left {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.leadscore_criteria_check {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-right: 8px;
+  transition: all 0.15s ease;
+}
+
+.leadscore_criteria_check--full {
+  background-color: #16a34a;
+  border-color: #16a34a;
+  color: #ffffff;
+}
+
+.leadscore_criteria_title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.leadscore_criteria_detail {
+  margin-left: 6px;
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 400;
+}
+
+.leadscore_criteria_points {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+.leadscore_criteria_points--active {
+  color: #16a34a;
+}
+
+.leadscore_criteria_max {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #94a3b8;
+}
+
+.leadscore_footer_row {
+  padding-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.leadscore_footer_label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.leadscore_dead_note {
+  margin-left: 8px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #dc2626;
+}
+
+.leadscore_footer_total {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Follow-Up Drawer Lead Summary Card */
+.fu_lead_summary_card {
+  margin: 0 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.fu_lead_summary_header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.fu_lead_summary_identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.fu_lead_summary_name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fu_lead_summary_sub {
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 1px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fu_lead_summary_badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.fu_lead_summary_pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.fu_lead_summary_grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  padding: 12px 14px;
+}
+
+.fu_lead_summary_item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed #f1f5f9;
+}
+
+.fu_lead_summary_item_label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #64748b;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.fu_lead_summary_item_value {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f172a;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fu_lead_summary_item_value--price {
+  color: #047857;
+  font-weight: 700;
 }

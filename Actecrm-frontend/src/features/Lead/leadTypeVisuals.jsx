@@ -1,18 +1,24 @@
 import React from "react";
 import {
+  FiBookOpen,
+  FiBriefcase,
   FiClock,
   FiGlobe,
   FiHelpCircle,
+  FiLayers,
   FiMessageSquare,
   FiMinusCircle,
+  FiMonitor,
   FiPhoneCall,
   FiShare2,
   FiSun,
+  FiTrash2,
   FiUserCheck,
   FiUsers,
+  FiZap,
 } from "react-icons/fi";
 import { FaRegSnowflake, FaWhatsapp } from "react-icons/fa";
-import { HiOutlineFire } from "react-icons/hi2";
+import { HiOutlineBuildingOffice2, HiOutlineFire } from "react-icons/hi2";
 import { MdOutlinePhoneInTalk } from "react-icons/md";
 
 const GoogleAdsIcon = () => (
@@ -44,7 +50,7 @@ const LEAD_TYPE_VISUALS = {
     noIconBg: true,
     textColor: "#1e293b",
   },
-  Walkin: {
+  Direct: {
     icon: <FiUserCheck size={15} />,
     color: "#059669",
     bg: "transparent",
@@ -173,11 +179,295 @@ export const LEAD_TEMP_OPTIONS = [
   },
   {
     id: 4,
-    name: "Dormant",
-    color: "#6b7280",
+    name: "Junk",
+    color: "#dc2626",
     bg: "transparent",
     noIconBg: true,
     textColor: "#1e293b",
-    icon: <FiClock size={14} />,
+    icon: <FiTrash2 size={14} />,
   },
 ];
+
+export const TRAINING_MODE_OPTIONS = [
+  {
+    id: 1,
+    name: "Online",
+    icon: <FiMonitor size={15} />,
+    color: "#2563eb",
+    bg: "transparent",
+    noIconBg: true,
+    textColor: "#1e293b",
+  },
+  {
+    id: 2,
+    name: "Classroom",
+    icon: <HiOutlineBuildingOffice2 size={15} />,
+    color: "#059669",
+    bg: "transparent",
+    noIconBg: true,
+    textColor: "#1e293b",
+  },
+];
+
+export const BATCH_TYPE_OPTIONS = [
+  {
+    id: 1,
+    name: "Week Day",
+    icon: <FiBriefcase size={15} />,
+    color: "#2563eb",
+    bg: "transparent",
+    noIconBg: true,
+    textColor: "#1e293b",
+  },
+  {
+    id: 2,
+    name: "Week End",
+    icon: <FiSun size={15} />,
+    color: "#d97706",
+    bg: "transparent",
+    noIconBg: true,
+    textColor: "#1e293b",
+  },
+  {
+    id: 3,
+    name: "Flexible",
+    icon: <FiClock size={15} />,
+    color: "#7c3aed",
+    bg: "transparent",
+    noIconBg: true,
+    textColor: "#1e293b",
+  },
+];
+
+export const BATCH_MODE_OPTIONS = [
+  {
+    id: 1,
+    name: "Normal",
+    icon: <FiLayers size={15} />,
+    color: "#0284c7",
+    bg: "transparent",
+    noIconBg: true,
+    textColor: "#1e293b",
+  },
+  {
+    id: 2,
+    name: "Fastrack",
+    icon: <FiZap size={15} />,
+    color: "#dc2626",
+    bg: "transparent",
+    noIconBg: true,
+    textColor: "#1e293b",
+  },
+];
+
+export const getLeadTypeVisual = (name) =>
+  LEAD_TYPE_VISUALS[name] || DEFAULT_LEAD_TYPE_VISUAL;
+
+export const getLeadTempVisual = (idOrName) =>
+  LEAD_TEMP_OPTIONS.find(
+    (opt) =>
+      String(opt.id) === String(idOrName) ||
+      opt.name.toLowerCase().startsWith(String(idOrName || "").toLowerCase()),
+  ) || null;
+
+export const getOptionVisualByIdOrName = (optionsList = [], idOrName) =>
+  optionsList.find(
+    (opt) =>
+      String(opt.id) === String(idOrName) ||
+      opt.name.toLowerCase() === String(idOrName || "").toLowerCase(),
+  ) || null;
+
+export const getLeadScoreBand = (scoreValue) => {
+  const score = Number(scoreValue ?? 0);
+  if (score >= 61) {
+    return {
+      label: "Priority",
+      color: "#15803d",
+      bg: "#dcfce7",
+      border: "#86efac",
+      barColor: "#16a34a",
+    };
+  }
+  // if (score >= 50) {
+  //   return {
+  //     label: "Warm / Nurture",
+  //     color: "#1d4ed8",
+  //     bg: "#dbeafe",
+  //     border: "#93c5fd",
+  //     barColor: "#3b82f6",
+  //   };
+  // }
+  if (score >= 31) {
+    return {
+      label: "Early Stage",
+      color: "#b45309",
+      bg: "#fef3c7",
+      border: "#fcd34d",
+      barColor: "#f59e0b",
+    };
+  }
+  return {
+    label: "Cold / Dead",
+    color: "#b91c1c",
+    bg: "#fee2e2",
+    border: "#fca5a5",
+    barColor: "#ef4444",
+  };
+};
+
+export const calculateLeadScore = ({
+  communicationStatus,
+  contactMode,
+  counsel,
+  counselType,
+  leadTemperature,
+}) => {
+  const isDeadLead = contactMode == 6 || leadTemperature == 4;
+
+  // 1. Communication Category (Max 25)
+  let commPts = 0;
+  let commStatus = "Pending";
+  if (communicationStatus == 1) {
+    commPts = 15;
+    let modeName = "";
+    if (contactMode == 1) {
+      commPts += 8;
+      modeName = "Phone Call";
+    } else if (contactMode == 2) {
+      commPts += 5;
+      modeName = "WhatsApp";
+    } else if (contactMode == 7) {
+      commPts += 10;
+      modeName = "Direct";
+    }
+    commStatus = modeName ? `Communicated • ${modeName}` : "Communicated";
+  } else if (communicationStatus == 2) {
+    commPts = 0;
+    commStatus = contactMode == 6 ? "Data Incorrect" : "Not Communicated";
+  }
+
+  // 2. Counselling Category (Max 25)
+  let counselPts = 0;
+  let counselStatus = "Not Given";
+  if (communicationStatus == 1) {
+    if (counsel === "Given") {
+      counselPts = 20;
+      counselStatus = "Given";
+    } else if (counsel === "Demo Scheduled") {
+      counselPts = 25;
+      counselStatus = "Demo Scheduled";
+    }
+  }
+
+  // 3. Counselling Type Category (Max 20)
+  let counselTypePts = 0;
+  let counselTypeStatus = "Not Selected";
+  if (
+    communicationStatus == 1 &&
+    (counsel === "Given" || counsel === "Demo Scheduled")
+  ) {
+    if (counselType === "Excellent") {
+      counselTypePts = 20;
+      counselTypeStatus = "Excellent";
+    } else if (counselType === "Good") {
+      counselTypePts = 15;
+      counselTypeStatus = "Good";
+    } else if (counselType === "Poor") {
+      counselTypePts = 0;
+      counselTypeStatus = "Poor";
+    }
+  }
+
+  // 4. Lead Temperature Category (Max 30)
+  let tempPts = 0;
+  let tempStatus = "Not Selected";
+  if (communicationStatus == 1) {
+    if (leadTemperature == 5) {
+      tempPts = 30;
+      tempStatus = "Super Hot";
+    } else if (leadTemperature == 1) {
+      tempPts = 20;
+      tempStatus = "Hot";
+    } else if (leadTemperature == 2) {
+      tempPts = 10;
+      tempStatus = "Warm";
+    } else if (leadTemperature == 3) {
+      tempPts = 5;
+      tempStatus = "Cold";
+    } else if (leadTemperature == 7) {
+      tempPts = 5;
+      tempStatus = "Only Enquiry";
+    } else if (leadTemperature == 6 || leadTemperature == 4) {
+      tempPts = 0;
+      tempStatus = leadTemperature == 6 ? "Not Interested" : "Dormant";
+    }
+  }
+
+  const rawTotal = commPts + counselPts + counselTypePts + tempPts;
+  const totalScore = isDeadLead ? 0 : Math.min(100, rawTotal);
+
+  let band = {
+    label: "Cold / Dead",
+    color: "#b91c1c",
+    bg: "#fee2e2",
+    barColor: "#ef4444",
+  };
+  if (totalScore >= 80) {
+    band = {
+      label: "Priority",
+      color: "#15803d",
+      bg: "#dcfce7",
+      barColor: "#16a34a",
+    };
+  } else if (totalScore >= 50) {
+    band = {
+      label: "Warm / Nurture",
+      color: "#1d4ed8",
+      bg: "#dbeafe",
+      barColor: "#3b82f6",
+    };
+  } else if (totalScore >= 20) {
+    band = {
+      label: "Early Stage",
+      color: "#b45309",
+      bg: "#fef3c7",
+      barColor: "#f59e0b",
+    };
+  }
+
+  return {
+    isDeadLead,
+    totalScore,
+    band,
+    items: [
+      {
+        key: "comm",
+        label: "Communication",
+        detail: commStatus,
+        earned: isDeadLead ? 0 : commPts,
+        max: 25,
+      },
+      {
+        key: "counsel",
+        label: "Counselling",
+        detail: counselStatus,
+        earned: isDeadLead ? 0 : counselPts,
+        max: 25,
+      },
+      {
+        key: "counselType",
+        label: "Counselling Type",
+        detail: counselTypeStatus,
+        earned: isDeadLead ? 0 : counselTypePts,
+        max: 20,
+      },
+      {
+        key: "temp",
+        label: "Lead Temperature",
+        detail: tempStatus,
+        earned: isDeadLead ? 0 : tempPts,
+        max: 30,
+      },
+    ],
+  };
+};

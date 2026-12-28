@@ -13,7 +13,14 @@ import {
 } from "antd";
 import { IoIosClose } from "react-icons/io";
 import { CiSearch } from "react-icons/ci";
-import { FiFilter } from "react-icons/fi";
+import {
+  FiFilter,
+  FiLayers,
+  FiUsers,
+  FiUserPlus,
+  FiArrowDownLeft,
+  FiArrowUpRight,
+} from "react-icons/fi";
 import { FaRegEye, FaUserCheck } from "react-icons/fa";
 import { LoadingOutlined } from "@ant-design/icons";
 import { DownloadOutlined } from "@ant-design/icons";
@@ -80,6 +87,7 @@ export default function AssignLeads({
   const regionOptions = useSelector((state) => state.globalregionslist || []);
   const [searchValue, setSearchValue] = useState("");
   const [selectedBucket, setSelectedBucket] = useState("All Shared");
+  const [assignedSubBucket, setAssignedSubBucket] = useState("Assigned");
   const [freshSourceFilter, setFreshSourceFilter] = useState("all");
   const screens = Grid.useBreakpoint();
   const isLargeScreen = Boolean(screens.lg);
@@ -243,6 +251,23 @@ export default function AssignLeads({
               {durationText}
             </span>
           </div>
+        );
+      },
+    },
+    {
+      title: "Lead Type",
+      key: "lead_entry_type",
+      dataIndex: "lead_entry_type",
+      width: 140,
+      render: (text) => {
+        const isLive = Number(text) === 1;
+        return (
+          <span
+            className={`assignleads_source_badge ${isLive ? "assignleads_source_badge--live" : "assignleads_source_badge--transferred"}`}
+          >
+            <span className="assignleads_source_dot" />
+            {isLive ? "Live Lead" : "Transferred Lead"}
+          </span>
         );
       },
     },
@@ -520,19 +545,7 @@ export default function AssignLeads({
                       : "Taken / Acknowledged"
                   }
                 >
-                  <MdOutlineCheckCircle size={18} color="#15803d" />
-                  <span
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      width: "26px",
-                      height: "26px",
-                      borderRadius: "50%",
-                      backgroundColor: "#dcfce7",
-                      border: "1px solid #bbf7d0",
-                    }}
-                  >
+                  <span className="assignleads_taken_badge">
                     <FaUserCheck size={13} color="#15803d" />
                   </span>
                 </Tooltip>
@@ -644,7 +657,8 @@ export default function AssignLeads({
       },
     },
 
-    ...(selectedBucket === "Taken" || selectedBucket === "Consigned"
+    ...(selectedBucket === "Taken" ||
+    (selectedBucket === "Assigned" && assignedSubBucket === "Consigned")
       ? [
           {
             title: "Is Customer",
@@ -774,6 +788,18 @@ export default function AssignLeads({
 
       nonChangeColumns.forEach((c) => {
         if (!filteredBackendColumns.some((b) => b.key === c.key)) {
+          if (c.key === "lead_entry_type") {
+            const afterIdx = filteredBackendColumns.findIndex(
+              (b) => b.key === "assigned_before_ist",
+            );
+            if (afterIdx !== -1) {
+              filteredBackendColumns.splice(afterIdx + 1, 0, {
+                ...c,
+                isChecked: true,
+              });
+              return;
+            }
+          }
           filteredBackendColumns.push({ ...c, isChecked: true });
         }
       });
@@ -822,7 +848,7 @@ export default function AssignLeads({
 
       setTableColumns(visibleColumns);
     }
-  }, [selectedBucket]);
+  }, [selectedBucket, assignedSubBucket]);
 
   useEffect(() => {
     const getLoginUserDetails = localStorage.getItem("loginUserDetails");
@@ -898,7 +924,9 @@ export default function AssignLeads({
         : filterValuesFromRedux.pageLimit || 10,
       overrides.bucketName !== undefined
         ? overrides.bucketName
-        : selectedBucket,
+        : selectedBucket === "Assigned"
+          ? assignedSubBucket
+          : selectedBucket,
       overrides.sourceType !== undefined
         ? overrides.sourceType
         : freshSourceFilter,
@@ -1496,8 +1524,16 @@ export default function AssignLeads({
         : {}),
       ...(selectedRegion ? { region: selectedRegion } : {}),
       ...(selectedBranchId ? { branch: selectedBranchId } : {}),
-      ...(selectedBucket ? { bucket: selectedBucket } : {}),
-      ...((selectedBucket === "All Shared" || selectedBucket === "Assigned") &&
+      ...(selectedBucket
+        ? {
+            bucket:
+              selectedBucket === "Assigned"
+                ? assignedSubBucket
+                : selectedBucket,
+          }
+        : {}),
+      ...((selectedBucket === "All Shared" ||
+        (selectedBucket === "Assigned" && assignedSubBucket === "Assigned")) &&
       freshSourceFilter &&
       freshSourceFilter !== "all"
         ? { source_type: freshSourceFilter }
@@ -1761,10 +1797,10 @@ export default function AssignLeads({
           marginTop: "15px",
           padding: "0 5px",
           display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: "12px",
-          flexWrap: "wrap",
+          flexDirection: "column",
+          alignItems: "flex-start",
+          gap: "10px",
+          marginBottom: "6px",
         }}
       >
         <div
@@ -1783,14 +1819,15 @@ export default function AssignLeads({
             },
             {
               key: "Open",
-              label: "Open",
+              label: "Any One",
               count: bucketCounts.open || 0,
               color: "#d97706",
             },
             {
               key: "Assigned",
               label: "Assigned",
-              count: bucketCounts.assigned || 0,
+              count:
+                (bucketCounts.assigned || 0) + (bucketCounts.consigned || 0),
               color: "#1890ff",
             },
             {
@@ -1798,12 +1835,6 @@ export default function AssignLeads({
               label: "Taken",
               count: bucketCounts.taken || 0,
               color: "#15803d",
-            },
-            {
-              key: "Consigned",
-              label: "Consigned",
-              count: bucketCounts.consigned || 0,
-              color: "#ff7a45",
             },
           ].map((tab) => {
             const isActive = selectedBucket === tab.key;
@@ -1814,6 +1845,9 @@ export default function AssignLeads({
                 onClick={() => {
                   if (isActive) return;
                   setSelectedBucket(tab.key);
+                  if (tab.key === "Assigned") {
+                    setAssignedSubBucket("Assigned");
+                  }
                   dispatch(
                     storeAssignLeadFilterValues({
                       pageNumber: 1,
@@ -1842,53 +1876,34 @@ export default function AssignLeads({
           })}
         </div>
 
-        {(selectedBucket === "All Shared" || selectedBucket === "Assigned") && (
-          <div
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              background: "#ffffff",
-              padding: "4px",
-              borderRadius: "10px",
-              border: "1px solid #e2e8f0",
-              boxShadow: "0 1px 4px rgba(15, 23, 42, 0.05)",
-            }}
-          >
+        {selectedBucket === "Assigned" && (
+          <div className="assignleads_subbucket_group">
             {[
               {
-                key: "all",
-                label: "All",
-                count:
-                  selectedBucket === "All Shared"
-                    ? bucketCounts.all_shared || 0
-                    : bucketCounts.assigned || 0,
-                color: "#2563eb",
-                gradient: "linear-gradient(135deg, #2563eb 0%, #3b82f6 100%)",
+                key: "Assigned",
+                label: "Assigned to Me",
+                count: bucketCounts.assigned || 0,
+                color: "#1890ff",
+                icon: <FiArrowDownLeft size={13} />,
               },
               {
-                key: "website_leads",
-                label: "Live Leads",
-                count: bucketCounts.website_leads || 0,
-                color: "#059669",
-                gradient: "linear-gradient(135deg, #059669 0%, #10b981 100%)",
+                key: "Consigned",
+                label: "Assigned by Me",
+                count: bucketCounts.consigned || 0,
+                color: "#ff7a45",
+                icon: <FiArrowUpRight size={13} />,
               },
-              {
-                key: "lead_master",
-                label: "Transferred Leads",
-                count: bucketCounts.lead_master || 0,
-                color: "#7c3aed",
-                gradient: "linear-gradient(135deg, #7c3aed 0%, #8b5cf6 100%)",
-              },
-            ].map((opt) => {
-              const isActive = freshSourceFilter === opt.key;
+            ].map((sub) => {
+              const isSubActive = assignedSubBucket === sub.key;
               return (
                 <button
-                  key={opt.key}
+                  key={sub.key}
                   type="button"
+                  className={`adm_filter_pill ${isSubActive ? "active" : ""}`}
+                  style={{ "--pill-color": sub.color }}
                   onClick={() => {
-                    if (isActive) return;
-                    setFreshSourceFilter(opt.key);
+                    if (isSubActive) return;
+                    setAssignedSubBucket(sub.key);
                     dispatch(
                       storeAssignLeadFilterValues({
                         pageNumber: 1,
@@ -1900,56 +1915,13 @@ export default function AssignLeads({
                       page: 1,
                     }));
                     fetchAllManualAssignLeadsData({
-                      bucketName: selectedBucket,
-                      sourceType: opt.key,
+                      bucketName: sub.key,
                       pageNumber: 1,
                     });
                   }}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    border: isActive
-                      ? "1px solid transparent"
-                      : `1px solid ${opt.color}25`,
-                    borderRadius: "7px",
-                    padding: "4px 11px",
-                    fontSize: "12px",
-                    fontWeight: isActive ? 600 : 500,
-                    cursor: "pointer",
-                    background: isActive ? opt.gradient : `${opt.color}0d`,
-                    color: isActive ? "#ffffff" : opt.color,
-                    boxShadow: isActive ? `0 2px 6px ${opt.color}38` : "none",
-                    transition: "all 0.18s ease",
-                    whiteSpace: "nowrap",
-                  }}
                 >
-                  {!isActive && (
-                    <span
-                      style={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: "50%",
-                        backgroundColor: opt.color,
-                        display: "inline-block",
-                      }}
-                    />
-                  )}
-                  <span>{opt.label}</span>
-                  <span
-                    style={{
-                      fontSize: "11px",
-                      fontWeight: 700,
-                      padding: "1px 6px",
-                      borderRadius: "999px",
-                      background: isActive
-                        ? "rgba(255, 255, 255, 0.22)"
-                        : `${opt.color}18`,
-                      color: isActive ? "#ffffff" : opt.color,
-                    }}
-                  >
-                    {opt.count}
-                  </span>
+                  {sub.icon}
+                  <span>{`${sub.label} (${sub.count})`}</span>
                 </button>
               );
             })}
@@ -1963,7 +1935,8 @@ export default function AssignLeads({
           columns={tableColumns.filter(
             (col) =>
               !(
-                selectedBucket === "Consigned" &&
+                selectedBucket === "Assigned" &&
+                assignedSubBucket === "Consigned" &&
                 (col.key === "assignment_status" || col.key === "action")
               ),
           )}

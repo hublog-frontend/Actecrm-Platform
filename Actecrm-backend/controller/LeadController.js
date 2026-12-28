@@ -302,6 +302,8 @@ const updateFollowUp = async (request, response) => {
     response_status,
     counsel,
     counsel_type,
+    lead_temperature_id,
+    lead_score,
   } = request.body;
   try {
     const result = await LeadModel.updateFollowUp(
@@ -320,6 +322,8 @@ const updateFollowUp = async (request, response) => {
       response_status,
       counsel,
       counsel_type,
+      lead_temperature_id,
+      lead_score,
     );
     return response.status(200).send({
       message: "Updated successfully",

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import "../Admissions/styles.css";
 import { Drawer, Row, Col, Rate, Divider, Checkbox, Button } from "antd";
 import moment from "moment";
@@ -10,6 +10,21 @@ import {
   MdEventNote,
 } from "react-icons/md";
 import { IoCallOutline, IoLocationOutline } from "react-icons/io5";
+import {
+  FiAlertTriangle,
+  FiAward,
+  FiBookOpen,
+  FiLayers,
+  FiPhoneCall,
+  FiPhoneForwarded,
+  FiPhoneIncoming,
+  FiPhoneMissed,
+  FiPower,
+  FiThumbsDown,
+  FiThumbsUp,
+  FiUserCheck,
+} from "react-icons/fi";
+import { BiRupee } from "react-icons/bi";
 import EllipsisTooltip from "../Common/EllipsisTooltip";
 import CommonAvatar from "../Common/CommonAvatar";
 import CommonSelectField from "../Common/CommonSelectField";
@@ -24,6 +39,12 @@ import {
 } from "../Common/Validation";
 import { moveToInterested, updateFollowUp } from "../ApiService/action";
 import { CommonMessage } from "../Common/CommonMessage";
+import {
+  LEAD_TEMP_OPTIONS,
+  calculateLeadScore,
+  getLeadScoreBand,
+  getLeadTempVisual,
+} from "./leadTypeVisuals";
 
 export default function FollowUpDrawerForm({
   isOpen,
@@ -52,6 +73,10 @@ export default function FollowUpDrawerForm({
     leadDetails?.counsel_type || null,
   );
   const [counselTypeError, setCounselTypeError] = useState("");
+  const [leadTemperature, setLeadTemperature] = useState(
+    leadDetails?.lead_status_id || null,
+  );
+  const [leadTemperatureError, setLeadTemperatureError] = useState("");
   const [nxtFollowupDate, setNxtFollowupDate] = useState(null);
   const [nxtFollowupDateError, setNxtFollowupDateError] = useState("");
   const [nextFollowupTime, setNextFollowupTime] = useState(null);
@@ -64,16 +89,37 @@ export default function FollowUpDrawerForm({
 
   const communicationStatusOptions = [
     { id: 1, name: "Communicated" },
-    { id: 2, name: "Not-Communicated" },
+    { id: 2, name: "Not Communicated" },
   ];
 
   const showCounselOption = leadDetails?.counsel !== "Given";
+
+  const leadScoreResult = useMemo(
+    () =>
+      calculateLeadScore({
+        communicationStatus,
+        contactMode,
+        counsel,
+        counselType,
+        leadTemperature,
+      }),
+    [communicationStatus, contactMode, counsel, counselType, leadTemperature],
+  );
+
+  const displayedScore = communicationStatus
+    ? leadScoreResult.totalScore
+    : Number(leadDetails?.lead_score ?? 0);
+  const displayedScoreBand = communicationStatus
+    ? leadScoreResult.band
+    : getLeadScoreBand(displayedScore);
 
   useEffect(() => {
     if (isOpen) {
       setCounsel(leadDetails?.counsel || "Not Given");
       setCounselType(leadDetails?.counsel_type || null);
       setCounselTypeError("");
+      setLeadTemperature(leadDetails?.lead_status_id || null);
+      setLeadTemperatureError("");
     }
   }, [isOpen, leadDetails]);
 
@@ -89,6 +135,8 @@ export default function FollowUpDrawerForm({
     setCounsel(leadDetails?.counsel || "Not Given");
     setCounselType(leadDetails?.counsel_type || null);
     setCounselTypeError("");
+    setLeadTemperature(leadDetails?.lead_status_id || null);
+    setLeadTemperatureError("");
     setNxtFollowupDate(null);
     setNxtFollowupDateError("");
     setNextFollowupTime(null);
@@ -105,14 +153,20 @@ export default function FollowUpDrawerForm({
     setValidationTrigger(true);
     const communicationStatusValidate = selectValidator(communicationStatus);
     const contactModeValidate = selectValidator(contactMode);
-    const responseStatusValidate = selectValidator(responseStatus);
-    const followupTypeValidate = selectValidator(followupType);
+    const responseStatusValidate = "";
+    const followupTypeValidate = "";
     const counselTypeValidate =
-      showCounselOption && counsel === "Given"
+      communicationStatus == 1 &&
+      showCounselOption &&
+      (counsel === "Given" || counsel === "Demo Scheduled")
         ? selectValidator(counselType)
         : "";
+    const leadTemperatureValidate =
+      communicationStatus == 1 ? selectValidator(leadTemperature) : "";
     const nxtFollowdateValidate =
-      followupType == 2 || followupType == null || followupType === ""
+      !communicationStatus ||
+      contactMode == 6 ||
+      (communicationStatus == 1 && leadTemperature == 6)
         ? ""
         : selectValidator(nxtFollowupDate);
     const commentValidate = addressValidator(newComment);
@@ -122,6 +176,7 @@ export default function FollowUpDrawerForm({
     setResponseStatusError(responseStatusValidate);
     setFollowupTypeError(followupTypeValidate);
     setCounselTypeError(counselTypeValidate);
+    setLeadTemperatureError(leadTemperatureValidate);
     setNxtFollowupDateError(nxtFollowdateValidate);
     setNewCommentError(commentValidate);
 
@@ -131,6 +186,7 @@ export default function FollowUpDrawerForm({
       responseStatusValidate ||
       followupTypeValidate ||
       counselTypeValidate ||
+      leadTemperatureValidate ||
       nxtFollowdateValidate ||
       commentValidate
     )
@@ -148,11 +204,11 @@ export default function FollowUpDrawerForm({
         next_follow_up_date: nxtFollowupDate
           ? formatToBackendIST(nxtFollowupDate)
           : null,
-        lead_action_id: followupType,
+        lead_action_id: null,
         comments: newComment,
         communication_status: communicationStatus,
         contact_mode: contactMode,
-        response_status: responseStatus,
+        response_status: null,
         interest_rate: interestRate,
         updated_by:
           converAsJson && converAsJson.user_id ? converAsJson.user_id : 0,
@@ -185,15 +241,20 @@ export default function FollowUpDrawerForm({
         next_follow_up_date: nxtFollowupDate
           ? formatToBackendIST(nxtFollowupDate)
           : null,
-        lead_status_id: followupType,
+        lead_status_id: null,
+        lead_temperature_id: communicationStatus == 1 ? leadTemperature : null,
+        lead_score: leadScoreResult.totalScore,
         lead_id: leadId,
         communication_status: communicationStatus,
         contact_mode: contactMode,
-        response_status: responseStatus,
-        ...(showCounselOption
+        response_status: null,
+        ...(communicationStatus == 1 && showCounselOption
           ? {
               counsel,
-              counsel_type: counsel === "Given" ? counselType : null,
+              counsel_type:
+                counsel === "Given" || counsel === "Demo Scheduled"
+                  ? counselType
+                  : null,
             }
           : {}),
         next_follow_up_time: nextFollowupTime
@@ -235,215 +296,175 @@ export default function FollowUpDrawerForm({
       className="customer_statusupdate_drawer"
       destroyOnClose={true}
     >
-      <p
-        className="leadfollowup_leaddetails_heading"
-        id="leadfollowup_leaddetails_heading"
-      >
-        Lead Details
-      </p>
-      <Row gutter={16} style={{ padding: "0px 0px 0px 24px" }}>
-        <Col span={12}>
-          <Row>
-            <Col span={12}>
-              <div className="customerdetails_rowheadingContainer">
-                <FaRegCircleUser size={15} color="gray" />
-                <p className="customerdetails_rowheading">Name</p>
-              </div>
-            </Col>
-            <Col span={12}>
-              <EllipsisTooltip
-                text={leadDetails && leadDetails.name ? leadDetails.name : "-"}
-                smallText={true}
-              />
-            </Col>
-          </Row>
+      {(() => {
+        const tempVisual = LEAD_TEMP_OPTIONS.find(
+          (t) =>
+            String(t.id) === String(leadDetails?.lead_status_id) ||
+            t.name
+              .toLowerCase()
+              .startsWith(String(leadDetails?.lead_status || "").toLowerCase()),
+        );
+        const formattedFees = leadDetails?.primary_fees
+          ? `₹${Number(leadDetails.primary_fees).toLocaleString("en-IN")}`
+          : "-";
+        const executiveText = leadDetails?.lead_assigned_to_id
+          ? `${leadDetails.lead_assigned_to_id}${
+              leadDetails.lead_assigned_to_name
+                ? ` - ${leadDetails.lead_assigned_to_name}`
+                : ""
+            }`
+          : "-";
+        const counselText =
+          (leadDetails?.counsel === "Given" ||
+            leadDetails?.counsel === "Demo Scheduled") &&
+          leadDetails?.counsel_type
+            ? `${leadDetails.counsel} (${leadDetails.counsel_type})`
+            : leadDetails?.counsel || "-";
 
-          <Row style={{ marginTop: "12px" }}>
-            <Col span={12}>
-              <div className="customerdetails_rowheadingContainer">
-                <MdOutlineEmail size={15} color="gray" />
-                <p className="customerdetails_rowheading">Email</p>
-              </div>
-            </Col>
-            <Col span={12}>
-              <EllipsisTooltip
-                text={
-                  leadDetails && leadDetails.email ? leadDetails.email : "-"
-                }
-                smallText={true}
-              />
-            </Col>
-          </Row>
+        const formatPhoneWithCode = (code, number) => {
+          if (!number) return "-";
+          const cleanCode = code ? String(code).trim() : "";
+          const formattedCode = cleanCode
+            ? cleanCode.startsWith("+")
+              ? cleanCode
+              : `+${cleanCode}`
+            : "";
+          return formattedCode ? `${formattedCode} ${number}` : String(number);
+        };
 
-          <Row style={{ marginTop: "12px" }}>
-            <Col span={12}>
-              <div className="customerdetails_rowheadingContainer">
-                <IoCallOutline size={15} color="gray" />
-                <p className="customerdetails_rowheading">Mobile</p>
-              </div>
-            </Col>
-            <Col span={12}>
-              <p className="customerdetails_text">
-                {leadDetails && leadDetails.phone ? leadDetails.phone : "-"}
-              </p>
-            </Col>
-          </Row>
+        const summaryItems = [
+          {
+            key: "mobile",
+            icon: <IoCallOutline size={13} />,
+            label: "Mobile",
+            value: formatPhoneWithCode(
+              leadDetails?.phone_code,
+              leadDetails?.phone,
+            ),
+          },
+          {
+            key: "whatsapp",
+            icon: <FaWhatsapp size={13} color="#16a34a" />,
+            label: "WhatsApp",
+            value: formatPhoneWithCode(
+              leadDetails?.whatsapp_phone_code || leadDetails?.phone_code,
+              leadDetails?.whatsapp,
+            ),
+          },
+          {
+            key: "course",
+            icon: <FiBookOpen size={13} />,
+            label: "Course",
+            value: leadDetails?.primary_course || "-",
+          },
+          {
+            key: "fees",
+            icon: <BiRupee size={14} color="#047857" />,
+            label: "Course Fees",
+            value: formattedFees,
+            isPrice: true,
+          },
+          {
+            key: "branch",
+            icon: <IoLocationOutline size={13} />,
+            label: "Branch / Area",
+            value:
+              leadDetails?.branch_name ||
+              leadDetails?.district ||
+              leadDetails?.area_id ||
+              "-",
+          },
+          {
+            key: "batch",
+            icon: <FiLayers size={13} />,
+            label: "Batch Track",
+            value: leadDetails?.batch_track || "-",
+          },
+          {
+            key: "next_followup",
+            icon: <MdOutlineDateRange size={13} />,
+            label: "Next Follow-Up",
+            value: leadDetails?.next_follow_up_date
+              ? moment(leadDetails.next_follow_up_date).format("DD MMM YYYY")
+              : "-",
+          },
+          {
+            key: "joining",
+            icon: <MdEventNote size={13} />,
+            label: "Expected Joining",
+            value: leadDetails?.expected_join_date
+              ? moment(leadDetails.expected_join_date).format("DD MMM YYYY")
+              : "-",
+          },
+          {
+            key: "counsel",
+            icon: <FiUserCheck size={13} />,
+            label: "Counselling",
+            value: counselText,
+          },
+          {
+            key: "executive",
+            icon: <FaRegCircleUser size={13} />,
+            label: "Lead Executive",
+            value: executiveText,
+          },
+        ];
 
-          <Row style={{ marginTop: "12px" }}>
-            <Col span={12}>
-              <div className="customerdetails_rowheadingContainer">
-                <FaWhatsapp size={15} color="gray" />
-                <p className="customerdetails_rowheading">Whatsapp</p>
+        return (
+          <div className="fu_lead_summary_card" style={{ marginTop: "20px" }}>
+            <div className="fu_lead_summary_header">
+              <div className="fu_lead_summary_identity">
+                <CommonAvatar
+                  itemName={leadDetails?.name || "Lead"}
+                  avatarSize={34}
+                />
+                <div style={{ minWidth: 0 }}>
+                  <div className="fu_lead_summary_name">
+                    {leadDetails?.name || "-"}
+                  </div>
+                  <div className="fu_lead_summary_sub">
+                    <span>{leadDetails?.email || "-"}</span>
+                  </div>
+                </div>
               </div>
-            </Col>
-            <Col span={12}>
-              <p className="customerdetails_text">
-                {leadDetails && leadDetails.whatsapp
-                  ? leadDetails.whatsapp
-                  : "-"}
-              </p>
-            </Col>
-          </Row>
+              <div className="fu_lead_summary_badges">
+                {leadDetails?.lead_status && (
+                  <span
+                    className="fu_lead_summary_pill"
+                    style={{
+                      background: `${tempVisual?.color || "#4f46e5"}18`,
+                      color: tempVisual?.color || "#4f46e5",
+                      border: `1px solid ${tempVisual?.color || "#4f46e5"}40`,
+                    }}
+                  >
+                    {tempVisual?.icon}
+                    <span>{leadDetails.lead_status}</span>
+                  </span>
+                )}
+              </div>
+            </div>
 
-          <Row style={{ marginTop: "12px" }}>
-            <Col span={12}>
-              <div className="customerdetails_rowheadingContainer">
-                <IoLocationOutline size={15} color="gray" />
-                <p className="customerdetails_rowheading">Area</p>
-              </div>
-            </Col>
-            <Col span={12}>
-              <p className="customerdetails_text">
-                {leadDetails && leadDetails.area_id ? leadDetails.area_id : "-"}
-              </p>
-            </Col>
-          </Row>
-
-          <Row style={{ marginTop: "12px" }}>
-            <Col span={12}>
-              <div className="customerdetails_rowheadingContainer">
-                <MdOutlineDateRange size={15} color="gray" />
-                <p className="customerdetails_rowheading">Next Followup</p>
-              </div>
-            </Col>
-            <Col span={12}>
-              <p className="customerdetails_text">
-                {leadDetails && leadDetails.next_follow_up_date
-                  ? moment(leadDetails.next_follow_up_date).format("DD/MM/YYYY")
-                  : "-"}
-              </p>
-            </Col>
-          </Row>
-        </Col>
-
-        <Col span={12}>
-          <Row>
-            <Col span={12}>
-              <div className="customerdetails_rowheadingContainer">
-                <p className="customerdetails_rowheading">Course</p>
-              </div>
-            </Col>
-            <Col span={12}>
-              <EllipsisTooltip
-                text={
-                  leadDetails && leadDetails.primary_course
-                    ? leadDetails.primary_course
-                    : "-"
-                }
-                smallText={true}
-              />
-            </Col>
-          </Row>
-
-          <Row style={{ marginTop: "12px" }}>
-            <Col span={12}>
-              <div className="customerdetails_rowheadingContainer">
-                <p className="customerdetails_rowheading">Course Fees</p>
-              </div>
-            </Col>
-            <Col span={12}>
-              <p
-                className="customerdetails_text"
-                style={{ color: "#333", fontWeight: 700 }}
-              >
-                {leadDetails && leadDetails.primary_fees
-                  ? "₹" + leadDetails.primary_fees
-                  : "-"}
-              </p>
-            </Col>
-          </Row>
-
-          <Row style={{ marginTop: "12px" }}>
-            <Col span={12}>
-              <div className="customerdetails_rowheadingContainer">
-                <p className="customerdetails_rowheading">Branch</p>
-              </div>
-            </Col>
-            <Col span={12}>
-              <EllipsisTooltip
-                text={
-                  leadDetails && leadDetails.branch_name
-                    ? leadDetails.branch_name
-                    : "-"
-                }
-                smallText={true}
-              />
-            </Col>
-          </Row>
-
-          <Row style={{ marginTop: "12px" }}>
-            <Col span={12}>
-              <div className="customerdetails_rowheadingContainer">
-                <p className="customerdetails_rowheading">Batch Track</p>
-              </div>
-            </Col>
-            <Col span={12}>
-              <p className="customerdetails_text">
-                {leadDetails && leadDetails.batch_track
-                  ? leadDetails.batch_track
-                  : "-"}
-              </p>
-            </Col>
-          </Row>
-
-          <Row style={{ marginTop: "12px" }}>
-            <Col span={12}>
-              <div className="customerdetails_rowheadingContainer">
-                <p className="customerdetails_rowheading">Lead Status</p>
-              </div>
-            </Col>
-            <Col span={12}>
-              <p className="customerdetails_text">
-                {leadDetails && leadDetails.lead_status
-                  ? leadDetails.lead_status
-                  : "-"}
-              </p>
-            </Col>
-          </Row>
-
-          <Row style={{ marginTop: "12px" }}>
-            <Col span={12}>
-              <div className="customerdetails_rowheadingContainer">
-                <p className="customerdetails_rowheading">Lead Executive</p>
-              </div>
-            </Col>
-            <Col span={12}>
-              <EllipsisTooltip
-                text={`${
-                  leadDetails && leadDetails.lead_assigned_to_id
-                    ? leadDetails.lead_assigned_to_id
-                    : "-"
-                } (${
-                  leadDetails && leadDetails.lead_assigned_to_name
-                    ? leadDetails.lead_assigned_to_name
-                    : "-"
-                })`}
-                smallText={true}
-              />
-            </Col>
-          </Row>
-        </Col>
-      </Row>
+            <div className="fu_lead_summary_grid">
+              {summaryItems.map((item) => (
+                <div key={item.key} className="fu_lead_summary_item">
+                  <span className="fu_lead_summary_item_label">
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </span>
+                  <span
+                    className={`fu_lead_summary_item_value ${
+                      item.isPrice ? "fu_lead_summary_item_value--price" : ""
+                    }`}
+                    title={String(item.value)}
+                  >
+                    {item.value}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
       <Divider className="customer_statusupdate_divider" />
       <div className="customer_statusupdate_adddetailsContainer">
         <p className="customer_statusupdate_adddetails_heading">
@@ -574,27 +595,38 @@ export default function FollowUpDrawerForm({
                             </p>
                           </div>
                         </div>
-                        {item.lead_action_name && (
-                          <div
-                            style={{
-                              background:
-                                item.lead_action_name === "Not Interested"
-                                  ? "#fef2f2"
-                                  : `${baseColor}1A`,
-                              color: baseColor,
-                              border:
-                                item.lead_action_name === "Not Interested"
-                                  ? "1px solid #fecaca"
-                                  : `1px solid ${baseColor}`,
-                              padding: "4px 10px",
-                              borderRadius: "20px",
-                              fontSize: "11px",
-                              fontWeight: 600,
-                            }}
-                          >
-                            {item.lead_action_name}
-                          </div>
-                        )}
+                        {item.lead_status_name &&
+                          (() => {
+                            const tempVisual = getLeadTempVisual(
+                              item.lead_status_id || item.lead_status_name,
+                            );
+                            const badgeColor = tempVisual?.color || baseColor;
+                            return (
+                              <div
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "5px",
+                                  background:
+                                    item.lead_status_name === "Not Interested"
+                                      ? "#fef2f2"
+                                      : `${badgeColor}18`,
+                                  color: badgeColor,
+                                  border:
+                                    item.lead_status_name === "Not Interested"
+                                      ? "1px solid #fecaca"
+                                      : `1px solid ${badgeColor}45`,
+                                  padding: "4px 10px",
+                                  borderRadius: "20px",
+                                  fontSize: "11px",
+                                  fontWeight: 600,
+                                }}
+                              >
+                                {tempVisual?.icon}
+                                <span>{item.lead_status_name}</span>
+                              </div>
+                            );
+                          })()}
                       </div>
 
                       <div
@@ -640,7 +672,13 @@ export default function FollowUpDrawerForm({
                           }}
                         >
                           <span className="viewlead_followup_history_sublabel">
-                            Mode:
+                            {Number(item.communication_status) === 2 ||
+                            item.communication_status_name ===
+                              "Not Communicated" ||
+                            item.communication_status_name ===
+                              "Not-Communicated"
+                              ? "Reason:"
+                              : "Mode:"}
                           </span>
                           <span
                             style={{
@@ -674,39 +712,6 @@ export default function FollowUpDrawerForm({
                             value={item.interest_rate || 0}
                             style={{ fontSize: "12px", color: "#f59e0b" }}
                           />
-                        </div>
-
-                        <div
-                          style={{
-                            display: "flex",
-                            gap: "6px",
-                            alignItems: "center",
-                          }}
-                        >
-                          <span className="viewlead_followup_history_sublabel">
-                            Response Status:
-                          </span>
-                          <span
-                            style={{
-                              fontSize: "11px",
-                              background:
-                                item.response_status === "Received"
-                                  ? "#dcfce7"
-                                  : item.response_status === "Not-Received"
-                                    ? "#fee2e2"
-                                    : "#f1f5f9",
-                              color:
-                                item.response_status === "Received"
-                                  ? "#166534"
-                                  : item.response_status === "Not-Received"
-                                    ? "#991b1b"
-                                    : "#334155",
-                              padding: "2px 8px",
-                              borderRadius: "4px",
-                            }}
-                          >
-                            {item.response_status || "-"}
-                          </span>
                         </div>
 
                         {item.next_follow_up_date &&
@@ -788,9 +793,28 @@ export default function FollowUpDrawerForm({
           >
             Update Follow-Up
           </p>
-          <span style={{ fontSize: "10.5px", color: "#94a3b8" }}>
-            1-tap select
-          </span>
+          <div
+            style={{
+              padding: "2px 9px",
+              borderRadius: "999px",
+              border: "1px solid #e2e8f0",
+              background: "#ffffff",
+              fontSize: "10.5px",
+              fontWeight: 600,
+              color: "#475569",
+              whiteSpace: "nowrap",
+            }}
+          >
+            Lead Score{" "}
+            <span
+              style={{
+                color: displayedScoreBand.color,
+                fontWeight: 700,
+              }}
+            >
+              {displayedScore} / 100
+            </span>
+          </div>
         </div>
 
         {/* 1. Communication */}
@@ -814,7 +838,8 @@ export default function FollowUpDrawerForm({
                     flex: 1,
                     justifyContent: "center",
                     padding: "5px 10px",
-                    "--pill-color": "#4f46e5",
+                    "--pill-color":
+                      Number(opt.id) === 2 ? "#ea580c" : "#059669",
                   }}
                   onClick={() => {
                     const value = opt.id;
@@ -823,19 +848,38 @@ export default function FollowUpDrawerForm({
                     setResponseStatus(null);
                     setResponseStatusError("");
                     setFollowupType(null);
+                    setFollowupTypeError("");
                     setNxtFollowupDate(null);
+                    setNxtFollowupDateError("");
                     setNextFollowupTime(null);
                     setAddTodayFollowup(false);
+                    if (value == 2 && showCounselOption) {
+                      setCounsel("Not Given");
+                      setCounselType(null);
+                      setCounselTypeError("");
+                    }
+                    if (value == 2) {
+                      setLeadTemperature(null);
+                      setLeadTemperatureError("");
+                    } else {
+                      setLeadTemperature(leadDetails?.lead_status_id || null);
+                      setLeadTemperatureError("");
+                    }
                     if (validationTrigger) {
                       setCommunicationStatusError(selectValidator(value));
                       setContactModeError(selectValidator(null));
-                      setFollowupTypeError(selectValidator(null));
+                      setLeadTemperatureError(
+                        value == 1
+                          ? selectValidator(leadDetails?.lead_status_id || null)
+                          : "",
+                      );
                     } else {
                       setCommunicationStatusError("");
                     }
                   }}
                 >
-                  {opt.name}
+                  {opt.icon}
+                  <span>{opt.name}</span>
                 </button>
               );
             })}
@@ -849,159 +893,143 @@ export default function FollowUpDrawerForm({
           )}
         </div>
 
-        {/* 2. Mode / Reason & Response Status */}
-        <Row gutter={[12, 8]} style={{ marginBottom: "12px" }}>
-          <Col xs={24} sm={14}>
-            <div style={{ marginBottom: "5px" }}>
-              <span
-                style={{ fontSize: "11px", fontWeight: 600, color: "#1e293b" }}
-              >
-                {communicationStatus == 2 ? "Reason" : "Mode"}{" "}
-                <span style={{ color: "#ef4444" }}>*</span>
-              </span>
-            </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
-              {(communicationStatus == 2
-                ? [
-                    { id: 5, name: "Ringing" },
-                    { id: 8, name: "Switched Off" },
-                    { id: 9, name: "Busy" },
-                    { id: 10, name: "Call Back" },
-                    { id: 6, name: "Data Incorrect" },
-                  ]
-                : [
-                    { id: 1, name: "Phone Call" },
-                    { id: 2, name: "WhatsApp" },
-                    { id: 4, name: "Email" },
-                    { id: 7, name: "Direct" },
-                  ]
-              ).map((opt) => {
-                const active = String(contactMode) === String(opt.id);
-                const isDisabled = !communicationStatus;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    disabled={isDisabled}
-                    className={`adm_filter_pill ${active ? "active" : ""}`}
-                    style={{
-                      "--pill-color": "#4f46e5",
-                      ...(isDisabled
-                        ? { opacity: 0.55, cursor: "not-allowed" }
-                        : {}),
-                    }}
-                    onClick={() => {
-                      const value = opt.id;
-                      setContactMode(value);
-                      if ([5, 8, 9, 10].includes(Number(value))) {
-                        setResponseStatus("Not-Received");
-                        setResponseStatusError("");
-                        setFollowupType(10);
-                        setFollowupTypeError("");
-                        if (showCounselOption) {
-                          setCounsel("Not Given");
-                          setCounselType(null);
-                          setCounselTypeError("");
-                        }
-                      } else if (value == 6) {
-                        setResponseStatus("Not-Received");
-                        setResponseStatusError("");
-                        setFollowupType(null);
-                        setFollowupTypeError("");
-                        setNxtFollowupDate(null);
-                        setNxtFollowupDateError("");
-                        setNextFollowupTime(null);
-                        if (showCounselOption) {
-                          setCounsel("Not Given");
-                          setCounselType(null);
-                          setCounselTypeError("");
-                        }
-                      } else {
-                        setResponseStatus(null);
-                        setResponseStatusError("");
-                        setFollowupType(null);
-                        setFollowupTypeError("");
-                      }
-                      if (validationTrigger) {
-                        setContactModeError(selectValidator(value));
-                      } else {
-                        setContactModeError("");
-                      }
-                    }}
-                  >
-                    {opt.name}
-                  </button>
-                );
-              })}
-            </div>
-            {contactModeError && (
-              <div
-                style={{ fontSize: "10px", color: "#d32f2f", marginTop: "3px" }}
-              >
-                {communicationStatus == 2 ? "Reason" : "Mode"}{" "}
-                {contactModeError}
-              </div>
-            )}
-          </Col>
-
-          <Col xs={24} sm={10}>
-            <div style={{ marginBottom: "5px" }}>
-              <span
-                style={{ fontSize: "11px", fontWeight: 600, color: "#1e293b" }}
-              >
-                Response Status <span style={{ color: "#ef4444" }}>*</span>
-              </span>
-            </div>
-            <div style={{ display: "flex", gap: "6px" }}>
-              {[
-                { id: "Received", name: "Received" },
-                { id: "Not-Received", name: "Not-Received" },
-              ].map((opt) => {
-                const active = responseStatus === opt.id;
-                const isDisabled =
-                  [5, 8, 9, 10].includes(Number(contactMode)) ||
-                  contactMode == 6;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    disabled={isDisabled}
-                    className={`adm_filter_pill ${active ? "active" : ""}`}
-                    style={{
-                      flex: 1,
-                      justifyContent: "center",
-                      "--pill-color": "#4f46e5",
-                      ...(isDisabled
-                        ? { opacity: 0.55, cursor: "not-allowed" }
-                        : {}),
-                    }}
-                    onClick={() => {
-                      setResponseStatus(opt.id);
-                      setResponseStatusError(selectValidator(opt.id));
-                      if (opt.id === "Not-Received" && showCounselOption) {
+        {/* 2. Mode / Reason */}
+        <div style={{ marginBottom: "12px" }}>
+          <div style={{ marginBottom: "5px" }}>
+            <span
+              style={{ fontSize: "11px", fontWeight: 600, color: "#1e293b" }}
+            >
+              {communicationStatus == 2
+                ? "Non-Communication Reason"
+                : "Communication Mode"}{" "}
+              <span style={{ color: "#ef4444" }}>*</span>
+            </span>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+            {(communicationStatus == 2
+              ? [
+                  {
+                    id: 5,
+                    name: "Ringing",
+                    icon: <FiPhoneIncoming size={13} />,
+                    color: "#d97706",
+                  },
+                  {
+                    id: 8,
+                    name: "Switched Off",
+                    icon: <FiPower size={13} />,
+                    color: "#64748b",
+                  },
+                  {
+                    id: 9,
+                    name: "Busy",
+                    icon: <FiPhoneMissed size={13} />,
+                    color: "#ea580c",
+                  },
+                  {
+                    id: 10,
+                    name: "Call Back",
+                    icon: <FiPhoneForwarded size={13} />,
+                    color: "#0284c7",
+                  },
+                  {
+                    id: 6,
+                    name: "Data Incorrect",
+                    icon: <FiAlertTriangle size={13} />,
+                    color: "#dc2626",
+                  },
+                ]
+              : [
+                  {
+                    id: 1,
+                    name: "Phone Call",
+                    icon: <FiPhoneCall size={13} />,
+                    color: "#2563eb",
+                  },
+                  {
+                    id: 2,
+                    name: "WhatsApp",
+                    icon: <FaWhatsapp size={14} />,
+                    color: "#16a34a",
+                  },
+                  {
+                    id: 7,
+                    name: "Direct",
+                    icon: <FiUserCheck size={13} />,
+                    color: "#7c3aed",
+                  },
+                ]
+            ).map((opt) => {
+              const active = String(contactMode) === String(opt.id);
+              const isDisabled = !communicationStatus;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={isDisabled}
+                  className={`adm_filter_pill ${active ? "active" : ""}`}
+                  style={{
+                    "--pill-color": opt.color || "#4f46e5",
+                    ...(isDisabled
+                      ? { opacity: 0.55, cursor: "not-allowed" }
+                      : {}),
+                  }}
+                  onClick={() => {
+                    const value = opt.id;
+                    setContactMode(value);
+                    if ([5, 8, 9, 10].includes(Number(value))) {
+                      setResponseStatus(null);
+                      setResponseStatusError("");
+                      setFollowupType(null);
+                      setFollowupTypeError("");
+                      if (showCounselOption) {
                         setCounsel("Not Given");
                         setCounselType(null);
                         setCounselTypeError("");
                       }
-                    }}
-                  >
-                    {opt.name}
-                  </button>
-                );
-              })}
+                    } else if (value == 6) {
+                      setResponseStatus(null);
+                      setResponseStatusError("");
+                      setFollowupType(null);
+                      setFollowupTypeError("");
+                      setNxtFollowupDate(null);
+                      setNxtFollowupDateError("");
+                      setNextFollowupTime(null);
+                      if (showCounselOption) {
+                        setCounsel("Not Given");
+                        setCounselType(null);
+                        setCounselTypeError("");
+                      }
+                    } else {
+                      setResponseStatus(null);
+                      setResponseStatusError("");
+                      setFollowupType(null);
+                      setFollowupTypeError("");
+                    }
+                    if (validationTrigger) {
+                      setContactModeError(selectValidator(value));
+                    } else {
+                      setContactModeError("");
+                    }
+                  }}
+                >
+                  {opt.icon}
+                  <span>{opt.name}</span>
+                </button>
+              );
+            })}
+          </div>
+          {contactModeError && (
+            <div
+              style={{ fontSize: "10px", color: "#d32f2f", marginTop: "3px" }}
+            >
+              {communicationStatus == 2 ? "Reason" : "Mode"} {contactModeError}
             </div>
-            {responseStatusError && (
-              <div
-                style={{ fontSize: "10px", color: "#d32f2f", marginTop: "3px" }}
-              >
-                Response Status {responseStatusError}
-              </div>
-            )}
-          </Col>
-        </Row>
+          )}
+        </div>
 
-        {/* 3. Counsel (shown until Counsel is Given) */}
-        {showCounselOption && (
+        {/* 3. Counsel (shown when Communicated and Counsel is not yet Given) */}
+        {communicationStatus != 2 && showCounselOption && (
           <div style={{ marginBottom: "12px" }}>
             <div style={{ marginBottom: "5px" }}>
               <span
@@ -1040,7 +1068,7 @@ export default function FollowUpDrawerForm({
                     onClick={() => {
                       const val = opt.id;
                       setCounsel(val);
-                      if (val !== "Given") {
+                      if (val === "Not Given") {
                         setCounselType(null);
                         setCounselTypeError("");
                       }
@@ -1052,7 +1080,7 @@ export default function FollowUpDrawerForm({
               })}
             </div>
 
-            {counsel === "Given" && (
+            {(counsel === "Given" || counsel === "Demo Scheduled") && (
               <div style={{ marginTop: "8px" }}>
                 <div
                   style={{
@@ -1070,16 +1098,19 @@ export default function FollowUpDrawerForm({
                       id: "Excellent",
                       label: "Excellent",
                       color: "#15803d",
+                      icon: <FiAward size={13} />,
                     },
                     {
                       id: "Good",
                       label: "Good",
                       color: "#1d4ed8",
+                      icon: <FiThumbsUp size={13} />,
                     },
                     {
                       id: "Poor",
                       label: "Poor",
                       color: "#b91c1c",
+                      icon: <FiThumbsDown size={13} />,
                     },
                   ].map((opt) => {
                     const active = counselType === opt.id;
@@ -1098,7 +1129,15 @@ export default function FollowUpDrawerForm({
                           setCounselTypeError("");
                         }}
                       >
-                        <span className="adm_filter_pill_dot" />
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            color: active ? "#ffffff" : opt.color,
+                          }}
+                        >
+                          {opt.icon}
+                        </span>
                         <span>{opt.label}</span>
                       </button>
                     );
@@ -1120,74 +1159,82 @@ export default function FollowUpDrawerForm({
           </div>
         )}
 
-        {/* 4. Follow-up Type */}
-        <div style={{ marginBottom: "12px" }}>
-          <div style={{ marginBottom: "5px" }}>
-            <span
-              style={{ fontSize: "11px", fontWeight: 600, color: "#1e293b" }}
-            >
-              Follow-up Type <span style={{ color: "#ef4444" }}>*</span>
-            </span>
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
-            {[
-              { id: 5, name: "Sales Ready", color: "#dc2626" },
-              { id: 1, name: "Highly Interested", color: "#f97316" },
-              { id: 8, name: "Interested", color: "#eab308" },
-              { id: 9, name: "Exploring", color: "#3b82f6" },
-              { id: 10, name: "Not Responding", color: "#4b5563" },
-              { id: 2, name: "Not Interested", color: "#111827" },
-            ]
-              .filter((option) =>
-                is_moveto_interested
-                  ? option.id !== 10 && option.id !== 2
-                  : true,
-              )
-              .map((opt) => {
-                const active = String(followupType) === String(opt.id);
-                const isDisabled =
-                  [5, 8, 9, 10].includes(Number(contactMode)) ||
-                  contactMode == 6;
+        {/* 3B. Lead Temperature (shown when Communicated) */}
+        {communicationStatus == 1 && (
+          <div style={{ marginBottom: "12px" }}>
+            <div style={{ marginBottom: "5px" }}>
+              <span
+                style={{ fontSize: "11px", fontWeight: 600, color: "#1e293b" }}
+              >
+                Lead Temp. <span style={{ color: "#ef4444" }}>*</span>
+              </span>
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+              {LEAD_TEMP_OPTIONS.filter((opt) => opt.id !== 4).map((opt) => {
+                const active = String(leadTemperature) === String(opt.id);
                 return (
                   <button
                     key={opt.id}
                     type="button"
-                    disabled={isDisabled}
                     className={`adm_filter_pill ${active ? "active" : ""}`}
                     style={{
-                      "--pill-color": opt.color,
-                      ...(isDisabled
-                        ? { opacity: 0.55, cursor: "not-allowed" }
-                        : {}),
+                      "--pill-color": opt.color || "#4f46e5",
                     }}
                     onClick={() => {
-                      const value = opt.id;
-                      setFollowupType(value);
-                      setFollowupTypeError(selectValidator(value));
-                      if (value == 2) {
+                      const val = opt.id;
+                      setLeadTemperature(val);
+                      setLeadTemperatureError("");
+                      if (val == 6) {
                         setNxtFollowupDate(null);
                         setNxtFollowupDateError("");
                         setNextFollowupTime(null);
-                        setInterestRate(1);
+                        setAddTodayFollowup(false);
                       }
                     }}
                   >
-                    <span className="adm_filter_pill_dot" />
+                    {opt.icon ? (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          color: active ? "#ffffff" : opt.color || "#4f46e5",
+                        }}
+                      >
+                        {opt.icon}
+                      </span>
+                    ) : (
+                      <span className="adm_filter_pill_dot" />
+                    )}
                     <span>{opt.name}</span>
                   </button>
                 );
               })}
-          </div>
-          {followupTypeError && (
-            <div
-              style={{ fontSize: "10px", color: "#d32f2f", marginTop: "3px" }}
-            >
-              Follow-up Type {followupTypeError}
             </div>
-          )}
-        </div>
+            {leadTemperatureError && (
+              <div
+                style={{ fontSize: "10px", color: "#d32f2f", marginTop: "3px" }}
+              >
+                Lead Temp. {leadTemperatureError}
+              </div>
+            )}
+          </div>
+        )}
 
-        {/* 4. Next Follow-up Date & Time + Quick Presets */}
+        {/* 4. Follow-Up Planning */}
+        <div
+          style={{
+            borderTop: "1px solid #e2e8f0",
+            margin: "12px 0 10px",
+            paddingTop: "10px",
+          }}
+        >
+          <p
+            className="customer_statusupdate_adddetails_heading"
+            style={{ marginBottom: "8px", fontSize: "13px" }}
+          >
+            Follow-Up Planning
+          </p>
+        </div>
         <div style={{ marginBottom: "12px" }}>
           <div
             style={{
@@ -1203,16 +1250,20 @@ export default function FollowUpDrawerForm({
               style={{ fontSize: "11px", fontWeight: 600, color: "#1e293b" }}
             >
               Next Follow-Up Date &amp; Time{" "}
-              <span style={{ color: "#ef4444" }}>*</span>
+              {communicationStatus &&
+              contactMode != 6 &&
+              !(communicationStatus == 1 && leadTemperature == 6) ? (
+                <span style={{ color: "#ef4444" }}>*</span>
+              ) : null}
             </span>
-            <div style={{ display: "flex", gap: "4px" }}>
+            <div style={{ display: "flex", gap: "4px", flexWrap: "wrap" }}>
               {[
                 {
-                  label: "+2 Hours",
+                  label: "Next 2 Hours",
                   getDate: () => moment().add(2, "hours").toDate(),
                 },
                 {
-                  label: "Tomorrow 10 AM",
+                  label: "Tomorrow",
                   getDate: () =>
                     moment()
                       .add(1, "day")
@@ -1221,12 +1272,22 @@ export default function FollowUpDrawerForm({
                       .second(0)
                       .toDate(),
                 },
+                {
+                  label: "Next Week",
+                  getDate: () =>
+                    moment()
+                      .add(1, "week")
+                      .startOf("isoWeek")
+                      .hour(10)
+                      .minute(0)
+                      .second(0)
+                      .toDate(),
+                },
               ].map((preset) => {
                 const isDisabled =
-                  followupType == null ||
-                  followupType === "" ||
-                  followupType == 2 ||
-                  contactMode == 6;
+                  !communicationStatus ||
+                  contactMode == 6 ||
+                  (communicationStatus == 1 && leadTemperature == 6);
                 return (
                   <button
                     key={preset.label}
@@ -1263,18 +1324,24 @@ export default function FollowUpDrawerForm({
                 labelMarginTop={"0px"}
                 fontSize={"11.5px"}
                 iconSize={"15px"}
-                required={true}
+                required={Boolean(
+                  communicationStatus &&
+                  contactMode != 6 &&
+                  !(communicationStatus == 1 && leadTemperature == 6),
+                )}
                 value={nxtFollowupDate}
                 onChange={(val) => {
                   setNxtFollowupDate(val);
                   setNxtFollowupDateError(selectValidator(val));
                 }}
-                leadTemperature={parseInt(leadDetails?.lead_status_id)}
+                leadTemperature={parseInt(
+                  leadTemperature || leadDetails?.lead_status_id,
+                )}
                 error={nxtFollowupDateError}
                 disabled={
-                  followupType == null ||
-                  followupType === "" ||
-                  followupType == 2
+                  !communicationStatus ||
+                  contactMode == 6 ||
+                  (communicationStatus == 1 && leadTemperature == 6)
                 }
                 errorFontSize={"9px"}
               />
@@ -1293,10 +1360,9 @@ export default function FollowUpDrawerForm({
                 fontSize={"11.5px"}
                 iconSize={"15px"}
                 disabled={
+                  !communicationStatus ||
                   contactMode == 6 ||
-                  followupType == null ||
-                  followupType === "" ||
-                  followupType == 2
+                  (communicationStatus == 1 && leadTemperature == 6)
                 }
               />
             </Col>
@@ -1311,37 +1377,16 @@ export default function FollowUpDrawerForm({
                 fontWeight: "500",
                 fontSize: "12px",
                 color: "#475569",
-                marginBottom: "2px",
               }}
             >
               Interest Rating
             </p>
             <Rate
-              style={{ fontSize: "18px" }}
+              style={{ fontSize: "18px", marginTop: "4px" }}
               value={interestRate}
               onChange={setInterestRate}
               disabled={contactMode == 6 || followupType == 2}
             />
-          </Col>
-          <Col
-            span={12}
-            style={{ display: "flex", justifyContent: "flex-end" }}
-          >
-            <Checkbox
-              checked={addTodayFollowup}
-              onChange={(e) => setAddTodayFollowup(e.target.checked)}
-              disabled={contactMode == 6}
-            >
-              <span
-                style={{
-                  fontSize: "12px",
-                  color: "#475569",
-                  fontWeight: 500,
-                }}
-              >
-                Add to today's follow-up list
-              </span>
-            </Checkbox>
           </Col>
         </Row>
 

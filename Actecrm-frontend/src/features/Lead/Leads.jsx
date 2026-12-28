@@ -22,7 +22,12 @@ import {
   selectValidator,
 } from "../Common/Validation";
 import { PiShareFatBold } from "react-icons/pi";
-import { FaRegEye, FaRegAddressCard, FaRegSnowflake } from "react-icons/fa";
+import {
+  FaRegEye,
+  FaRegAddressCard,
+  FaRegSnowflake,
+  FaWhatsapp,
+} from "react-icons/fa";
 import CommonSelectField from "../Common/CommonSelectField";
 import CommonOutlinedInput from "../Common/CommonOutlinedInput";
 import RegionBranchSummaryCard from "../Common/RegionBranchSummaryCard";
@@ -31,12 +36,32 @@ import {
   DownloadOutlined,
   RedoOutlined,
 } from "@ant-design/icons";
-import { MdFormatListNumbered, MdOutlineDateRange } from "react-icons/md";
+import {
+  MdFormatListNumbered,
+  MdOutlineDateRange,
+  MdOutlineSpeed,
+} from "react-icons/md";
 import { RxUpdate } from "react-icons/rx";
 import CommonTable from "../Common/CommonTable";
 import { CiSearch } from "react-icons/ci";
 import { IoIosClose } from "react-icons/io";
-import { FiFilter, FiSun, FiHelpCircle } from "react-icons/fi";
+import {
+  FiFilter,
+  FiSun,
+  FiHelpCircle,
+  FiPhoneCall,
+  FiUserCheck,
+  FiPhoneIncoming,
+  FiPower,
+  FiPhoneMissed,
+  FiPhoneForwarded,
+  FiAlertTriangle,
+  FiTrash2,
+  FiZap,
+  FiAward,
+  FiCalendar,
+  FiMinusCircle,
+} from "react-icons/fi";
 import { HiOutlineFire } from "react-icons/hi";
 import { AiOutlineEdit } from "react-icons/ai";
 import ViewLeadDetails from "./ViewLeadDetails";
@@ -101,6 +126,9 @@ export default function Leads({
   const [validLeadActions, setValidLeadActions] = useState({});
   const [eligibleLeadActions, setEligibleLeadActions] = useState({});
   const [followupLeadActions, setFollowupLeadActions] = useState({});
+  const [communicationActions, setCommunicationActions] = useState({});
+  const [notCommunicationActions, setNotCommunicationActions] = useState({});
+  const [leadTempCounts, setLeadTempCounts] = useState({});
   const [leadActionFilter, setLeadActionFilter] = useState("super_hot");
   const [leadBucketName, setLeadBucketName] = useState("All");
   const leadBucketNameRef = useRef(leadBucketName);
@@ -109,10 +137,13 @@ export default function Leads({
   }, [leadBucketName]);
   const [leadStatusId, setLeadStatusId] = useState(null);
   const [leadData, setLeadData] = useState([]);
+  const [avgLeadScore, setAvgLeadScore] = useState(null);
+  const [avgSpeedToLeadSeconds, setAvgSpeedToLeadSeconds] = useState(null);
 
   const filterValuesFromRedux = useSelector((state) => state.leadfiltervalues);
   const [searchValue, setSearchValue] = useState("");
   const [selectedDates, setSelectedDates] = useState([]);
+  const [openLeadsDatePreset, setOpenLeadsDatePreset] = useState("last_3_days");
   const [selectedRows, setSelectedRows] = useState([]);
   const [selectedRowKeys, setSelectedRowKeys] = useState([]);
   const [isShowEdit, setIsShowEdit] = useState(true);
@@ -318,13 +349,88 @@ export default function Leads({
     "Not Interested": {
       color: "#991b1b",
       bg: "#991b1b13",
-      icon: null,
+      icon: <FiMinusCircle size={12} />,
     },
     Dormant: {
-      color: "#6b7280",
-      bg: "#6b72801a",
-      icon: null,
+      color: "#dc2626",
+      bg: "#fef2f2",
+      icon: <FiTrash2 size={12} />,
     },
+    Junk: {
+      color: "#dc2626",
+      bg: "#fef2f2",
+      icon: <FiTrash2 size={12} />,
+    },
+  };
+
+  const formatSpeedToLead = (seconds) => {
+    if (
+      seconds === null ||
+      seconds === undefined ||
+      Number.isNaN(Number(seconds))
+    ) {
+      return "-";
+    }
+    const s = Math.max(0, Math.round(Number(seconds)));
+    if (s < 60) return `${s}s`;
+    if (s < 3600) {
+      const m = Math.floor(s / 60);
+      const remS = s % 60;
+      return `${m}m ${remS}s`;
+    }
+    if (s < 86400) {
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      return `${h}h ${m}m`;
+    }
+    const d = Math.floor(s / 86400);
+    const h = Math.floor((s % 86400) / 3600);
+    return `${d}d ${h}h`;
+  };
+
+  const getLeadScoreTheme = (score) => {
+    if (score >= 61) {
+      return { bg: "#dcfce7", color: "#15803d", border: "#86efac" };
+    }
+    // if (score >= 50) {
+    //   return { bg: "#dbeafe", color: "#1d4ed8", border: "#93c5fd" };
+    // }
+    if (score >= 31) {
+      return { bg: "#fef3c7", color: "#b45309", border: "#fcd34d" };
+    }
+    return { bg: "#fee2e2", color: "#b91c1c", border: "#fca5a5" };
+  };
+
+  const renderLeadTempHeader = () => {
+    const hasAvg =
+      avgLeadScore !== null &&
+      avgLeadScore !== undefined &&
+      !Number.isNaN(Number(avgLeadScore));
+    const avgValue = hasAvg ? Math.round(Number(avgLeadScore)) : 0;
+    const avgTheme = getLeadScoreTheme(avgValue);
+
+    return (
+      <div className="lead_temp_header">
+        <span>Lead Temp.</span>
+        {hasAvg && (
+          <Tooltip
+            title={`Overall Average Lead Score: ${avgValue} / 100`}
+            placement="top"
+          >
+            <span
+              className="lead_temp_avg_badge"
+              style={{ "--ls-color": avgTheme.color }}
+            >
+              <span className="lead_score_icon">
+                <MdOutlineSpeed size={12} />
+              </span>
+              <span className="lead_score_label">Avg LS</span>
+              <span className="lead_score_value">{avgValue}</span>
+            </span>
+          </Tooltip>
+        )}
+      </div>
+    );
   };
 
   const renderLeadTempCell = (text, record) => {
@@ -333,19 +439,28 @@ export default function Leads({
       bg: "#f1f5f9",
       icon: null,
     };
+    const hasScore =
+      record?.lead_score !== null &&
+      record?.lead_score !== undefined &&
+      record?.lead_score !== "";
+    const score = Number(record?.lead_score ?? 0);
+    const scoreTheme = getLeadScoreTheme(score);
 
     return (
       <div
         style={{
           display: "flex",
-          justifyContent: "center",
+          justifyContent: "space-between",
           alignItems: "center",
-          gap: "6px",
+          gap: "8px",
           width: "100%",
+          flexWrap: "nowrap",
         }}
       >
         {text ? (
-          <>
+          <div
+            style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
+          >
             <div
               className="leadfollwup_table_status_container"
               style={{
@@ -357,7 +472,7 @@ export default function Leads({
               }}
             >
               {theme.icon}
-              <span>{text}</span>
+              <span>{text === "Dormant" ? "Junk" : text}</span>
             </div>
             {(text === "Dormant" || text === "Not Interested") &&
               leadBucketNameRef.current !== "Open Leads" && (
@@ -372,9 +487,23 @@ export default function Leads({
                   />
                 </Tooltip>
               )}
-          </>
+          </div>
         ) : (
           "-"
+        )}
+        {hasScore && (
+          <Tooltip title={`Lead Score: ${score} / 100`} placement="top">
+            <span
+              className="lead_score_badge"
+              style={{ "--ls-color": scoreTheme.color }}
+            >
+              <span className="lead_score_icon">
+                <MdOutlineSpeed size={12} />
+              </span>
+              <span className="lead_score_label">LS</span>
+              <span className="lead_score_value">{score}</span>
+            </span>
+          </Tooltip>
         )}
       </div>
     );
@@ -403,42 +532,8 @@ export default function Leads({
     );
   };
 
-  const renderCandidateNameCell = (text, record) => {
-    const hasScore =
-      record?.lead_score !== null &&
-      record?.lead_score !== undefined &&
-      record?.lead_score !== "";
-    const score = Number(record?.lead_score ?? 0);
-    const scoreTheme =
-      score >= 80
-        ? { bg: "#dcfce7", color: "#15803d", border: "#86efac" }
-        : score >= 50
-          ? { bg: "#dbeafe", color: "#1d4ed8", border: "#93c5fd" }
-          : score >= 20
-            ? { bg: "#fef3c7", color: "#b45309", border: "#fcd34d" }
-            : { bg: "#fee2e2", color: "#b91c1c", border: "#fca5a5" };
-
-    return (
-      <div className="lead_candidate_cell">
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <EllipsisTooltip text={text} />
-        </div>
-        {hasScore && (
-          <Tooltip title={`Lead Score: ${score} / 100`} placement="top">
-            <span
-              className="lead_score_badge"
-              style={{
-                background: scoreTheme.bg,
-                color: scoreTheme.color,
-                border: `1px solid ${scoreTheme.border}`,
-              }}
-            >
-              {score}
-            </span>
-          </Tooltip>
-        )}
-      </div>
-    );
+  const renderCandidateNameCell = (text) => {
+    return <EllipsisTooltip text={text} />;
   };
 
   const nonChangeColumns = [
@@ -654,7 +749,7 @@ export default function Leads({
             key: "lead_status",
             dataIndex: "lead_status",
             fixed: "right",
-            width: 160,
+            width: 210,
             align: "center",
             sorter: (a, b) =>
               (a.lead_status || "").localeCompare(b.lead_status || ""),
@@ -943,6 +1038,9 @@ export default function Leads({
         selectedUserIdRef.current = initialSelectedUsers;
         prevSelectedUserIdRef.current = JSON.stringify(initialSelectedUsers);
         setLeadBucketName(targetBucket === "all" ? "All" : targetBucket);
+        if (targetBucket === "Open Leads") {
+          setOpenLeadsDatePreset("today");
+        }
 
         const initialActionFilter =
           targetBucket === "Followup Leads"
@@ -1007,6 +1105,17 @@ export default function Leads({
         const targetBucket = bucketMapping[activePage];
 
         setLeadBucketName(targetBucket === "all" ? "All" : targetBucket);
+        const openLeadsDefaultDates =
+          targetBucket === "Open Leads"
+            ? [
+                moment().subtract(2, "days").format("YYYY-MM-DD"),
+                moment().format("YYYY-MM-DD"),
+              ]
+            : null;
+        if (targetBucket === "Open Leads") {
+          setOpenLeadsDatePreset("last_3_days");
+          setSelectedDates(openLeadsDefaultDates);
+        }
         setLeadActionFilter(
           targetBucket === "Followup Leads"
             ? "all"
@@ -1017,12 +1126,24 @@ export default function Leads({
         dispatch(
           storeLeadFilterValues({
             bucket: targetBucket == "all" ? "" : targetBucket,
+            ...(openLeadsDefaultDates
+              ? {
+                  start_date: openLeadsDefaultDates[0],
+                  end_date: openLeadsDefaultDates[1],
+                }
+              : {}),
             pageNumber: 1,
             pageLimit: pagination.limit,
           }),
         );
         fetchAllLeadsData({
           bucket: targetBucket === "all" ? "" : targetBucket,
+          ...(openLeadsDefaultDates
+            ? {
+                startDate: openLeadsDefaultDates[0],
+                endDate: openLeadsDefaultDates[1],
+              }
+            : {}),
           pageNumber: 1,
           actionOverride:
             targetBucket === "Followup Leads"
@@ -1288,7 +1409,7 @@ export default function Leads({
                     title: "Lead Temp.",
                     key: "lead_status",
                     dataIndex: "lead_status",
-                    width: 160,
+                    width: 210,
                     align: "center",
                     sorter: (a, b) =>
                       (a.lead_status || "").localeCompare(b.lead_status || ""),
@@ -1750,6 +1871,34 @@ export default function Leads({
                 ? "Not Communicated"
                 : "Data Correct But No Response",
         }),
+      ...(bucket === "Communication" &&
+        ["phone", "whatsapp", "direct"].includes(currentAction) && {
+          lead_action:
+            currentAction === "phone"
+              ? "Phone"
+              : currentAction === "whatsapp"
+                ? "WhatsApp"
+                : "Direct",
+        }),
+      ...(bucket === "Not Communication" &&
+        [
+          "ringing",
+          "switched_off",
+          "busy",
+          "call_back",
+          "data_incorrect",
+        ].includes(currentAction) && {
+          lead_action:
+            currentAction === "ringing"
+              ? "Ringing"
+              : currentAction === "switched_off"
+                ? "Switched Off"
+                : currentAction === "busy"
+                  ? "Busy"
+                  : currentAction === "call_back"
+                    ? "Call Back"
+                    : "Data Incorrect",
+        }),
       page: pageNumber,
       limit: limit,
       ...(finalSortField && { sort_by: finalSortField }),
@@ -1763,6 +1912,10 @@ export default function Leads({
 
       const paginations = response?.data?.data?.pagination;
       const apiData = response?.data?.data?.data || [];
+      setAvgLeadScore(response?.data?.data?.avg_lead_score ?? null);
+      setAvgSpeedToLeadSeconds(
+        response?.data?.data?.avg_speed_to_lead_seconds ?? null,
+      );
       const bucket_counts = response?.data?.data?.bucket_counts || {};
       setRegionAndBranchWiseCounts(response?.data?.data?.branch_counts || []);
       const interested_actions =
@@ -1778,6 +1931,13 @@ export default function Leads({
       setValidLeadActions(valid_actions);
       setEligibleLeadActions(eligible_actions);
       setFollowupLeadActions(followup_actions);
+      setCommunicationActions(
+        response?.data?.data?.communication_actions || {},
+      );
+      setNotCommunicationActions(
+        response?.data?.data?.not_communication_actions || {},
+      );
+      setLeadTempCounts(response?.data?.data?.lead_temp_counts || {});
 
       if (setBucketCounts) {
         setBucketCounts({
@@ -1788,6 +1948,8 @@ export default function Leads({
           followup_leads: bucket_counts["followup_leads"] || 0,
           joinings: bucket_counts["joinings"] || 0,
           open_leads: bucket_counts["open_leads"] || 0,
+          communication: bucket_counts["communication"] || 0,
+          not_communication: bucket_counts["not_communication"] || 0,
         });
       }
 
@@ -1846,6 +2008,34 @@ export default function Leads({
 
       setLeadData(updatedData);
       setPagination({
+        ...(bucket === "Communication" &&
+          ["phone", "whatsapp", "direct"].includes(currentAction) && {
+            lead_action:
+              currentAction === "phone"
+                ? "Phone"
+                : currentAction === "whatsapp"
+                  ? "WhatsApp"
+                  : "Direct",
+          }),
+        ...(bucket === "Not Communication" &&
+          [
+            "ringing",
+            "switched_off",
+            "busy",
+            "call_back",
+            "data_incorrect",
+          ].includes(currentAction) && {
+            lead_action:
+              currentAction === "ringing"
+                ? "Ringing"
+                : currentAction === "switched_off"
+                  ? "Switched Off"
+                  : currentAction === "busy"
+                    ? "Busy"
+                    : currentAction === "call_back"
+                      ? "Call Back"
+                      : "Data Incorrect",
+          }),
         page: pageNumber,
         limit: limit,
         total: paginations.total,
@@ -2451,6 +2641,12 @@ export default function Leads({
       ...(leadSourceFilterId && { lead_type: leadSourceFilterId }),
       ...(leadSubSourceFilterId && { sub_source_id: leadSubSourceFilterId }),
       ...(selectedOrigin && { domain: selectedOrigin }),
+      ...(leadBucketName &&
+        leadBucketName !== "All" && { bucket: leadBucketName }),
+      ...(leadActionFilter &&
+        leadActionFilter !== "all" && {
+          lead_action: leadActionFilter.replace(/_/g, " "),
+        }),
     };
     try {
       const response = await getLeads(payload);
@@ -2552,30 +2748,6 @@ export default function Leads({
                 />
               </div>
             </Col>
-            {isLargeScreen && (
-              <Col
-                flex={isVeryLargeScreen ? "0 1 220px" : "0 1 190px"}
-                style={{ minWidth: "140px" }}
-              >
-                <CommonSelectField
-                  width="100%"
-                  height="33px"
-                  label="Lead Temp."
-                  labelMarginTop="0px"
-                  labelFontSize="11px"
-                  options={LEAD_TEMP_OPTIONS}
-                  onChange={(e) => {
-                    setLeadStatusId(e.target.value);
-                    fetchAllLeadsData({
-                      leadStatusId: e.target.value,
-                      pageNumber: 1,
-                    });
-                  }}
-                  value={leadStatusId}
-                  disableClearable={false}
-                />
-              </Col>
-            )}
             {permissions.includes("User-Wise Filtering") && (
               <>
                 {leadBucketName != "Open Leads" && (
@@ -2829,37 +3001,204 @@ export default function Leads({
               </>
             )}
 
-            <Col flex={isLargeScreen ? "0 1 270px" : "0 1 250px"}>
-              <CommonMuiCustomDatePicker
-                label={
-                  leadBucketName === "Followup Leads"
-                    ? "Filter by Nxt Followup Date"
-                    : "Filter by Created Date"
-                }
-                width="100%"
-                dateFontSize={"12.5px"}
-                value={selectedDates}
-                onDateChange={(dates) => {
-                  setSelectedDates(dates);
-                  dispatch(
-                    storeLeadFilterValues({
-                      start_date: dates[0],
-                      end_date: dates[1],
+            {leadBucketName === "Open Leads" ? (
+              <Col flex="none">
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    gap: "6px",
+                  }}
+                >
+                  {[
+                    {
+                      key: "last_3_days",
+                      label: "Last 3 Days",
+                      getDates: () => [
+                        moment().subtract(2, "days").format("YYYY-MM-DD"),
+                        moment().format("YYYY-MM-DD"),
+                      ],
+                    },
+                    {
+                      key: "last_7_days",
+                      label: "Last 7 Days",
+                      getDates: () => [
+                        moment().subtract(6, "days").format("YYYY-MM-DD"),
+                        moment().format("YYYY-MM-DD"),
+                      ],
+                    },
+                    {
+                      key: "last_15_days",
+                      label: "Last 15 Days",
+                      getDates: () => [
+                        moment().subtract(14, "days").format("YYYY-MM-DD"),
+                        moment().format("YYYY-MM-DD"),
+                      ],
+                    },
+                    {
+                      key: "this_month",
+                      label: "This Month",
+                      getDates: () => {
+                        const now = moment();
+                        const start =
+                          now.date() >= 26
+                            ? now.clone().date(26)
+                            : now.clone().subtract(1, "month").date(26);
+                        const end = start.clone().add(1, "month").date(25);
+                        return [
+                          start.format("YYYY-MM-DD"),
+                          end.format("YYYY-MM-DD"),
+                        ];
+                      },
+                    },
+                    {
+                      key: "last_3_months",
+                      label: "Last 3 Months",
+                      getDates: () => [
+                        moment().subtract(90, "days").format("YYYY-MM-DD"),
+                        moment().format("YYYY-MM-DD"),
+                      ],
+                    },
+                    {
+                      key: "last_6_months",
+                      label: "Last 6 Months",
+                      getDates: () => [
+                        moment().subtract(6, "months").format("YYYY-MM-DD"),
+                        moment().format("YYYY-MM-DD"),
+                      ],
+                    },
+                  ].map((preset) => {
+                    const active = openLeadsDatePreset === preset.key;
+                    const [startDate, endDate] = preset.getDates();
+                    return (
+                      <Tooltip
+                        key={preset.key}
+                        color="#ffffff"
+                        placement="top"
+                        overlayInnerStyle={{
+                          color: "#1e293b",
+                          border: "1px solid #e2e8f0",
+                          borderRadius: "8px",
+                          padding: "6px 10px",
+                          boxShadow: "0 4px 12px rgba(15, 23, 42, 0.1)",
+                        }}
+                        title={
+                          <div
+                            style={{
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: "4px",
+                              fontSize: "11.5px",
+                              color: "#1e293b",
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "6px",
+                              }}
+                            >
+                              <FiCalendar size={12} color="#5b69ca" />
+                              <span
+                                style={{ color: "#64748b", fontWeight: 500 }}
+                              >
+                                Start:
+                              </span>
+                              <span style={{ fontWeight: 600 }}>
+                                {moment(startDate).format("DD/MM/YYYY")}
+                              </span>
+                            </div>
+                            <div
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "6px",
+                              }}
+                            >
+                              <FiCalendar size={12} color="#0d9488" />
+                              <span
+                                style={{ color: "#64748b", fontWeight: 500 }}
+                              >
+                                End:
+                              </span>
+                              <span style={{ fontWeight: 600 }}>
+                                {moment(endDate).format("DD/MM/YYYY")}
+                              </span>
+                            </div>
+                          </div>
+                        }
+                      >
+                        <button
+                          type="button"
+                          className={`adm_filter_pill ${active ? "active" : ""}`}
+                          style={{
+                            "--pill-color": "#5b69ca",
+                            padding: "5px 11px",
+                            fontSize: "11.5px",
+                          }}
+                          onClick={() => {
+                            if (active) return;
+                            setOpenLeadsDatePreset(preset.key);
+                            setSelectedDates([startDate, endDate]);
+                            dispatch(
+                              storeLeadFilterValues({
+                                start_date: startDate,
+                                end_date: endDate,
+                                pageNumber: 1,
+                                pageLimit: pagination.limit,
+                              }),
+                            );
+                            setPagination((prev) => ({ ...prev, page: 1 }));
+                            fetchAllLeadsData({
+                              startDate,
+                              endDate,
+                              pageNumber: 1,
+                            });
+                          }}
+                        >
+                          <FiCalendar size={12} />
+                          <span>{preset.label}</span>
+                        </button>
+                      </Tooltip>
+                    );
+                  })}
+                </div>
+              </Col>
+            ) : (
+              <Col flex={isLargeScreen ? "0 1 270px" : "0 1 250px"}>
+                <CommonMuiCustomDatePicker
+                  label={
+                    leadBucketName === "Followup Leads"
+                      ? "Filter by Nxt Followup Date"
+                      : "Filter by Created Date"
+                  }
+                  width="100%"
+                  dateFontSize={"12.5px"}
+                  value={selectedDates}
+                  onDateChange={(dates) => {
+                    setSelectedDates(dates);
+                    dispatch(
+                      storeLeadFilterValues({
+                        start_date: dates[0],
+                        end_date: dates[1],
+                        pageNumber: 1,
+                        pageLimit: pagination.limit,
+                      }),
+                    );
+                    setPagination({
+                      page: 1,
+                    });
+                    fetchAllLeadsData({
+                      startDate: dates[0],
+                      endDate: dates[1],
                       pageNumber: 1,
-                      pageLimit: pagination.limit,
-                    }),
-                  );
-                  setPagination({
-                    page: 1,
-                  });
-                  fetchAllLeadsData({
-                    startDate: dates[0],
-                    endDate: dates[1],
-                    pageNumber: 1,
-                  });
-                }}
-              />
-            </Col>
+                    });
+                  }}
+                />
+              </Col>
+            )}
             <Col flex="none">
               <Popover
                 placement="bottomLeft"
@@ -3043,27 +3382,6 @@ export default function Leads({
                           />
                         </div>
                       )}
-                      {!isLargeScreen && (
-                        <div style={{ width: "100%" }}>
-                          <CommonSelectField
-                            width="100%"
-                            height="35px"
-                            label="Lead Temp."
-                            labelMarginTop="0px"
-                            labelFontSize="12px"
-                            options={LEAD_TEMP_OPTIONS}
-                            onChange={(e) => {
-                              setLeadStatusId(e.target.value);
-                              fetchAllLeadsData({
-                                leadStatusId: e.target.value,
-                                pageNumber: 1,
-                              });
-                            }}
-                            value={leadStatusId}
-                            disableClearable={false}
-                          />
-                        </div>
-                      )}
                       {/* <div style={{ width: "100%" }}>
                         <CommonSelectField
                           width="100%"
@@ -3224,263 +3542,323 @@ export default function Leads({
         </Col>
       </Row>
 
-      {["All", "Valid Leads", "Eligible Leads", "Interested Leads"].includes(
+      {["All", "Communication", "Not Communication"].includes(
         leadBucketName,
       ) && (
         <div className="leads_stage_card">
-          {/* Main Lead Stage Buckets: All, Valid Leads, Eligible Leads, Interested Leads */}
+          {/* Main Buckets: All, Communication, Not Communication */}
           <div className="leads_stage_tabs_row">
-            <div
-              className={
-                leadBucketName === "All"
-                  ? "allleads_tab_activebutton"
-                  : "allleads_tab_inactivebutton"
-              }
-              onClick={() =>
-                onSelectLeadBucket && onSelectLeadBucket("all_leads")
-              }
-            >
-              <p style={{ margin: 0 }}>{`All (${bucketCounts?.all ?? 0})`}</p>
+            <div className="leads_stage_tabs_left">
+              <button
+                type="button"
+                className={`adm_filter_pill ${leadBucketName === "All" ? "active" : ""}`}
+                style={{ "--pill-color": "#0959d9" }}
+                onClick={() => {
+                  if (leadBucketName === "All" && leadActionFilter === "all")
+                    return;
+                  setLeadBucketName("All");
+                  setLeadActionFilter("all");
+                  dispatch(
+                    storeLeadFilterValues({
+                      bucket: "",
+                      pageNumber: 1,
+                      pageLimit: pagination.limit,
+                    }),
+                  );
+                  fetchAllLeadsData({
+                    bucket: "",
+                    pageNumber: 1,
+                    actionOverride: "all",
+                  });
+                }}
+              >
+                <span>{`All (${bucketCounts?.all ?? 0})`}</span>
+              </button>
+
+              <button
+                type="button"
+                className={`adm_filter_pill ${leadBucketName === "Communication" ? "active" : ""}`}
+                style={{ "--pill-color": "#059669" }}
+                onClick={() => {
+                  const isAlreadyActive = leadBucketName === "Communication";
+                  const nextBucket = isAlreadyActive ? "All" : "Communication";
+                  setLeadBucketName(nextBucket);
+                  setLeadActionFilter("all");
+                  dispatch(
+                    storeLeadFilterValues({
+                      bucket: nextBucket === "All" ? "" : nextBucket,
+                      pageNumber: 1,
+                      pageLimit: pagination.limit,
+                    }),
+                  );
+                  fetchAllLeadsData({
+                    bucket: nextBucket === "All" ? "" : nextBucket,
+                    pageNumber: 1,
+                    actionOverride: "all",
+                  });
+                }}
+              >
+                <FiPhoneCall size={13} />
+                <span>{`Communication (${bucketCounts?.communication ?? 0})`}</span>
+              </button>
+
+              <button
+                type="button"
+                className={`adm_filter_pill ${leadBucketName === "Not Communication" ? "active" : ""}`}
+                style={{ "--pill-color": "#ea580c" }}
+                onClick={() => {
+                  const isAlreadyActive =
+                    leadBucketName === "Not Communication";
+                  const nextBucket = isAlreadyActive
+                    ? "All"
+                    : "Not Communication";
+                  setLeadBucketName(nextBucket);
+                  setLeadActionFilter("all");
+                  dispatch(
+                    storeLeadFilterValues({
+                      bucket: nextBucket === "All" ? "" : nextBucket,
+                      pageNumber: 1,
+                      pageLimit: pagination.limit,
+                    }),
+                  );
+                  fetchAllLeadsData({
+                    bucket: nextBucket === "All" ? "" : nextBucket,
+                    pageNumber: 1,
+                    actionOverride: "all",
+                  });
+                }}
+              >
+                <FiPhoneMissed size={13} />
+                <span>{`Not Communication (${bucketCounts?.not_communication ?? 0})`}</span>
+              </button>
             </div>
 
-            <div
-              className={
-                leadBucketName === "Valid Leads"
-                  ? "validleads_tab_activebutton"
-                  : "validleads_tab_inactivebutton"
-              }
-              onClick={() =>
-                onSelectLeadBucket && onSelectLeadBucket("valid_leads")
-              }
-            >
-              <p
-                style={{ margin: 0 }}
-              >{`Valid Leads (${bucketCounts?.valid_leads ?? 0})`}</p>
-            </div>
-
-            <div
-              className={
-                leadBucketName === "Eligible Leads"
-                  ? "eligibleleads_tab_activebutton"
-                  : "eligibleleads_tab_inactivebutton"
-              }
-              onClick={() =>
-                onSelectLeadBucket && onSelectLeadBucket("eligible_leads")
-              }
-            >
-              <p
-                style={{ margin: 0 }}
-              >{`Eligible Leads (${bucketCounts?.eligible_leads ?? 0})`}</p>
-            </div>
-
-            <div
-              className={
-                leadBucketName === "Interested Leads"
-                  ? "interestedleads_tab_activebutton"
-                  : "interestedleads_tab_inactivebutton"
-              }
-              onClick={() =>
-                onSelectLeadBucket && onSelectLeadBucket("interested_leads")
-              }
-            >
-              <p
-                style={{ margin: 0 }}
-              >{`Interested Leads (${bucketCounts?.interested_leads ?? 0})`}</p>
+            <div className="adm_summary_right">
+              <div className="avg_speed_to_lead_pill">
+                <span className="avg_speed_to_lead_icon">
+                  <FiZap size={11} />
+                </span>
+                <span className="avg_speed_to_lead_label">
+                  Avg. speed-to-lead
+                </span>
+                <span className="avg_speed_to_lead_value">
+                  {formatSpeedToLead(avgSpeedToLeadSeconds)}
+                </span>
+              </div>
+              {(leadBucketName !== "All" ||
+                (leadActionFilter && leadActionFilter !== "all") ||
+                Boolean(leadStatusId)) && (
+                <button
+                  type="button"
+                  className="adm_summary_clear_btn"
+                  onClick={() => {
+                    setLeadBucketName("All");
+                    setLeadActionFilter("all");
+                    setLeadStatusId(null);
+                    dispatch(
+                      storeLeadFilterValues({
+                        bucket: "",
+                        lead_status_id: null,
+                        pageNumber: 1,
+                        pageLimit: pagination.limit,
+                      }),
+                    );
+                    fetchAllLeadsData({
+                      bucket: "",
+                      actionOverride: "all",
+                      leadStatusId: null,
+                      pageNumber: 1,
+                    });
+                  }}
+                >
+                  Clear filter
+                </button>
+              )}
+              <span className="adm_summary_hint">Click any pill to filter</span>
             </div>
           </div>
 
-          {/* Sub-Buckets for Valid Leads */}
-          {leadBucketName === "Valid Leads" &&
-            Object.keys(validLeadActions).length > 0 && (
-              <div className="leads_stage_sub_row">
-                {Object.keys(validLeadActions)
-                  .filter((k) => k !== "all")
-                  .map((key) => {
-                    const count = validLeadActions[key];
-                    const displayName =
-                      key === "validated"
-                        ? "Validated"
-                        : key === "need_screening"
-                          ? "Need Screening"
-                          : key === "junk"
-                            ? "Junk"
-                            : key;
-                    const isActive = leadActionFilter === key;
-                    const validColorMap = {
-                      validated: "#16a34a",
-                      junk: "#dc2626",
-                      need_screening: "#eab308",
-                    };
-                    const baseColor = validColorMap[key] || "#3b82f6";
+          {/* Sub-Buckets for Communication */}
+          {leadBucketName === "Communication" && (
+            <div className="leads_stage_sub_row">
+              {[
+                {
+                  key: "phone",
+                  label: "Phone",
+                  icon: <FiPhoneCall size={13} />,
+                  color: "#2563eb",
+                  count: communicationActions?.phone ?? 0,
+                },
+                {
+                  key: "whatsapp",
+                  label: "WhatsApp",
+                  icon: <FaWhatsapp size={14} />,
+                  color: "#16a34a",
+                  count: communicationActions?.whatsapp ?? 0,
+                },
+                {
+                  key: "direct",
+                  label: "Direct",
+                  icon: <FiUserCheck size={13} />,
+                  color: "#7c3aed",
+                  count: communicationActions?.direct ?? 0,
+                },
+              ].map((sub) => {
+                const isActive = leadActionFilter === sub.key;
+                return (
+                  <button
+                    key={sub.key}
+                    type="button"
+                    className={`adm_filter_pill ${isActive ? "active" : ""}`}
+                    style={{ "--pill-color": sub.color }}
+                    onClick={() => {
+                      const nextAction = isActive ? "all" : sub.key;
+                      setLeadActionFilter(nextAction);
+                      dispatch(
+                        storeLeadFilterValues({
+                          pageNumber: 1,
+                          pageLimit: pagination.limit,
+                        }),
+                      );
+                      fetchAllLeadsData({
+                        bucket: "Communication",
+                        pageNumber: 1,
+                        actionOverride: nextAction,
+                      });
+                    }}
+                  >
+                    {sub.icon}
+                    <span>{`${sub.label} (${sub.count})`}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
-                    return (
-                      <div
-                        key={key}
-                        onClick={() => {
-                          if (leadActionFilter === key) return;
-                          setLeadActionFilter(key);
-                          dispatch(
-                            storeLeadFilterValues({
-                              pageNumber: 1,
-                              pageLimit: pagination.limit,
-                            }),
-                          );
-                          fetchAllLeadsData({
-                            bucket: "Valid Leads",
-                            pageNumber: 1,
-                            actionOverride: key,
-                          });
-                        }}
-                        className={`leadmanager_bucket ${isActive ? "active" : ""}`}
-                        style={{
-                          border: `1px solid ${isActive ? baseColor : baseColor + "66"}`,
-                          backgroundColor: isActive
-                            ? baseColor
-                            : baseColor + "15",
-                          color: isActive ? "#fff" : baseColor,
-                          minWidth: "max-content",
-                        }}
-                      >
-                        {displayName} {`( ${count} )`}
-                      </div>
+          {/* Sub-Buckets for Not Communication */}
+          {leadBucketName === "Not Communication" && (
+            <div className="leads_stage_sub_row">
+              {[
+                {
+                  key: "ringing",
+                  label: "RNR/Ringing",
+                  icon: <FiPhoneIncoming size={13} />,
+                  color: "#d97706",
+                  count: notCommunicationActions?.ringing ?? 0,
+                },
+                {
+                  key: "switched_off",
+                  label: "Switched Off",
+                  icon: <FiPower size={13} />,
+                  color: "#64748b",
+                  count: notCommunicationActions?.switched_off ?? 0,
+                },
+                {
+                  key: "busy",
+                  label: "Busy",
+                  icon: <FiPhoneMissed size={13} />,
+                  color: "#ea580c",
+                  count: notCommunicationActions?.busy ?? 0,
+                },
+                {
+                  key: "call_back",
+                  label: "Call Back",
+                  icon: <FiPhoneForwarded size={13} />,
+                  color: "#0284c7",
+                  count: notCommunicationActions?.call_back ?? 0,
+                },
+                // {
+                //   key: "data_incorrect",
+                //   label: "Data Incorrect",
+                //   icon: <FiAlertTriangle size={13} />,
+                //   color: "#dc2626",
+                //   count: notCommunicationActions?.data_incorrect ?? 0,
+                // },
+              ].map((sub) => {
+                const isActive = leadActionFilter === sub.key;
+                return (
+                  <button
+                    key={sub.key}
+                    type="button"
+                    className={`adm_filter_pill ${isActive ? "active" : ""}`}
+                    style={{ "--pill-color": sub.color }}
+                    onClick={() => {
+                      const nextAction = isActive ? "all" : sub.key;
+                      setLeadActionFilter(nextAction);
+                      dispatch(
+                        storeLeadFilterValues({
+                          pageNumber: 1,
+                          pageLimit: pagination.limit,
+                        }),
+                      );
+                      fetchAllLeadsData({
+                        bucket: "Not Communication",
+                        pageNumber: 1,
+                        actionOverride: nextAction,
+                      });
+                    }}
+                  >
+                    {sub.icon}
+                    <span>{`${sub.label} (${sub.count})`}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Lead Temperature Buckets */}
+          <div className="leads_stage_sub_row leads_temp_bucket_row">
+            <span className="leads_stage_section_label">Lead Temp:</span>
+            {LEAD_TEMP_OPTIONS.map((opt) => {
+              const active = String(leadStatusId) === String(opt.id);
+              const count = leadTempCounts?.[opt.id] ?? 0;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`adm_filter_pill ${active ? "active" : ""}`}
+                  style={{ "--pill-color": opt.color || "#4f46e5" }}
+                  onClick={() => {
+                    const nextTempId = active ? null : opt.id;
+                    setLeadStatusId(nextTempId);
+                    dispatch(
+                      storeLeadFilterValues({
+                        lead_status_id: nextTempId,
+                        pageNumber: 1,
+                        pageLimit: pagination.limit,
+                      }),
                     );
-                  })}
-              </div>
-            )}
-
-          {/* Sub-Buckets for Eligible Leads */}
-          {leadBucketName === "Eligible Leads" &&
-            Object.keys(eligibleLeadActions).length > 0 && (
-              <div className="leads_stage_sub_row">
-                {Object.keys(eligibleLeadActions)
-                  .filter((k) => k !== "all")
-                  .map((key) => {
-                    const count = eligibleLeadActions[key];
-                    let displayName = key;
-                    if (key === "communicated") displayName = "Communicated";
-                    else if (key === "not_communicated")
-                      displayName = "Not Communicated";
-                    else if (
-                      key === "no_response" ||
-                      key === "data_correct_but_no_response"
-                    )
-                      displayName = "Data Correct But No Response";
-
-                    const isActive = leadActionFilter === key;
-                    const eligibleColorMap = {
-                      communicated: "#6366f1",
-                      not_communicated: "#f97316",
-                      no_response: "#64748b",
-                      data_correct_but_no_response: "#64748b",
-                    };
-                    const baseColor = eligibleColorMap[key] || "#3b82f6";
-
-                    return (
-                      <div
-                        key={key}
-                        onClick={() => {
-                          if (leadActionFilter === key) return;
-                          setLeadActionFilter(key);
-                          dispatch(
-                            storeLeadFilterValues({
-                              pageNumber: 1,
-                              pageLimit: pagination.limit,
-                            }),
-                          );
-                          fetchAllLeadsData({
-                            bucket: "Eligible Leads",
-                            pageNumber: 1,
-                            actionOverride: key,
-                          });
-                        }}
-                        className={`leadmanager_bucket ${isActive ? "active" : ""}`}
-                        style={{
-                          border: `1px solid ${isActive ? baseColor : baseColor + "66"}`,
-                          backgroundColor: isActive
-                            ? baseColor
-                            : baseColor + "15",
-                          color: isActive ? "#fff" : baseColor,
-                          minWidth: "max-content",
-                        }}
-                      >
-                        {displayName} {`( ${count} )`}
-                      </div>
-                    );
-                  })}
-              </div>
-            )}
-
-          {/* Sub-Buckets for Interested Leads */}
-          {leadBucketName === "Interested Leads" &&
-            Object.keys(interestedLeadActions).length > 0 && (
-              <div className="leads_stage_sub_row">
-                {(() => {
-                  const orderedKeys = [
-                    "super_hot",
-                    "hot",
-                    "warm",
-                    "cold",
-                    "only_enquiry",
-                    "dormant",
-                    "not_interested",
-                  ];
-
-                  const sortedKeys = Object.keys(interestedLeadActions)
-                    .filter((k) => k !== "all")
-                    .sort((a, b) => {
-                      let indexA = orderedKeys.indexOf(a);
-                      let indexB = orderedKeys.indexOf(b);
-                      if (indexA === -1) indexA = 999;
-                      if (indexB === -1) indexB = 999;
-                      return indexA - indexB;
+                    fetchAllLeadsData({
+                      bucket: leadBucketName === "All" ? "" : leadBucketName,
+                      actionOverride: leadActionFilter,
+                      leadStatusId: nextTempId,
+                      pageNumber: 1,
                     });
-
-                  return sortedKeys.map((key) => {
-                    const count = interestedLeadActions[key];
-                    const displayName =
-                      key === "all"
-                        ? "All"
-                        : key
-                            .split("_")
-                            .map(
-                              (word) =>
-                                word.charAt(0).toUpperCase() + word.slice(1),
-                            )
-                            .join(" ");
-                    const isActive = leadActionFilter === key;
-
-                    return (
-                      <div
-                        key={key}
-                        onClick={() => {
-                          if (leadActionFilter === key) return;
-                          setLeadActionFilter(key);
-                          dispatch(
-                            storeLeadFilterValues({
-                              pageNumber: 1,
-                              pageLimit: pagination.limit,
-                            }),
-                          );
-                          fetchAllLeadsData({
-                            bucket: "Interested Leads",
-                            pageNumber: 1,
-                            actionOverride: key,
-                          });
-                        }}
-                        className={`leadmanager_bucket ${key} ${isActive ? "active" : ""}`}
-                      >
-                        {displayName} {`( ${count} )`}
-                      </div>
-                    );
-                  });
-                })()}
-              </div>
-            )}
+                  }}
+                >
+                  {opt.icon && (
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        color: active ? "#ffffff" : opt.color || "#4f46e5",
+                      }}
+                    >
+                      {opt.icon}
+                    </span>
+                  )}
+                  <span>{`${opt.name} (${count})`}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
       {[
         "All",
+        "Communication",
+        "Not Communication",
         "Valid Leads",
         "Eligible Leads",
         "Interested Leads",
@@ -3650,6 +4028,12 @@ export default function Leads({
               return true;
             })
             .map((col) => {
+              if (col.key === "lead_status") {
+                return {
+                  ...col,
+                  title: renderLeadTempHeader(),
+                };
+              }
               if (col.key === "action") {
                 return {
                   ...col,
@@ -3814,6 +4198,8 @@ export default function Leads({
                 permissions.includes("Assign Lead") &&
                 [
                   "All",
+                  "Communication",
+                  "Not Communication",
                   "Valid Leads",
                   "Eligible Leads",
                   "Interested Leads",

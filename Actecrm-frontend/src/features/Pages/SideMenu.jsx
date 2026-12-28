@@ -8,6 +8,7 @@ import {
   MdOutlineCampaign,
   MdOutlineQuiz,
   MdOutlineInsights,
+  MdOutlineNotificationsActive,
 } from "react-icons/md";
 import { FaChalkboardTeacher, FaHandshake } from "react-icons/fa";
 import { FaRegHandshake } from "react-icons/fa";
@@ -19,7 +20,15 @@ import { TbReport } from "react-icons/tb";
 import { TbSchool } from "react-icons/tb";
 import { BiRupee } from "react-icons/bi";
 import { IoTicketOutline } from "react-icons/io5";
+import { FiUsers } from "react-icons/fi";
+import { FaIndianRupeeSign, FaMoneyBillWave } from "react-icons/fa6";
 import {
+  HiOutlineAcademicCap,
+  HiOutlineClipboardDocumentCheck,
+  HiOutlineServerStack,
+} from "react-icons/hi2";
+import {
+  getLiveLeadCountOnly,
   getRegions,
   getTableColumns,
   getUserDownline,
@@ -42,11 +51,17 @@ export default function SideMenu() {
   const permissions = useSelector((state) => state.userpermissions);
 
   const [selectedKey, setSelectedKey] = useState("");
+  const [liveLeadCount, setLiveLeadCount] = useState(0);
   const [sideMenuOptions, setSideMenuOptions] = useState({
     dashboard: {
       title: "Dashboard",
       icon: <MdOutlineInsights size={17} />,
       path: "dashboard",
+    },
+    liveLeads: {
+      title: "Live Leads",
+      icon: <MdOutlineNotificationsActive size={17} />,
+      path: "live-leads",
     },
     presales: {
       title: "My Lead",
@@ -107,6 +122,50 @@ export default function SideMenu() {
       title: "Reports",
       icon: <TbReport size={17} />,
       path: "reports",
+      children: [
+        {
+          title: "Pre-Sales Report",
+          path: "reports/pre-sales",
+          permission: "Pre-Sales Report",
+          icon: <FiUsers size={15} />,
+        },
+        {
+          title: "Admissions Report",
+          path: "reports/admissions",
+          permission: "Admission Report",
+          icon: <HiOutlineAcademicCap size={16} />,
+        },
+        {
+          title: "Post-Sales Report",
+          path: "reports/post-sales",
+          permission: "Post-Sales Report",
+          icon: <HiOutlineClipboardDocumentCheck size={16} />,
+        },
+        {
+          title: "Accounts Report",
+          path: "reports/accounts",
+          permission: "Accounts Report",
+          icon: <FaIndianRupeeSign size={14} />,
+        },
+        {
+          title: "Trainer Payments",
+          path: "reports/trainer-payments",
+          permission: "Trainer Payment Report",
+          icon: <FaMoneyBillWave size={15} />,
+        },
+        {
+          title: "Server Report",
+          path: "reports/server",
+          permission: "Server Report",
+          icon: <HiOutlineServerStack size={16} />,
+        },
+        {
+          title: "Tickets Report",
+          path: "reports/tickets",
+          permission: "Tickets Report",
+          icon: <IoTicketOutline size={15} />,
+        },
+      ],
     },
     tickets: {
       title: "Tickets",
@@ -136,6 +195,11 @@ export default function SideMenu() {
       icon: <MdOutlineInsights size={17} />,
       path: "dashboard",
     },
+    liveLeads: {
+      title: "Live Leads",
+      icon: <MdOutlineNotificationsActive size={17} />,
+      path: "live-leads",
+    },
     presales: {
       title: "My Lead",
       icon: <PiHandCoins size={17} />,
@@ -195,6 +259,50 @@ export default function SideMenu() {
       title: "Reports",
       icon: <TbReport size={17} />,
       path: "reports",
+      children: [
+        {
+          title: "Pre-Sales Report",
+          path: "reports/pre-sales",
+          permission: "Pre-Sales Report",
+          icon: <FiUsers size={15} />,
+        },
+        {
+          title: "Admissions Report",
+          path: "reports/admissions",
+          permission: "Admission Report",
+          icon: <HiOutlineAcademicCap size={16} />,
+        },
+        {
+          title: "Post-Sales Report",
+          path: "reports/post-sales",
+          permission: "Post-Sales Report",
+          icon: <HiOutlineClipboardDocumentCheck size={16} />,
+        },
+        {
+          title: "Accounts Report",
+          path: "reports/accounts",
+          permission: "Accounts Report",
+          icon: <FaIndianRupeeSign size={14} />,
+        },
+        {
+          title: "Trainer Payments",
+          path: "reports/trainer-payments",
+          permission: "Trainer Payment Report",
+          icon: <FaMoneyBillWave size={15} />,
+        },
+        {
+          title: "Server Report",
+          path: "reports/server",
+          permission: "Server Report",
+          icon: <HiOutlineServerStack size={16} />,
+        },
+        {
+          title: "Tickets Report",
+          path: "reports/tickets",
+          permission: "Tickets Report",
+          icon: <IoTicketOutline size={15} />,
+        },
+      ],
     },
     tickets: {
       title: "Tickets",
@@ -227,8 +335,11 @@ export default function SideMenu() {
 
     // Remove Trainers if permission is not present
     if (!permissions.includes("Lead Manager Page")) {
+      delete updatedMenu.liveLeads;
       delete updatedMenu.presales;
       delete updatedMenu.followups;
+    } else if (!permissions.includes("Add Lead Button")) {
+      delete updatedMenu.liveLeads;
     }
 
     if (!permissions.includes("Admissions Page")) {
@@ -261,6 +372,18 @@ export default function SideMenu() {
 
     if (!permissions.includes("Reports Page")) {
       delete updatedMenu.reports;
+    } else if (updatedMenu.reports?.children) {
+      const allowedReports = updatedMenu.reports.children.filter(
+        (c) => !c.permission || permissions.includes(c.permission),
+      );
+      if (allowedReports.length === 0) {
+        delete updatedMenu.reports;
+      } else {
+        updatedMenu.reports = {
+          ...updatedMenu.reports,
+          children: allowedReports,
+        };
+      }
     }
 
     if (!permissions.includes("Marketing Page")) {
@@ -285,7 +408,36 @@ export default function SideMenu() {
 
   useEffect(() => {
     getUserData();
+    fetchLiveLeadCount();
+
+    const handleRefreshCount = () => {
+      fetchLiveLeadCount();
+    };
+    const handleCountUpdated = (e) => {
+      if (typeof e?.detail === "number") {
+        setLiveLeadCount(e.detail);
+      }
+    };
+
+    window.addEventListener("refreshLiveLeads", handleRefreshCount);
+    window.addEventListener("socket_notification", handleRefreshCount);
+    window.addEventListener("liveLeadCountUpdated", handleCountUpdated);
+    return () => {
+      window.removeEventListener("refreshLiveLeads", handleRefreshCount);
+      window.removeEventListener("socket_notification", handleRefreshCount);
+      window.removeEventListener("liveLeadCountUpdated", handleCountUpdated);
+    };
   }, []);
+
+  const fetchLiveLeadCount = async () => {
+    try {
+      const response = await getLiveLeadCountOnly();
+      const count = response?.data?.data?.web_lead_count ?? 0;
+      setLiveLeadCount(Number(count));
+    } catch (error) {
+      console.log("sidebar live lead count error", error);
+    }
+  };
 
   const getUserData = async () => {
     const getLoginUserDetails = localStorage.getItem("loginUserDetails");
@@ -340,8 +492,11 @@ export default function SideMenu() {
       }
 
       if (!updateData.includes("Lead Manager Page")) {
+        delete updatedMenu.liveLeads;
         delete updatedMenu.presales;
         delete updatedMenu.followups;
+      } else if (!updateData.includes("Add Lead Button")) {
+        delete updatedMenu.liveLeads;
       }
 
       if (!permissions.includes("Admissions Page")) {
@@ -374,6 +529,18 @@ export default function SideMenu() {
 
       if (!updateData.includes("Reports Page")) {
         delete updatedMenu.reports;
+      } else if (updatedMenu.reports?.children) {
+        const allowedReports = updatedMenu.reports.children.filter(
+          (c) => !c.permission || updateData.includes(c.permission),
+        );
+        if (allowedReports.length === 0) {
+          delete updatedMenu.reports;
+        } else {
+          updatedMenu.reports = {
+            ...updatedMenu.reports,
+            children: allowedReports,
+          };
+        }
       }
 
       if (!updateData.includes("Marketing Page")) {
@@ -405,6 +572,7 @@ export default function SideMenu() {
   const renderMenuItems = (menuConfig) => {
     const orderedKeys = [
       "dashboard",
+      "liveLeads",
       "presales",
       "followups",
       "admissions",
@@ -434,6 +602,7 @@ export default function SideMenu() {
           label: item.title,
           children: item.children.map((child) => ({
             key: child.path,
+            icon: child.icon,
             label: child.title,
           })),
         };
@@ -444,7 +613,14 @@ export default function SideMenu() {
         label: (
           <Link
             to={`/${item.path}`}
-            style={{ fontWeight: 400 }}
+            style={{
+              fontWeight: 400,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              width: "100%",
+              gap: "8px",
+            }}
             onClick={(e) => {
               if (
                 item.path === "admissions" &&
@@ -454,7 +630,27 @@ export default function SideMenu() {
               }
             }}
           >
-            {item.title}
+            <span>{item.title}</span>
+            {item.path === "live-leads" && (
+              <span
+                style={{
+                  minWidth: "20px",
+                  height: "18px",
+                  padding: "0 6px",
+                  borderRadius: "999px",
+                  backgroundColor: "#ef4444",
+                  color: "#ffffff",
+                  fontSize: "10.5px",
+                  fontWeight: 700,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  lineHeight: 1,
+                }}
+              >
+                {liveLeadCount}
+              </span>
+            )}
           </Link>
         ),
       };

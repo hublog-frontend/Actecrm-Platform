@@ -14,7 +14,8 @@ import {
 import { IoFilter } from "react-icons/io5";
 import { IoIosClose } from "react-icons/io";
 import { CiSearch } from "react-icons/ci";
-import { FiFilter } from "react-icons/fi";
+import { FiFilter, FiZap } from "react-icons/fi";
+import { RedoOutlined } from "@ant-design/icons";
 import {
   assignLiveLead,
   getAllDownlineUsers,
@@ -58,6 +59,7 @@ import moment from "moment";
 import OverflowTooltip from "../Common/OverflowTooltip";
 
 export default function LiveLead({
+  activePage,
   setLiveLeadCount,
   leadTypeOptions,
   refreshLeadFollowUp,
@@ -81,7 +83,8 @@ export default function LiveLead({
   const liveLeadSelecteDates = useSelector(
     (state) => state.liveleadselecteddates,
   );
-  const tabName = useSelector((state) => state.leadmanageractivepage);
+  const reduxTabName = useSelector((state) => state.leadmanageractivepage);
+  const tabName = activePage || reduxTabName;
   //permissions
   const permissions = useSelector((state) => state.userpermissions);
   //usestates
@@ -196,6 +199,31 @@ export default function LiveLead({
 
       return { text, hours: totalHours };
     }
+  };
+
+  const formatSpeedToLead = (seconds) => {
+    if (
+      seconds === null ||
+      seconds === undefined ||
+      Number.isNaN(Number(seconds))
+    ) {
+      return "-";
+    }
+    const s = Math.max(0, Math.round(Number(seconds)));
+    if (s < 60) return `${s}s`;
+    if (s < 3600) {
+      const m = Math.floor(s / 60);
+      const remS = s % 60;
+      return `${m}m ${remS}s`;
+    }
+    if (s < 86400) {
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      return `${h}h ${m}m`;
+    }
+    const d = Math.floor(s / 86400);
+    const h = Math.floor((s % 86400) / 3600);
+    return `${d}d ${h}h`;
   };
 
   const nonChangeColumns = [
@@ -1522,6 +1550,22 @@ export default function LiveLead({
                 setIsOpenFilterDrawer(true);
               }}
             />
+            <Tooltip placement="top" title="Refresh">
+              <Button
+                className="leadmanager_refresh_button"
+                onClick={() => {
+                  fetchAllLiveLeadsData({
+                    searchvalue: searchRef.current,
+                    startDate: datesRef.current[0],
+                    endDate: datesRef.current[1],
+                    pageNumber: paginationRef.current.page,
+                    limit: paginationRef.current.limit,
+                  });
+                }}
+              >
+                <RedoOutlined className="refresh_icon" spin={loading} />
+              </Button>
+            </Tooltip>
           </div>
         </Col>
       </Row>
@@ -1709,6 +1753,16 @@ export default function LiveLead({
                 {liveLeadAllCounts?.total_count || 0}
               </span>
             </p>
+          </div>
+
+          <div className="avg_speed_to_lead_pill">
+            <span className="avg_speed_to_lead_icon">
+              <FiZap size={11} />
+            </span>
+            <span className="avg_speed_to_lead_label">Avg. speed-to-lead</span>
+            <span className="avg_speed_to_lead_value">
+              {formatSpeedToLead(liveLeadAllCounts?.avg_speed_to_lead_seconds)}
+            </span>
           </div>
         </div>
       )}

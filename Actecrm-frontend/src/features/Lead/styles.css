@@ -1462,6 +1462,8 @@
 .assignleads_tab_activebutton,
 .allleads_tab_inactivebutton,
 .allleads_tab_activebutton,
+.directleads_tab_inactivebutton,
+.directleads_tab_activebutton,
 .validleads_tab_inactivebutton,
 .validleads_tab_activebutton,
 .eligibleleads_tab_inactivebutton,
@@ -1496,6 +1498,7 @@
 .livelead_tab_activebutton,
 .assignleads_tab_activebutton,
 .allleads_tab_activebutton,
+.directleads_tab_activebutton,
 .validleads_tab_activebutton,
 .eligibleleads_tab_activebutton,
 .interestedleads_tab_activebutton,
@@ -1543,6 +1546,16 @@
 .allleads_tab_activebutton {
   border: 1px solid #0959d9;
   background-color: #0959d9;
+}
+
+.directleads_tab_inactivebutton {
+  border: 1px solid #0d94886a;
+  background-color: #0d94881a;
+  color: #0d9488;
+}
+.directleads_tab_activebutton {
+  border: 1px solid #0d9488;
+  background-color: #0d9488;
 }
 
 .validleads_tab_inactivebutton {
@@ -3087,7 +3100,22 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+}
+
+.leads_stage_tabs_left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.leads_stage_tabs_row .adm_summary_right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
 .leads_stage_card .allleads_tab_activebutton,
@@ -3185,10 +3213,238 @@
 }
 
 .lead_score_badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   flex-shrink: 0;
-  padding: 1px 7px;
+  padding: 2px 8px 2px 3px;
   border-radius: 999px;
-  font-size: 10.5px;
-  font-weight: 700;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  font-size: 11px;
   line-height: 16px;
+  white-space: nowrap;
+}
+
+.lead_score_icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ls-color, #4f46e5) 12%, #ffffff);
+  color: var(--ls-color, #4f46e5);
+  flex-shrink: 0;
+}
+
+.lead_score_label {
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.lead_score_value {
+  color: var(--ls-color, #4f46e5);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.lead_score_badge_dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Shared Leads Taken Badge & Assigned Sub-bucket Toggle */
+.assignleads_taken_badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background-color: #dcfce7;
+  border: 1px solid #bbf7d0;
+}
+
+.assignleads_subbucket_group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.assignleads_subbucket_btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 7px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.assignleads_subbucket_btn--assigned {
+  border: 1px solid rgba(24, 144, 255, 0.15);
+  background: rgba(24, 144, 255, 0.04);
+  color: #1890ff;
+}
+
+.assignleads_subbucket_btn--assigned.active {
+  border-color: transparent;
+  background: linear-gradient(135deg, #1890ff 0%, #3b82f6 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(24, 144, 255, 0.22);
+}
+
+.assignleads_subbucket_btn--consigned {
+  border: 1px solid rgba(255, 122, 69, 0.15);
+  background: rgba(255, 122, 69, 0.04);
+  color: #ff7a45;
+}
+
+.assignleads_subbucket_btn--consigned.active {
+  border-color: transparent;
+  background: linear-gradient(135deg, #ff7a45 0%, #f97316 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(255, 122, 69, 0.22);
+}
+
+.assignleads_subbucket_count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.assignleads_subbucket_btn--assigned .assignleads_subbucket_count {
+  background: rgba(24, 144, 255, 0.1);
+  color: #1890ff;
+}
+
+.assignleads_subbucket_btn--consigned .assignleads_subbucket_count {
+  background: rgba(255, 122, 69, 0.1);
+  color: #ff7a45;
+}
+
+.assignleads_subbucket_btn.active .assignleads_subbucket_count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.leads_temp_bucket_row {
+  align-items: center;
+  border-top: 1px dashed #e2e8f0;
+  padding-top: 8px;
+}
+
+.leads_stage_section_label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.02em;
+  margin-right: 2px;
+  white-space: nowrap;
+}
+
+.assignleads_source_badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.assignleads_source_badge--live {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #059669;
+}
+
+.assignleads_source_badge--transferred {
+  background: #f5f3ff;
+  border: 1px solid #ddd6fe;
+  color: #7c3aed;
+}
+
+.assignleads_source_dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.lead_temp_header {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.lead_temp_avg_badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 3px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  font-size: 10.5px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+.avg_speed_to_lead_pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 11px 3px 6px;
+  border-radius: 999px;
+  border: 1px solid #99f6e4;
+  background: linear-gradient(135deg, #f0fdfa 0%, #ffffff 100%);
+  box-shadow: 0 1px 3px rgba(13, 148, 136, 0.08);
+  font-size: 11.5px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.avg_speed_to_lead_icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ccfbf1;
+  color: #0d9488;
+  flex-shrink: 0;
+}
+
+.avg_speed_to_lead_label {
+  color: #475569;
+  font-weight: 500;
+}
+
+.avg_speed_to_lead_value {
+  color: #0f766e;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }

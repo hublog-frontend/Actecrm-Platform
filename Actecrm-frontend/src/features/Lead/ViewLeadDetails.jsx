@@ -11,10 +11,32 @@ import {
   MdEventNote,
   MdSearch,
 } from "react-icons/md";
+import {
+  FiBookOpen,
+  FiCalendar,
+  FiClock,
+  FiGlobe,
+  FiLayers,
+  FiMail,
+  FiMapPin,
+  FiMonitor,
+  FiUser,
+  FiUserPlus,
+} from "react-icons/fi";
+import { HiOutlineBuildingOffice2 } from "react-icons/hi2";
+import { BiRupee } from "react-icons/bi";
 import { getLeadById } from "../ApiService/action";
 import CommonAvatar from "../Common/CommonAvatar";
 import EllipsisTooltip from "../Common/EllipsisTooltip";
 import CustomerHistory from "../Customers/CustomerHistory";
+import {
+  BATCH_MODE_OPTIONS,
+  BATCH_TYPE_OPTIONS,
+  TRAINING_MODE_OPTIONS,
+  getLeadTempVisual,
+  getLeadTypeVisual,
+  getOptionVisualByIdOrName,
+} from "./leadTypeVisuals";
 
 const { Text } = Typography;
 
@@ -48,7 +70,7 @@ export default function ViewLeadDetails({ leadData: initialData }) {
 
   if (!leadData) return null;
 
-  const renderField = (label, value) => (
+  const renderField = (label, value, icon = null, iconColor = "#64748b") => (
     <div style={{ marginBottom: "8px" }}>
       <Text
         style={{
@@ -62,7 +84,23 @@ export default function ViewLeadDetails({ leadData: initialData }) {
       >
         {label}
       </Text>
-      <EllipsisTooltip isViewLeadDetailsText={true} text={value || "-"} />
+      <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+        {icon && (
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              color: iconColor,
+              flexShrink: 0,
+            }}
+          >
+            {icon}
+          </span>
+        )}
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <EllipsisTooltip isViewLeadDetailsText={true} text={value || "-"} />
+        </div>
+      </div>
     </div>
   );
 
@@ -264,7 +302,9 @@ export default function ViewLeadDetails({ leadData: initialData }) {
               formatDateTime(leadData.created_date),
             )}
           </Col>
-          <Col span={6}>{renderField("Candidate Name", leadData.name)}</Col>
+          <Col span={6}>
+            {renderField("Candidate Name", leadData.name, <FiUser size={14} />)}
+          </Col>
           <Col span={6}>
             {renderField(
               "Mobile Number",
@@ -281,17 +321,30 @@ export default function ViewLeadDetails({ leadData: initialData }) {
                 : "-",
             )}
           </Col>
-          <Col span={6}>{renderField("Email", leadData.email)}</Col>
           <Col span={6}>
-            {renderField("Country", getCountryName(leadData.country))}
+            {renderField("Email", leadData.email, <FiMail size={14} />)}
+          </Col>
+          <Col span={6}>
+            {renderField(
+              "Country",
+              getCountryName(leadData.country),
+              <FiGlobe size={14} />,
+            )}
           </Col>
           <Col span={6}>
             {renderField(
               "State",
               getStateName(leadData.country, leadData.state),
+              <HiOutlineBuildingOffice2 size={15} />,
             )}
           </Col>
-          <Col span={6}>{renderField("Area", leadData.area_id)}</Col>
+          <Col span={6}>
+            {renderField(
+              "Area",
+              leadData.district || leadData.area_id,
+              <FiMapPin size={14} />,
+            )}
+          </Col>
           <Col span={6}>
             <div style={{ marginBottom: "8px" }}>
               <Text
@@ -345,14 +398,26 @@ export default function ViewLeadDetails({ leadData: initialData }) {
           title="Lead Source"
         />
         <Row gutter={24}>
-          <Col span={6}>{renderField("Lead Source", leadData.lead_type)}</Col>
           <Col span={6}>
-            {renderField("Lead Sub Source", leadData.lead_sub_source_name)}
+            {(() => {
+              const sourceVisual = leadData?.lead_type
+                ? getLeadTypeVisual(leadData.lead_type)
+                : null;
+              return renderField(
+                "Lead Source",
+                leadData.lead_type,
+                sourceVisual?.icon,
+                sourceVisual?.color || "#64748b",
+              );
+            })()}
           </Col>
-          <Col span={6}>{renderField("Region", leadData.region_name)}</Col>
           {leadData?.referral_name && (
             <Col span={6}>
-              {renderField("Referral Name", leadData.referral_name)}
+              {renderField(
+                "Referral Name",
+                leadData.referral_name,
+                <FiUserPlus size={14} />,
+              )}
             </Col>
           )}
         </Row>
@@ -366,33 +431,70 @@ export default function ViewLeadDetails({ leadData: initialData }) {
         />
         <Row gutter={[24, 12]}>
           <Col span={6}>
-            {renderField("Primary Course", leadData.primary_course)}
+            {renderField(
+              "Primary Course",
+              leadData.primary_course,
+              <FiBookOpen size={14} />,
+            )}
           </Col>
           <Col span={6}>
             {renderField(
               "Fees",
               leadData.primary_fees ? `₹${leadData.primary_fees}` : "-",
+              <BiRupee size={15} />,
             )}
           </Col>
           <Col span={6}>
-            {renderField(
-              "Preferred Mode",
-              leadData?.preferred_mode_name || "-",
-            )}
+            {(() => {
+              const modeVisual = getOptionVisualByIdOrName(
+                TRAINING_MODE_OPTIONS,
+                leadData?.preferred_mode || leadData?.preferred_mode_name,
+              );
+              return renderField(
+                "Training Mode",
+                leadData?.preferred_mode_name || "-",
+                modeVisual?.icon || <FiMonitor size={14} />,
+                modeVisual?.color || "#64748b",
+              );
+            })()}
           </Col>
-          {leadData?.preferred_mode == 2 && (
+          {(leadData?.preferred_mode == 2 ||
+            leadData?.preferred_branch_name) && (
             <Col span={6}>
               {renderField(
-                "Preferred Branch",
+                "Branch",
                 leadData?.preferred_branch_name || "-",
+                <FiMapPin size={14} />,
               )}
             </Col>
           )}
           <Col span={6}>
-            {renderField("Batch Mode", leadData?.preferred_batch_name || "-")}
+            {(() => {
+              const batchTypeVisual = getOptionVisualByIdOrName(
+                BATCH_TYPE_OPTIONS,
+                leadData?.batch_track_id || leadData?.batch_track,
+              );
+              return renderField(
+                "Batch Type",
+                leadData?.batch_track || "-",
+                batchTypeVisual?.icon || <FiCalendar size={14} />,
+                batchTypeVisual?.color || "#64748b",
+              );
+            })()}
           </Col>
           <Col span={6}>
-            {renderField("Batch Type", leadData?.batch_track || "-")}
+            {(() => {
+              const batchModeVisual = getOptionVisualByIdOrName(
+                BATCH_MODE_OPTIONS,
+                leadData?.preferred_batch || leadData?.preferred_batch_name,
+              );
+              return renderField(
+                "Batch Mode",
+                leadData?.preferred_batch_name || "-",
+                batchModeVisual?.icon || <FiLayers size={14} />,
+                batchModeVisual?.color || "#64748b",
+              );
+            })()}
           </Col>
         </Row>
       </div>
@@ -403,15 +505,55 @@ export default function ViewLeadDetails({ leadData: initialData }) {
           icon={<MdPhone size={18} color="#2563eb" />}
           title="Screening"
         />
-        <Row gutter={24}>
-          <Col span={6}>{renderField("Lead Temp.", leadData.lead_status)}</Col>
+        <Row gutter={[24, 12]}>
           <Col span={6}>
-            {renderField("Counsel", leadData?.counsel || "Not Given")}
+            {renderField(
+              "Communication Status",
+              leadData?.communication_status_name || "-",
+            )}
           </Col>
-          {leadData?.counsel === "Given" && (
-            <Col span={6}>
-              {renderField("Counsel Type", leadData?.counsel_type || "-")}
-            </Col>
+          <Col span={6}>
+            {renderField(
+              Number(leadData?.communication_status_id) === 2
+                ? "Non-Communication Reason"
+                : "Communication Mode",
+              leadData?.contact_mode_name || "-",
+            )}
+          </Col>
+          {Number(leadData?.communication_status_id) !== 2 && (
+            <>
+              <Col span={6}>
+                {renderField("Counselling", leadData?.counsel || "Not Given")}
+              </Col>
+              {(leadData?.counsel === "Given" ||
+                leadData?.counsel === "Demo Scheduled") && (
+                <Col span={6}>
+                  {renderField(
+                    "Counselling Type",
+                    leadData?.counsel_type || "-",
+                  )}
+                </Col>
+              )}
+              <Col span={6}>
+                {(() => {
+                  const tempVisual = getLeadTempVisual(
+                    leadData?.lead_status_id || leadData?.lead_status,
+                  );
+                  return renderField(
+                    "Lead Temperature",
+                    leadData?.lead_status || "-",
+                    tempVisual?.icon,
+                    tempVisual?.color || "#64748b",
+                  );
+                })()}
+              </Col>
+              <Col span={6}>
+                {renderField(
+                  "Expected Join Date",
+                  formatDateTime(leadData.expected_join_date, "DD MMM YYYY"),
+                )}
+              </Col>
+            </>
           )}
           <Col span={6}>
             {renderField(
@@ -422,11 +564,42 @@ export default function ViewLeadDetails({ leadData: initialData }) {
                 : "-",
             )}
           </Col>
+        </Row>
+      </div>
+
+      {/* 5. Follow-Up Planning */}
+      <div style={cardStyle}>
+        <HeaderTitle
+          icon={<MdEventNote size={18} color="#2563eb" />}
+          title="Follow-Up Planning"
+        />
+        <Row gutter={[24, 12]}>
           <Col span={6}>
             {renderField(
-              "Expected Join Date",
-              formatDateTime(leadData.expected_join_date, "DD MMM YYYY"),
+              "Next Follow-up Date",
+              formatDateTime(leadData.next_follow_up_date, "DD MMM YYYY"),
+              <FiCalendar size={14} />,
             )}
+          </Col>
+          <Col span={6}>
+            {renderField(
+              "Next Follow-up Time",
+              leadData?.next_followup_time &&
+                leadData.next_followup_time !== "0001-01-01T00:00:00" &&
+                !String(leadData.next_followup_time).startsWith("0001")
+                ? moment(leadData.next_followup_time, "HH:mm:ss").format(
+                    "hh:mm A",
+                  ) !== "Invalid date"
+                  ? moment(leadData.next_followup_time, "HH:mm:ss").format(
+                      "hh:mm A",
+                    )
+                  : moment(leadData.next_followup_time).format("hh:mm A")
+                : "-",
+              <FiClock size={14} />,
+            )}
+          </Col>
+          <Col span={12}>
+            {renderField("Remarks", leadData?.comments || "-")}
           </Col>
         </Row>
       </div>
@@ -568,27 +741,38 @@ export default function ViewLeadDetails({ leadData: initialData }) {
                           </div>
                         </div>
 
-                        {item.lead_action_name && (
-                          <div
-                            style={{
-                              background:
-                                item.lead_action_name === "Not Interested"
-                                  ? "#fef2f2"
-                                  : `${baseColor}1A`,
-                              color: baseColor,
-                              border:
-                                item.lead_action_name === "Not Interested"
-                                  ? "1px solid #fecaca"
-                                  : `1px solid ${baseColor}`,
-                              padding: "4px 10px",
-                              borderRadius: "20px",
-                              fontSize: "11px",
-                              fontWeight: 600,
-                            }}
-                          >
-                            {item.lead_action_name}
-                          </div>
-                        )}
+                        {item.lead_status_name &&
+                          (() => {
+                            const tempVisual = getLeadTempVisual(
+                              item.lead_status_id || item.lead_status_name,
+                            );
+                            const badgeColor = tempVisual?.color || baseColor;
+                            return (
+                              <div
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "5px",
+                                  background:
+                                    item.lead_status_name === "Not Interested"
+                                      ? "#fef2f2"
+                                      : `${badgeColor}18`,
+                                  color: badgeColor,
+                                  border:
+                                    item.lead_status_name === "Not Interested"
+                                      ? "1px solid #fecaca"
+                                      : `1px solid ${badgeColor}45`,
+                                  padding: "4px 10px",
+                                  borderRadius: "20px",
+                                  fontSize: "11px",
+                                  fontWeight: 600,
+                                }}
+                              >
+                                {tempVisual?.icon}
+                                <span>{item.lead_status_name}</span>
+                              </div>
+                            );
+                          })()}
                       </div>
 
                       <div
@@ -634,7 +818,13 @@ export default function ViewLeadDetails({ leadData: initialData }) {
                           }}
                         >
                           <span className="viewlead_followup_history_sublabel">
-                            Mode:
+                            {Number(item.communication_status) === 2 ||
+                            item.communication_status_name ===
+                              "Not Communicated" ||
+                            item.communication_status_name ===
+                              "Not-Communicated"
+                              ? "Reason:"
+                              : "Mode:"}
                           </span>
                           <span
                             style={{
@@ -672,39 +862,6 @@ export default function ViewLeadDetails({ leadData: initialData }) {
                               color: "#f59e0b",
                             }}
                           />
-                        </div>
-
-                        <div
-                          style={{
-                            display: "flex",
-                            gap: "6px",
-                            alignItems: "center",
-                          }}
-                        >
-                          <span className="viewlead_followup_history_sublabel">
-                            Response Status:
-                          </span>
-                          <span
-                            style={{
-                              fontSize: "11px",
-                              background:
-                                item.response_status === "Received"
-                                  ? "#dcfce7"
-                                  : item.response_status === "Not-Received"
-                                    ? "#fee2e2"
-                                    : "#f1f5f9",
-                              color:
-                                item.response_status === "Received"
-                                  ? "#166534"
-                                  : item.response_status === "Not-Received"
-                                    ? "#991b1b"
-                                    : "#334155",
-                              padding: "2px 8px",
-                              borderRadius: "4px",
-                            }}
-                          >
-                            {item.response_status || "-"}
-                          </span>
                         </div>
 
                         {item.next_follow_up_date &&
