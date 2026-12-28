@@ -26,6 +26,7 @@ const WhatsAppController = require("../controller/WhatsAppController");
 const WhatsAppPlacementController = require("../controller/WhatsAppPlacementController");
 const OnlineTestController = require("../controller/OnlineTestController");
 const NewDashboardController = require("../controller/NewDashboardController");
+const DirectLeadsController = require("../controller/DirectLeadsController");
 router.post("/login", LoginController.login);
 
 // User start
@@ -86,6 +87,17 @@ router.get("/getRegion", LeadController.getRegion);
 router.get("/getLeadAction", LeadController.getLeadAction);
 router.post("/websiteLead", LeadController.websiteLead);
 router.post("/websiteLeadForClassroom", LeadController.websiteLeadForClassroom);
+// Direct Leads Module
+router.post(
+  "/insertDirectLead",
+  verifyToken,
+  DirectLeadsController.insertDirectLead,
+);
+router.post(
+  "/getDirectLeads",
+  verifyToken,
+  DirectLeadsController.getDirectLeads,
+);
 router.get("/getAllBranches", LeadController.getAllBranches);
 router.post("/getWebsiteLead", LeadController.getWebsiteLead);
 router.put("/updateJunkValue", verifyToken, LeadController.updateJunkValue);

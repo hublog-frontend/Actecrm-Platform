@@ -1,0 +1,93 @@
+const DirectLeadsModel = require("../models/DirectLeadsModel");
+
+const insertDirectLead = async (request, response) => {
+  const {
+    name,
+    email,
+    phone,
+    course,
+    mode_of_class,
+    branch_id,
+    region_id,
+    how_do_you_know_acte,
+    batch_type,
+    batch_timing,
+    enquiry_type,
+    prupose_of_doing_course,
+    purpose_of_doing_course,
+  } = request.body || {};
+
+  try {
+    const result = await DirectLeadsModel.insertDirectLead({
+      name,
+      email,
+      phone,
+      course,
+      mode_of_class,
+      branch_id,
+      region_id,
+      how_do_you_know_acte,
+      batch_type,
+      batch_timing,
+      enquiry_type,
+      prupose_of_doing_course:
+        prupose_of_doing_course ?? purpose_of_doing_course ?? null,
+    });
+    return response.status(201).send({
+      message: "Direct lead inserted successfully",
+      data: result,
+    });
+  } catch (error) {
+    return response.status(error.statusCode || 500).send({
+      message: error.statusCode
+        ? error.message
+        : "Error while inserting direct lead",
+      details: error.message,
+    });
+  }
+};
+
+const getDirectLeads = async (request, response) => {
+  const {
+    start_date,
+    end_date,
+    from_date,
+    to_date,
+    region_id,
+    branch_id,
+    mode_of_class,
+    batch_type,
+    search,
+    search_filter,
+    page,
+    limit,
+  } = request.body || {};
+
+  try {
+    const result = await DirectLeadsModel.getDirectLeads({
+      start_date: start_date || from_date || null,
+      end_date: end_date || to_date || null,
+      region_id,
+      branch_id,
+      mode_of_class,
+      batch_type,
+      search: search ?? search_filter ?? "",
+      page,
+      limit,
+    });
+    return response.status(200).send({
+      message: "Direct leads fetched successfully",
+      data: result,
+    });
+  } catch (error) {
+    return response.status(500).send({
+      message: "Error while fetching direct leads",
+      details: error.message,
+    });
+  }
+};
+
+module.exports = {
+  insertDirectLead,
+  getDirectLeads,
+};
