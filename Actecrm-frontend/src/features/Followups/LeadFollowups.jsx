@@ -1024,7 +1024,11 @@ export default function LeadFollowups() {
     const avgTheme = getLeadScoreBand(avgValue);
 
     return columnsWithRenderers
-      .filter((col) => col.isChecked)
+      .filter(
+        (col) =>
+          col.isChecked &&
+          !(actionFilter === "not_communicated" && col.key === "lead_status"),
+      )
       .map((col) => {
         if (col.key === "lead_status") {
           return {
@@ -1055,7 +1059,7 @@ export default function LeadFollowups() {
         }
         return col;
       });
-  }, [columnsWithRenderers, avgLeadScore]);
+  }, [columnsWithRenderers, avgLeadScore, actionFilter]);
 
   const baseColumnsRef = useRef(baseColumns);
   baseColumnsRef.current = baseColumns;
@@ -1647,14 +1651,20 @@ export default function LeadFollowups() {
                   className={`adm_filter_pill ${actionFilter === "all" ? "active" : ""}`}
                   style={{ "--pill-color": "#0959d9" }}
                   onClick={() => {
-                    if (actionFilter === "all" && subActionFilter === "all")
+                    if (
+                      actionFilter === "all" &&
+                      subActionFilter === "all" &&
+                      !leadStatusId
+                    )
                       return;
                     setActionFilter("all");
                     setSubActionFilter("all");
+                    setLeadStatusId(null);
                     setPagination((prev) => ({ ...prev, page: 1 }));
                     fetchFollowups({
                       actionFilter: "all",
                       subActionFilter: "all",
+                      leadStatusId: null,
                       pageNumber: 1,
                     });
                   }}
@@ -1671,14 +1681,14 @@ export default function LeadFollowups() {
                     const nextFilter = isAlreadyActive ? "all" : "communicated";
                     setActionFilter(nextFilter);
                     setSubActionFilter("all");
-                    if (nextFilter === "not_communicated") {
+                    if (nextFilter !== "communicated") {
                       setLeadStatusId(null);
                     }
                     setPagination((prev) => ({ ...prev, page: 1 }));
                     fetchFollowups({
                       actionFilter: nextFilter,
                       subActionFilter: "all",
-                      ...(nextFilter === "not_communicated"
+                      ...(nextFilter !== "communicated"
                         ? { leadStatusId: null }
                         : {}),
                       pageNumber: 1,
@@ -1700,14 +1710,14 @@ export default function LeadFollowups() {
                       : "not_communicated";
                     setActionFilter(nextFilter);
                     setSubActionFilter("all");
-                    if (nextFilter === "not_communicated") {
+                    if (nextFilter !== "communicated") {
                       setLeadStatusId(null);
                     }
                     setPagination((prev) => ({ ...prev, page: 1 }));
                     fetchFollowups({
                       actionFilter: nextFilter,
                       subActionFilter: "all",
-                      ...(nextFilter === "not_communicated"
+                      ...(nextFilter !== "communicated"
                         ? { leadStatusId: null }
                         : {}),
                       pageNumber: 1,
@@ -1857,7 +1867,7 @@ export default function LeadFollowups() {
               </div>
             )}
 
-            {actionFilter !== "not_communicated" && (
+            {actionFilter === "communicated" && (
               <div className="leads_stage_sub_row leads_temp_bucket_row">
                 <span className="leads_stage_section_label">Lead Temp:</span>
                 {LEAD_TEMP_OPTIONS.filter((opt) => opt.id !== 4).map((opt) => {

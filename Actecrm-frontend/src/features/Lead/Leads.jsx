@@ -3329,19 +3329,26 @@ export default function Leads({
                 className={`adm_filter_pill ${leadBucketName === "All" ? "active" : ""}`}
                 style={{ "--pill-color": "#0959d9" }}
                 onClick={() => {
-                  if (leadBucketName === "All" && leadActionFilter === "all")
+                  if (
+                    leadBucketName === "All" &&
+                    leadActionFilter === "all" &&
+                    !leadStatusId
+                  )
                     return;
                   setLeadBucketName("All");
                   setLeadActionFilter("all");
+                  setLeadStatusId(null);
                   dispatch(
                     storeLeadFilterValues({
                       bucket: "",
+                      lead_status_id: null,
                       pageNumber: 1,
                       pageLimit: pagination.limit,
                     }),
                   );
                   fetchAllLeadsData({
                     bucket: "",
+                    leadStatusId: null,
                     pageNumber: 1,
                     actionOverride: "all",
                   });
@@ -3359,13 +3366,13 @@ export default function Leads({
                   const nextBucket = isAlreadyActive ? "All" : "Communication";
                   setLeadBucketName(nextBucket);
                   setLeadActionFilter("all");
-                  if (nextBucket === "Not Communication") {
+                  if (nextBucket !== "Communication") {
                     setLeadStatusId(null);
                   }
                   dispatch(
                     storeLeadFilterValues({
                       bucket: nextBucket === "All" ? "" : nextBucket,
-                      ...(nextBucket === "Not Communication"
+                      ...(nextBucket !== "Communication"
                         ? { lead_status_id: null }
                         : {}),
                       pageNumber: 1,
@@ -3374,7 +3381,7 @@ export default function Leads({
                   );
                   fetchAllLeadsData({
                     bucket: nextBucket === "All" ? "" : nextBucket,
-                    ...(nextBucket === "Not Communication"
+                    ...(nextBucket !== "Communication"
                       ? { leadStatusId: null }
                       : {}),
                     pageNumber: 1,
@@ -3589,7 +3596,7 @@ export default function Leads({
           )}
 
           {/* Lead Temperature Buckets */}
-          {leadBucketName !== "Not Communication" && (
+          {leadBucketName === "Communication" && (
             <div className="leads_stage_sub_row leads_temp_bucket_row">
               <span className="leads_stage_section_label">Lead Temp:</span>
               {LEAD_TEMP_OPTIONS.filter((opt) => opt.id !== 4).map((opt) => {
@@ -3803,7 +3810,10 @@ export default function Leads({
                 return joiningsColumns.includes(col.key);
               }
 
-              if (leadBucketName === "Followup Leads") {
+              if (
+                leadBucketName === "Followup Leads" ||
+                leadBucketName === "Not Communication"
+              ) {
                 if (col.key === "lead_status") return false;
               } else {
                 if (col.key === "lead_action_name") return false;

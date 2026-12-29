@@ -769,7 +769,12 @@ export default function ViewLeadDetails({ leadData: initialData }) {
                                 }}
                               >
                                 {tempVisual?.icon}
-                                <span>{item.lead_status_name}</span>
+                                <span>
+                                  {item.lead_status_name === "Dormant" ||
+                                  item.lead_status_id == 4
+                                    ? "Junk"
+                                    : item.lead_status_name}
+                                </span>
                               </div>
                             );
                           })()}

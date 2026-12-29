@@ -532,7 +532,7 @@ const LeadModel = {
                         b.name AS branch_name,
                         l.batch_track_id,
                         bt.name AS batch_track,
-                        l.comments,
+                        COALESCE(NULLIF(luh.comments, ''), l.comments) AS comments,
                         l.created_date,
                         CASE WHEN c.id IS NOT NULL THEN 1 ELSE 0 END AS is_customer_reg,
                         c.id AS customer_id,
@@ -2317,7 +2317,7 @@ const LeadModel = {
                         b.name AS branch_name,
                         l.batch_track_id,
                         bt.name AS batch_track,
-                        l.comments,
+                        COALESCE(NULLIF(luh.comments, ''), l.comments) AS comments,
                         l.created_date,
                         CASE WHEN c.id IS NOT NULL THEN 1 ELSE 0 END AS is_customer_reg,
                         c.id AS customer_id,
@@ -2586,7 +2586,7 @@ const LeadModel = {
                         b.name AS branch_name,
                         l.batch_track_id,
                         bt.name AS batch_track,
-                        l.comments,
+                        COALESCE(NULLIF(luh.comments, ''), l.comments) AS comments,
                         l.created_date,
                         CASE WHEN c.id IS NOT NULL THEN 1 ELSE 0 END AS is_customer_reg,
                         c.id AS customer_id,
@@ -4055,7 +4055,7 @@ const LeadModel = {
                         l.email,
                         l.phone,
                         l.course,
-                        l.comments,
+                        COALESCE(NULLIF(luh.comments, ''), l.comments) AS comments,
                         IFNULL(l.location, '') AS location,
                         l.date,
                         l.time,
@@ -5187,7 +5187,7 @@ const LeadModel = {
                         aub.name as 'place_of_sale_name',
                         l.batch_track_id,
                         bt.name AS batch_track,
-                        l.comments,
+                        COALESCE(NULLIF(luh.comments, ''), l.comments) AS comments,
                         l.created_date,
                         CASE WHEN c.id IS NOT NULL THEN 1 ELSE 0 END AS is_customer_reg,
                         c.id AS customer_id,
@@ -7472,7 +7472,7 @@ WHERE 1 = 1
                         aub.id as branch_id,
                         aub.name as 'place_of_sale_name',
                         l.batch_track_id,
-                        l.comments,
+                        COALESCE(NULLIF(luh.comments, ''), l.comments) AS comments,
                         l.created_date,
                         l.re_assigned_date,
                         l.is_reassigned,
@@ -7793,7 +7793,7 @@ WHERE 1 = 1
                         b.name AS branch_name,
                         l.batch_track_id,
                         bt.name AS batch_track,
-                        l.comments,
+                        COALESCE(NULLIF(luh.comments, ''), l.comments) AS comments,
                         l.created_date,
                         CASE WHEN c.id IS NOT NULL THEN 1 ELSE 0 END AS is_customer_reg,
                         c.id AS customer_id,
@@ -7890,7 +7890,6 @@ WHERE 1 = 1
           FROM lead_follow_up_history AS lh2
           WHERE lh2.lead_id = lh.lead_id
             AND lh2.id > lh.id
-            AND lh2.next_follow_up_date IS NOT NULL
           ORDER BY lh2.id ASC
           LIMIT 1
       ) AS next_follow_up_date,
@@ -8057,6 +8056,7 @@ WHERE 1 = 1
 
       if (
         isLeadExists[0].name !== "Dormant" &&
+        isLeadExists[0].name !== "Junk" &&
         isLeadExists[0].name !== "Not Interested"
       ) {
         throw new Error("Lead is not in Dormant or Not Interested state");
@@ -8068,8 +8068,8 @@ WHERE 1 = 1
       );
 
       const [result] = await pool.query(
-        `UPDATE lead_master SET lead_status_id = ?, next_follow_up_date = ? WHERE id = ?`,
-        [isHot[0].id, next_follow_up_date, lead_id],
+        `UPDATE lead_master SET lead_status_id = ?, next_follow_up_date = ?, comments = COALESCE(NULLIF(?, ''), comments) WHERE id = ?`,
+        [isHot[0].id, next_follow_up_date, comments, lead_id],
       );
 
       await pool.query(
@@ -8092,6 +8092,7 @@ WHERE 1 = 1
         `INSERT INTO lead_follow_up_history(
             lead_id,
             lead_action_id,
+            lead_status_id,
             comments,
             updated_by,
             updated_date,
@@ -8101,10 +8102,11 @@ WHERE 1 = 1
             interest_rate,
             response_status
         )
-        VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           lead_id,
           lead_action_id,
+          isHot[0].id,
           comments,
           updated_by,
           updated_date,

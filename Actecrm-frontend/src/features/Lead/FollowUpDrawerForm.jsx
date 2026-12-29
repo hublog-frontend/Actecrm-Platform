@@ -215,7 +215,7 @@ export default function FollowUpDrawerForm({
       console.log("move to interested payload", moveto_interested_payload);
       try {
         await moveToInterested(moveto_interested_payload);
-        CommonMessage("success", "Lead has been moved to Hot successfully");
+        CommonMessage("success", "Lead has been moved successfully");
         setTimeout(() => {
           if (onUpdateSuccess) onUpdateSuccess();
           formReset();
@@ -620,7 +620,12 @@ export default function FollowUpDrawerForm({
                                 }}
                               >
                                 {tempVisual?.icon}
-                                <span>{item.lead_status_name}</span>
+                                <span>
+                                  {item.lead_status_name === "Dormant" ||
+                                  item.lead_status_id == 4
+                                    ? "Junk"
+                                    : item.lead_status_name}
+                                </span>
                               </div>
                             );
                           })()}
