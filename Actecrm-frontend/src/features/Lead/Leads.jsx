@@ -3549,13 +3549,13 @@ export default function Leads({
                   color: "#0284c7",
                   count: notCommunicationActions?.call_back ?? 0,
                 },
-                // {
-                //   key: "data_incorrect",
-                //   label: "Data Incorrect",
-                //   icon: <FiAlertTriangle size={13} />,
-                //   color: "#dc2626",
-                //   count: notCommunicationActions?.data_incorrect ?? 0,
-                // },
+                {
+                  key: "data_incorrect",
+                  label: "Data Incorrect",
+                  icon: <FiAlertTriangle size={13} />,
+                  color: "#dc2626",
+                  count: notCommunicationActions?.data_incorrect ?? 0,
+                },
               ].map((sub) => {
                 const isActive = leadActionFilter === sub.key;
                 return (
@@ -3592,7 +3592,7 @@ export default function Leads({
           {leadBucketName !== "Not Communication" && (
             <div className="leads_stage_sub_row leads_temp_bucket_row">
               <span className="leads_stage_section_label">Lead Temp:</span>
-              {LEAD_TEMP_OPTIONS.map((opt) => {
+              {LEAD_TEMP_OPTIONS.filter((opt) => opt.id !== 4).map((opt) => {
                 const active = String(leadStatusId) === String(opt.id);
                 const count = leadTempCounts?.[opt.id] ?? 0;
                 return (

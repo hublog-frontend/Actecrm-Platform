@@ -166,6 +166,15 @@ const FollowupModel = {
         HAVING max_updated_id IS NULL OR max_id > max_updated_id
       `;
 
+      const latestHandledSubquery = `
+        SELECT
+          lead_id,
+          MAX(id) AS max_id
+        FROM lead_follow_up_history
+        WHERE is_updated = 1
+        GROUP BY lead_id
+      `;
+
       // 1. Handled KPI Count (pure is_updated = 1 scan, no OR / no correlated NOT EXISTS)
       const handledParams = [];
       const handledScopeWhere = buildScopeFilters([], handledParams, true);
@@ -190,7 +199,8 @@ const FollowupModel = {
               END
             )
           ) AS avg_handling_seconds
-        FROM lead_follow_up_history AS lf
+        FROM (${latestHandledSubquery}) AS mhf
+        INNER JOIN lead_follow_up_history AS lf ON lf.id = mhf.max_id
         INNER JOIN lead_master AS l ON l.id = lf.lead_id
         ${scopeJoinsSql}
         WHERE lf.is_updated = 1
@@ -486,7 +496,8 @@ const FollowupModel = {
           SELECT
             l.id AS lead_id,
             lf.id AS lead_history_id
-          FROM lead_follow_up_history AS lf
+          FROM (${latestHandledSubquery}) AS mhf
+          INNER JOIN lead_follow_up_history AS lf ON lf.id = mhf.max_id
           INNER JOIN lead_master AS l ON l.id = lf.lead_id
           ${scopeJoinsSql}
           ${needsContactModeJoin ? "LEFT JOIN contact_mode AS cm1 ON cm1.id = lf.contact_mode" : ""}
@@ -516,7 +527,8 @@ const FollowupModel = {
             COUNT(*) AS pill_total,
             SUM(CASE WHEN l.lead_score IS NOT NULL THEN l.lead_score ELSE 0 END) AS score_sum,
             SUM(CASE WHEN l.lead_score IS NOT NULL THEN 1 ELSE 0 END) AS score_count
-          FROM lead_follow_up_history AS lf
+          FROM (${latestHandledSubquery}) AS mhf
+          INNER JOIN lead_follow_up_history AS lf ON lf.id = mhf.max_id
           INNER JOIN lead_master AS l ON l.id = lf.lead_id
           ${fullBranchJoinsSql}
           LEFT JOIN contact_mode AS cm1 ON cm1.id = lf.contact_mode
@@ -582,7 +594,8 @@ const FollowupModel = {
               ${includeRegionBranch ? "NULL AS user_branch_id, NULL AS user_region_id," : "aub.id AS user_branch_id, aur.id AS user_region_id,"}
               l.lead_score,
               lf.next_follow_up_date AS sort_date
-            FROM lead_follow_up_history AS lf
+            FROM (${latestHandledSubquery}) AS mhf
+            INNER JOIN lead_follow_up_history AS lf ON lf.id = mhf.max_id
             INNER JOIN lead_master AS l ON l.id = lf.lead_id
             ${joinsSql}
             LEFT JOIN contact_mode AS cm1 ON cm1.id = lf.contact_mode

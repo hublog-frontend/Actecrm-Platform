@@ -11,7 +11,6 @@ import {
 } from "react-icons/md";
 import { IoCallOutline, IoLocationOutline } from "react-icons/io5";
 import {
-  FiAlertTriangle,
   FiAward,
   FiBookOpen,
   FiLayers,
@@ -851,6 +850,10 @@ export default function FollowUpDrawerForm({
                     setNxtFollowupDateError("");
                     setNextFollowupTime(null);
                     setAddTodayFollowup(false);
+                    if (newComment === "Junk") {
+                      setNewComment("");
+                      setNewCommentError("");
+                    }
                     if (value == 2 && showCounselOption) {
                       setCounsel("Not Given");
                       setCounselType(null);
@@ -923,12 +926,6 @@ export default function FollowUpDrawerForm({
                     icon: <FiPhoneForwarded size={13} />,
                     color: "#0284c7",
                   },
-                  {
-                    id: 6,
-                    name: "Data Incorrect",
-                    icon: <FiAlertTriangle size={13} />,
-                    color: "#dc2626",
-                  },
                 ]
               : [
                   {
@@ -973,6 +970,10 @@ export default function FollowUpDrawerForm({
                       setResponseStatusError("");
                       setFollowupType(null);
                       setFollowupTypeError("");
+                      if (newComment === "Junk") {
+                        setNewComment("");
+                        setNewCommentError("");
+                      }
                       if (showCounselOption) {
                         setCounsel("Not Given");
                         setCounselType(null);
@@ -986,6 +987,8 @@ export default function FollowUpDrawerForm({
                       setNxtFollowupDate(null);
                       setNxtFollowupDateError("");
                       setNextFollowupTime(null);
+                      setNewComment("Junk");
+                      setNewCommentError("");
                       if (showCounselOption) {
                         setCounsel("Not Given");
                         setCounselType(null);
@@ -996,6 +999,10 @@ export default function FollowUpDrawerForm({
                       setResponseStatusError("");
                       setFollowupType(null);
                       setFollowupTypeError("");
+                      if (newComment === "Junk") {
+                        setNewComment("");
+                        setNewCommentError("");
+                      }
                     }
                     if (validationTrigger) {
                       setContactModeError(selectValidator(value));

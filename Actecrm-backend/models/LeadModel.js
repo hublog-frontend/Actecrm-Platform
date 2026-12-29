@@ -5,6 +5,24 @@ const { CONSTANT_STATUS } = require("../constants/constant");
 const leadBucketCountsCache = new Map();
 const openLeadsCountsCache = new Map();
 const leadBranchCountsCache = new Map();
+const LEAD_COUNTS_CACHE_TTL_MS = 30 * 1000;
+
+const getCachedLeadEntry = (cacheMap, key) => {
+  const entry = cacheMap.get(key);
+  if (!entry) return null;
+  if (Date.now() >= entry.expiresAt) {
+    cacheMap.delete(key);
+    return null;
+  }
+  return entry.data;
+};
+
+const setCachedLeadEntry = (cacheMap, key, data) => {
+  cacheMap.set(key, {
+    data,
+    expiresAt: Date.now() + LEAD_COUNTS_CACHE_TTL_MS,
+  });
+};
 
 // Lightweight 5-minute cache for static region + branch metadata (~15 rows)
 const BRANCH_CATALOG_TTL_MS = 5 * 60 * 1000;
@@ -387,47 +405,47 @@ const LeadModel = {
       }
 
       if (communication_status) {
-        if (next_follow_up_date) {
-          // Insert lead follow up history
-          const [history] = await connection.query(
-            `INSERT INTO lead_follow_up_history(
-            lead_id,
+        // Insert lead follow up history (is_updated = 1) even when no next_follow_up_date (e.g., Data Incorrect / Not Interested)
+        const [history] = await connection.query(
+          `INSERT INTO lead_follow_up_history(
+          lead_id,
+          lead_action_id,
+          lead_status_id,
+          comments,
+          updated_by,
+          updated_date,
+          is_updated,
+          communication_status,
+          contact_mode,
+          interest_rate,
+          response_status
+      )
+      VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            result.insertId,
             lead_action_id,
-            lead_status_id,
+            lead_status_id || null,
             comments,
-            updated_by,
-            updated_date,
-            is_updated,
+            user_id,
+            created_date,
+            1,
             communication_status,
             contact_mode,
             interest_rate,
-            response_status
-        )
-        VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [
-              result.insertId,
-              lead_action_id,
-              lead_status_id || null,
-              comments,
-              user_id,
-              created_date,
-              1,
-              communication_status,
-              contact_mode,
-              interest_rate,
-              response_status,
-            ],
-          );
+            response_status,
+          ],
+        );
 
-          affectedRows += history.affectedRows;
+        affectedRows += history.affectedRows;
 
-          await pool.query(trackQuery, [
-            result.insertId,
-            `Initial follow up completed`,
-            created_date,
-            user_id,
-          ]);
+        await connection.query(trackQuery, [
+          result.insertId,
+          `Initial follow up completed`,
+          created_date,
+          user_id,
+        ]);
 
+        if (next_follow_up_date) {
           const [next_follow_up] = await connection.query(
             `INSERT INTO lead_follow_up_history(
             lead_id,
@@ -446,7 +464,7 @@ const LeadModel = {
 
           affectedRows += next_follow_up.affectedRows;
 
-          await pool.query(trackQuery, [
+          await connection.query(trackQuery, [
             result.insertId,
             `Next follow up scheduled on ${next_follow_up_date}`,
             created_date,
@@ -5253,6 +5271,29 @@ const LeadModel = {
         );
         createdParams.push(...scopedMaxLh.params);
 
+        let tempScopeCondition = "1 = 1";
+        if (bucket === "Communication") {
+          const commConds = [
+            `(luh.communication_status = 1 OR cm.name = 'Communicated')`,
+          ];
+          if (actionStr === "phone") {
+            commConds.push(
+              `(luh.contact_mode = 1 OR LOWER(cm1.name) IN ('phone call', 'phone', 'call'))`,
+            );
+          } else if (actionStr === "whatsapp") {
+            commConds.push(
+              `(luh.contact_mode = 2 OR LOWER(cm1.name) = 'whatsapp')`,
+            );
+          } else if (actionStr === "direct") {
+            commConds.push(
+              `(luh.contact_mode = 7 OR LOWER(cm1.name) = 'direct')`,
+            );
+          }
+          tempScopeCondition = commConds.join(" AND ");
+        } else if (bucket === "Not Communication") {
+          tempScopeCondition = `(luh.communication_status = 2 OR cm.name = 'Not Communicated')`;
+        }
+
         let createdSql = `SELECT
           COUNT(*) as all_leads,
           IFNULL(SUM(CASE WHEN l.assigned_to LIKE '%${CONSTANT_STATUS.ONLINE}%' THEN 1 ELSE 0 END), 0) as hub_leads,
@@ -5284,13 +5325,13 @@ const LeadModel = {
           IFNULL(SUM(CASE WHEN (luh.communication_status = 2 OR cm.name = 'Not Communicated') AND (luh.contact_mode = 9 OR LOWER(cm1.name) = 'busy') THEN 1 ELSE 0 END), 0) as not_comm_busy_leads,
           IFNULL(SUM(CASE WHEN (luh.communication_status = 2 OR cm.name = 'Not Communicated') AND (luh.contact_mode = 10 OR LOWER(cm1.name) = 'call back') THEN 1 ELSE 0 END), 0) as not_comm_call_back_leads,
           IFNULL(SUM(CASE WHEN (luh.communication_status = 2 OR cm.name = 'Not Communicated') AND (luh.contact_mode = 6 OR LOWER(cm1.name) = 'data incorrect') THEN 1 ELSE 0 END), 0) as not_comm_data_incorrect_leads,
-          IFNULL(SUM(CASE WHEN COALESCE(luh.lead_status_id, l.lead_status_id) = 5 OR ls.name = 'Super Hot' THEN 1 ELSE 0 END), 0) as temp_super_hot,
-          IFNULL(SUM(CASE WHEN COALESCE(luh.lead_status_id, l.lead_status_id) = 1 OR ls.name = 'Hot' THEN 1 ELSE 0 END), 0) as temp_hot,
-          IFNULL(SUM(CASE WHEN COALESCE(luh.lead_status_id, l.lead_status_id) = 2 OR ls.name = 'Warm' THEN 1 ELSE 0 END), 0) as temp_warm,
-          IFNULL(SUM(CASE WHEN COALESCE(luh.lead_status_id, l.lead_status_id) = 3 OR ls.name = 'Cold' THEN 1 ELSE 0 END), 0) as temp_cold,
-          IFNULL(SUM(CASE WHEN COALESCE(luh.lead_status_id, l.lead_status_id) = 7 OR ls.name = 'Only Enquiry' THEN 1 ELSE 0 END), 0) as temp_only_enquiry,
-          IFNULL(SUM(CASE WHEN COALESCE(luh.lead_status_id, l.lead_status_id) = 6 OR ls.name = 'Not Interested' THEN 1 ELSE 0 END), 0) as temp_not_interested,
-          IFNULL(SUM(CASE WHEN COALESCE(luh.lead_status_id, l.lead_status_id) = 4 OR ls.name = 'Dormant' THEN 1 ELSE 0 END), 0) as temp_dormant,
+          IFNULL(SUM(CASE WHEN ${tempScopeCondition} AND (COALESCE(luh.lead_status_id, l.lead_status_id) = 5 OR ls.name = 'Super Hot') THEN 1 ELSE 0 END), 0) as temp_super_hot,
+          IFNULL(SUM(CASE WHEN ${tempScopeCondition} AND (COALESCE(luh.lead_status_id, l.lead_status_id) = 1 OR ls.name = 'Hot') THEN 1 ELSE 0 END), 0) as temp_hot,
+          IFNULL(SUM(CASE WHEN ${tempScopeCondition} AND (COALESCE(luh.lead_status_id, l.lead_status_id) = 2 OR ls.name = 'Warm') THEN 1 ELSE 0 END), 0) as temp_warm,
+          IFNULL(SUM(CASE WHEN ${tempScopeCondition} AND (COALESCE(luh.lead_status_id, l.lead_status_id) = 3 OR ls.name = 'Cold') THEN 1 ELSE 0 END), 0) as temp_cold,
+          IFNULL(SUM(CASE WHEN ${tempScopeCondition} AND (COALESCE(luh.lead_status_id, l.lead_status_id) = 7 OR ls.name = 'Only Enquiry') THEN 1 ELSE 0 END), 0) as temp_only_enquiry,
+          IFNULL(SUM(CASE WHEN ${tempScopeCondition} AND (COALESCE(luh.lead_status_id, l.lead_status_id) = 6 OR ls.name = 'Not Interested') THEN 1 ELSE 0 END), 0) as temp_not_interested,
+          IFNULL(SUM(CASE WHEN ${tempScopeCondition} AND (COALESCE(luh.lead_status_id, l.lead_status_id) = 4 OR ls.name = 'Dormant') THEN 1 ELSE 0 END), 0) as temp_dormant,
           IFNULL(SUM(CASE WHEN c.id IS NOT NULL THEN 1 ELSE 0 END), 0) as joinings
         FROM lead_master AS l
         ${needsBranchJoin ? getBranchJoins(true) : ""}
@@ -5457,14 +5498,23 @@ const LeadModel = {
       let countResult;
       let idRows;
 
-      if (
-        leadBucketCountsCache.has(cacheKey) &&
-        openLeadsCountsCache.has(cacheKey) &&
-        leadBranchCountsCache.has(cacheKey)
-      ) {
-        bucketCountResult = leadBucketCountsCache.get(cacheKey);
-        openLeadsCountResult = openLeadsCountsCache.get(cacheKey);
-        branchCountsResult = leadBranchCountsCache.get(cacheKey);
+      const cachedBucketCount = getCachedLeadEntry(
+        leadBucketCountsCache,
+        cacheKey,
+      );
+      const cachedOpenLeadsCount = getCachedLeadEntry(
+        openLeadsCountsCache,
+        cacheKey,
+      );
+      const cachedBranchCounts = getCachedLeadEntry(
+        leadBranchCountsCache,
+        cacheKey,
+      );
+
+      if (cachedBucketCount && cachedOpenLeadsCount && cachedBranchCounts) {
+        bucketCountResult = cachedBucketCount;
+        openLeadsCountResult = cachedOpenLeadsCount;
+        branchCountsResult = cachedBranchCounts;
 
         const [countRes, idsRes] = await Promise.all([
           pool.query(countSql, countParams),
@@ -5528,9 +5578,9 @@ const LeadModel = {
           region,
         );
 
-        leadBucketCountsCache.set(cacheKey, bucketCountResult);
-        openLeadsCountsCache.set(cacheKey, openLeadsCountResult);
-        leadBranchCountsCache.set(cacheKey, branchCountsResult);
+        setCachedLeadEntry(leadBucketCountsCache, cacheKey, bucketCountResult);
+        setCachedLeadEntry(openLeadsCountsCache, cacheKey, openLeadsCountResult);
+        setCachedLeadEntry(leadBranchCountsCache, cacheKey, branchCountsResult);
       }
 
       const result = await fetchFullLeadDetails(idRows.map((r) => r.id));
@@ -7141,12 +7191,18 @@ WHERE 1 = 1
       //   openLeadsCountsCache.set(cacheKey, openLeadsCountResult);
       // }
 
-      if (
-        leadBucketCountsCache.has(cacheKey) &&
-        openLeadsCountsCache.has(cacheKey)
-      ) {
-        bucketCountResult = leadBucketCountsCache.get(cacheKey);
-        openLeadsCountResult = openLeadsCountsCache.get(cacheKey);
+      const cachedBucketCount = getCachedLeadEntry(
+        leadBucketCountsCache,
+        cacheKey,
+      );
+      const cachedOpenLeadsCount = getCachedLeadEntry(
+        openLeadsCountsCache,
+        cacheKey,
+      );
+
+      if (cachedBucketCount && cachedOpenLeadsCount) {
+        bucketCountResult = cachedBucketCount;
+        openLeadsCountResult = cachedOpenLeadsCount;
 
         const startCount = Date.now();
         const startGet = Date.now();
@@ -7245,9 +7301,13 @@ WHERE 1 = 1
         bucketCountResult = bucketRes[0];
         openLeadsCountResult = openRes[0];
 
-        leadBucketCountsCache.set(cacheKey, bucketCountResult);
+        setCachedLeadEntry(leadBucketCountsCache, cacheKey, bucketCountResult);
 
-        openLeadsCountsCache.set(cacheKey, openLeadsCountResult);
+        setCachedLeadEntry(
+          openLeadsCountsCache,
+          cacheKey,
+          openLeadsCountResult,
+        );
       }
 
       // =========================================================
