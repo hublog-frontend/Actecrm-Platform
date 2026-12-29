@@ -877,6 +877,10 @@ const getWebsiteLead = async (request, response) => {
     page,
     limit,
     bucket,
+    region_id,
+    region,
+    branch_id,
+    branch,
   } = request.body;
   try {
     const result = await LeadModel.getWebsiteLead(
@@ -887,6 +891,8 @@ const getWebsiteLead = async (request, response) => {
       page,
       limit,
       bucket,
+      region_id || region || null,
+      branch_id || branch || null,
     );
     return response.status(200).send({
       message: "Website leads fetched successfully",

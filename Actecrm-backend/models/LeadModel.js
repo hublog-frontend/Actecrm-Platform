@@ -2991,10 +2991,19 @@ const LeadModel = {
     page,
     limit,
     bucket,
+    region_id = null,
+    branch_id = null,
   ) => {
     try {
       const queryParams = [];
-      const countParams = [];
+      const countParams = [
+        `%${CONSTANT_STATUS.ONLINE}%`,
+        `%${CONSTANT_STATUS.CHENNAI}%`,
+        `%${CONSTANT_STATUS.BANGALORE}%`,
+        `%${CONSTANT_STATUS.ONLINE}%`,
+        `%${CONSTANT_STATUS.CHENNAI}%`,
+        `%${CONSTANT_STATUS.BANGALORE}%`,
+      ];
 
       // Convert UTC datetime to IST for display
       const dateColumn = "CONVERT_TZ(wl.created_date, '+00:00', '+05:30')";
@@ -3087,13 +3096,19 @@ const LeadModel = {
 
       LEFT JOIN users AS ju
         ON wl.junk_by = ju.user_id
+      LEFT JOIN branches AS jb
+        ON jb.id = ju.branch_id
+      LEFT JOIN region AS jr
+        ON jr.id = jb.region_id
 
       WHERE ${filterCondition}
     `;
 
-      // Combined count query returns both live_leads and trash_leads in 1 scan
+      // Combined count query returns live_leads, trash_leads & region/branch-wise trash counts in 1 scan
       let bucketCountQuery = `
       SELECT
+        jb.id AS user_branch_id,
+        jr.id AS user_region_id,
         SUM(
           CASE
             WHEN wl.is_junk = 0 THEN 1
@@ -3106,9 +3121,49 @@ const LeadModel = {
             WHEN wl.is_junk = 1 THEN 1
             ELSE 0
           END
-        ) AS trash_leads
+        ) AS trash_leads,
+
+        SUM(
+          CASE
+            WHEN wl.is_junk = 1 AND wl.junk_by LIKE ? THEN 1
+            ELSE 0
+          END
+        ) AS hub_trash,
+
+        SUM(
+          CASE
+            WHEN wl.is_junk = 1 AND wl.junk_by LIKE ? THEN 1
+            ELSE 0
+          END
+        ) AS chennai_trash,
+
+        SUM(
+          CASE
+            WHEN wl.is_junk = 1 AND wl.junk_by LIKE ? THEN 1
+            ELSE 0
+          END
+        ) AS bangalore_trash,
+
+        SUM(
+          CASE
+            WHEN wl.is_junk = 1
+              AND (
+                wl.junk_by LIKE ?
+                OR wl.junk_by LIKE ?
+                OR wl.junk_by LIKE ?
+              )
+            THEN 1
+            ELSE 0
+          END
+        ) AS trash_branch_count
 
       FROM website_leads AS wl
+      LEFT JOIN users AS ju
+        ON wl.junk_by = ju.user_id
+      LEFT JOIN branches AS jb
+        ON jb.id = ju.branch_id
+      LEFT JOIN region AS jr
+        ON jr.id = jb.region_id
 
       WHERE ${baseCondition}
     `;
@@ -3148,6 +3203,18 @@ const LeadModel = {
         queryParams.push(start_date, end_date);
         countParams.push(start_date, end_date);
       }
+
+      if (bucket === "Trash" && region_id) {
+        getQuery += ` AND jr.id = ?`;
+        queryParams.push(region_id);
+      }
+
+      if (bucket === "Trash" && branch_id) {
+        getQuery += ` AND jb.id = ?`;
+        queryParams.push(branch_id);
+      }
+
+      bucketCountQuery += ` GROUP BY jb.id, jr.id`;
 
       // =========================================================
       // REGION PREFIX
@@ -3239,36 +3306,63 @@ const LeadModel = {
           AND created_date < DATE_ADD(CONVERT_TZ(CONCAT(?, ' 00:00:00'), '+05:30', '+00:00'), INTERVAL 1 DAY)
       `;
 
-      const trashCountQuery = `
-        SELECT
-          COUNT(wl.id) AS total,
-          SUM(CASE WHEN wl.junk_by LIKE ? THEN 1 ELSE 0 END) AS hub,
-          SUM(CASE WHEN wl.junk_by LIKE ? THEN 1 ELSE 0 END) AS chennai,
-          SUM(CASE WHEN wl.junk_by LIKE ? THEN 1 ELSE 0 END) AS bangalore
-        FROM website_leads AS wl
-        WHERE wl.is_deleted = 0
-          AND wl.is_junk = 1
-          AND (wl.assigned_to IS NULL OR wl.assigned_to = '')
-      `;
-
       // =========================================================
       // EXECUTE QUERIES CONCURRENTLY
       // =========================================================
 
-      const [[bucketCountResult], [rows], [todayStatsRows], [trashCount]] =
+      const [[bucketCountResult], [rows], [todayStatsRows], branchCatalog] =
         await Promise.all([
           pool.query(bucketCountQuery, countParams),
           pool.query(getQuery, queryParams),
           pool.query(todayStatsQuery, [today, today]),
-          pool.query(trashCountQuery, [
-            `%${CONSTANT_STATUS.ONLINE}%`,
-            `%${CONSTANT_STATUS.CHENNAI}%`,
-            `%${CONSTANT_STATUS.BANGALORE}%`,
-          ]),
+          getBranchCatalog(),
         ]);
 
-      const live_leads = parseInt(bucketCountResult[0]?.live_leads) || 0;
-      const trash_leads = parseInt(bucketCountResult[0]?.trash_leads) || 0;
+      const branchCountMap = new Map();
+      let live_leads = 0;
+      let trash_leads = 0;
+      let hubCount = 0;
+      let chennaiCount = 0;
+      let bangaloreCount = 0;
+
+      const filterRegionId = region_id ? Number(region_id) : null;
+      const filterBranchId = branch_id ? Number(branch_id) : null;
+
+      (bucketCountResult || []).forEach((row) => {
+        live_leads += Number(row.live_leads || 0);
+
+        if (row.user_branch_id != null) {
+          const bId = Number(row.user_branch_id);
+          branchCountMap.set(
+            bId,
+            (branchCountMap.get(bId) || 0) +
+              Number(row.trash_branch_count || 0),
+          );
+        }
+
+        const matchesRegion =
+          filterRegionId === null ||
+          (row.user_region_id != null &&
+            Number(row.user_region_id) === filterRegionId);
+        const matchesBranch =
+          filterBranchId === null ||
+          (row.user_branch_id != null &&
+            Number(row.user_branch_id) === filterBranchId);
+
+        if (matchesRegion && matchesBranch) {
+          trash_leads += Number(row.trash_leads || 0);
+          hubCount += Number(row.hub_trash || 0);
+          chennaiCount += Number(row.chennai_trash || 0);
+          bangaloreCount += Number(row.bangalore_trash || 0);
+        }
+      });
+
+      const branch_counts = buildBranchCounts(
+        branchCatalog,
+        branchCountMap,
+        region_id,
+      );
+
       const total = bucket === "Trash" ? trash_leads : live_leads;
 
       // =========================================================
@@ -3312,13 +3406,7 @@ const LeadModel = {
       // TRASH COUNTS
       // =========================================================
 
-      const totalTrash = parseInt(trashCount[0]?.total) || 0;
-
-      const hubCount = parseInt(trashCount[0]?.hub) || 0;
-
-      const chennaiCount = parseInt(trashCount[0]?.chennai) || 0;
-
-      const bangaloreCount = parseInt(trashCount[0]?.bangalore) || 0;
+      const totalTrash = trash_leads;
 
       // =========================================================
       // RETURN
@@ -3350,6 +3438,8 @@ const LeadModel = {
           chennai: chennaiCount,
           bangalore: bangaloreCount,
         },
+
+        branch_counts,
 
         pagination: {
           total: parseInt(total),
