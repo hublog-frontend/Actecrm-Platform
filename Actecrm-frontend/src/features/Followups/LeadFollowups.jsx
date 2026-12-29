@@ -146,7 +146,33 @@ export default function LeadFollowups() {
     overdue_count: 0,
     handled_count: 0,
     unhandled_count: 0,
+    avg_handling_time_seconds: null,
   });
+
+  const formatHandlingTime = (seconds) => {
+    if (
+      seconds === null ||
+      seconds === undefined ||
+      Number.isNaN(Number(seconds))
+    ) {
+      return "-";
+    }
+    const s = Math.max(0, Math.round(Number(seconds)));
+    if (s < 60) return `${s}s`;
+    if (s < 3600) {
+      const m = Math.floor(s / 60);
+      const remS = s % 60;
+      return `${m}m ${remS}s`;
+    }
+    if (s < 86400) {
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      return `${h}h ${m}m`;
+    }
+    const d = Math.floor(s / 86400);
+    const h = Math.floor((s % 86400) / 3600);
+    return `${d}d ${h}h`;
+  };
   const [statusCounts, setStatusCounts] = useState({ all: 0 });
   const [communicationActions, setCommunicationActions] = useState({});
   const [notCommunicationActions, setNotCommunicationActions] = useState({});
@@ -1163,6 +1189,17 @@ export default function LeadFollowups() {
               </p>
             </div>
             <div className="fu_header_actions">
+              <div className="avg_speed_to_lead_pill">
+                <span className="avg_speed_to_lead_icon">
+                  <FiClock size={11} />
+                </span>
+                <span className="avg_speed_to_lead_label">
+                  Avg. Follow-up Handling Time:
+                </span>
+                <span className="avg_speed_to_lead_value">
+                  {formatHandlingTime(summary?.avg_handling_time_seconds)}
+                </span>
+              </div>
               <Tooltip placement="top" title="Refresh">
                 <Button
                   className="leadmanager_refresh_button"

@@ -178,7 +178,18 @@ const FollowupModel = {
       }
 
       const handledSql = `
-        SELECT COUNT(*) AS handled_count
+        SELECT
+          COUNT(*) AS handled_count,
+          ROUND(
+            AVG(
+              CASE
+                WHEN lf.updated_date IS NOT NULL
+                  AND lf.next_follow_up_date IS NOT NULL
+                THEN GREATEST(0, TIMESTAMPDIFF(SECOND, lf.next_follow_up_date, lf.updated_date))
+                ELSE NULL
+              END
+            )
+          ) AS avg_handling_seconds
         FROM lead_follow_up_history AS lf
         INNER JOIN lead_master AS l ON l.id = lf.lead_id
         ${scopeJoinsSql}
@@ -890,6 +901,11 @@ const FollowupModel = {
 
       const handledCount = Number(handledRow?.handled_count || 0);
       const totalFollowups = handledCount + unhandledCount;
+      const avgHandlingSeconds =
+        handledRow?.avg_handling_seconds !== null &&
+        handledRow?.avg_handling_seconds !== undefined
+          ? Number(handledRow.avg_handling_seconds)
+          : null;
 
       const avgLeadScore =
         scoreCount > 0 ? Math.round(scoreSum / scoreCount) : null;
@@ -900,6 +916,7 @@ const FollowupModel = {
           overdue_count: overdueCount,
           handled_count: handledCount,
           unhandled_count: unhandledCount,
+          avg_handling_time_seconds: avgHandlingSeconds,
         },
         avg_lead_score: avgLeadScore,
         status_counts: statusCounts,
