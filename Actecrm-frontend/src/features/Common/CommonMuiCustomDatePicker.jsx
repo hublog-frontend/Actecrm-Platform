@@ -22,9 +22,9 @@ const PRESET_OPTIONS = [
   { value: "last15days", label: "Last 15 Days" },
   { value: "thisMonth", label: "This Month" },
   { value: "last30days", label: "Last 30 Days" },
-  { value: "last60days", label: "Last 60 Days" },
   { value: "last90days", label: "Last 90 Days" },
   { value: "thisYear", label: "This Year" },
+  { value: "previousYear", label: "Previous Year" },
   { value: "custom", label: "Custom Range" },
 ];
 
@@ -38,6 +38,21 @@ const getCompanyMonthsRange = (refDate, monthsCount = 1) => {
     base.date() <= 25 ? base.date(25) : base.date(25).add(1, "month");
   const cycleStart = cycleEnd.subtract(monthsCount, "month").date(26);
   return { start: cycleStart, end: cycleEnd };
+};
+
+/**
+ * Returns the custom company annual cycle (Dec 26 to Dec 25)
+ * offset by `yearsAgo` (0 = current cycle, 1 = previous cycle).
+ */
+const getCompanyYearRange = (refDate, yearsAgo = 0) => {
+  const base = dayjs(refDate);
+  const isAfterDec25 = base.month() === 11 && base.date() >= 26;
+  const currentCycleEndYear = isAfterDec25 ? base.year() + 1 : base.year();
+  const targetEndYear = currentCycleEndYear - yearsAgo;
+  return {
+    start: dayjs().year(targetEndYear - 1).month(11).date(26),
+    end: dayjs().year(targetEndYear).month(11).date(25),
+  };
 };
 
 export default function CommonMuiCustomDatePicker({
@@ -68,6 +83,8 @@ export default function CommonMuiCustomDatePicker({
 
       if (startDay && endDay) {
         const thisMonthRange = getCompanyMonthsRange(today, 1);
+        const thisYearRange = getCompanyYearRange(today, 0);
+        const previousYearRange = getCompanyYearRange(today, 1);
 
         if (startDay.isSame(today, "day") && endDay.isSame(today, "day")) {
           setOption("today");
@@ -97,23 +114,20 @@ export default function CommonMuiCustomDatePicker({
         ) {
           setOption("last30days");
         } else if (
-          startDay.isSame(today.subtract(59, "day"), "day") &&
-          endDay.isSame(today, "day")
-        ) {
-          setOption("last60days");
-        } else if (
           startDay.isSame(today.subtract(89, "day"), "day") &&
           endDay.isSame(today, "day")
         ) {
           setOption("last90days");
         } else if (
-          startDay.isSame(
-            today.subtract(1, "year").month(11).date(26),
-            "day",
-          ) &&
-          endDay.isSame(today.month(11).date(25), "day")
+          startDay.isSame(thisYearRange.start, "day") &&
+          endDay.isSame(thisYearRange.end, "day")
         ) {
           setOption("thisYear");
+        } else if (
+          startDay.isSame(previousYearRange.start, "day") &&
+          endDay.isSame(previousYearRange.end, "day")
+        ) {
+          setOption("previousYear");
         } else {
           setOption("custom");
         }
@@ -171,10 +185,6 @@ export default function CommonMuiCustomDatePicker({
         newStart = today.subtract(29, "day");
         newEnd = today;
         break;
-      case "last60days":
-        newStart = today.subtract(59, "day");
-        newEnd = today;
-        break;
       case "last90days":
         newStart = today.subtract(89, "day");
         newEnd = today;
@@ -187,10 +197,18 @@ export default function CommonMuiCustomDatePicker({
         newStart = today.subtract(14, "day");
         newEnd = today;
         break;
-      case "thisYear":
-        newStart = dayjs().subtract(1, "year").month(11).date(26); // Previous year Dec 26
-        newEnd = dayjs().month(11).date(25); // Current year Dec 25
+      case "thisYear": {
+        const range = getCompanyYearRange(today, 0);
+        newStart = range.start;
+        newEnd = range.end;
         break;
+      }
+      case "previousYear": {
+        const range = getCompanyYearRange(today, 1);
+        newStart = range.start;
+        newEnd = range.end;
+        break;
+      }
       case "custom":
         // keep current start/end
         break;

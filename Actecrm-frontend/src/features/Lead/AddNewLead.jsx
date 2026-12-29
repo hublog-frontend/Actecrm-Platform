@@ -240,6 +240,10 @@ const AddNewLead = forwardRef(
     const [followUpStatusId, setFollowUpStatusId] = useState("");
     const [followUpStatusIdError, setFollowUpStatusIdError] = useState("");
     const [expectDateJoin, setExpectDateJoin] = useState(null);
+    const [referralNameError, setReferralNameError] = useState("");
+    const [preferredModeError, setPreferredModeError] = useState("");
+    const [batchTimingsError, setBatchTimingsError] = useState("");
+    const [preferredBatchError, setPreferredBatchError] = useState("");
 
     const [regionId, setRegionId] = useState(null);
     const [leadOwnerBranch, setLeadOwnerBranch] = useState(null);
@@ -279,6 +283,8 @@ const AddNewLead = forwardRef(
       { id: 2, name: "Not Communicated" },
     ];
     const [communicationStatus, setCommunicationStatus] = useState(null);
+    const [communicationStatusError, setCommunicationStatusError] =
+      useState("");
     const [contactMode, setContactMode] = useState(null);
     const [contactModeError, setContactModeError] = useState("");
     const [responseStatus, setResponseStatus] = useState(null);
@@ -1506,27 +1512,18 @@ const AddNewLead = forwardRef(
       const countryValidate = selectValidator(countryId);
       const stateValidate = selectValidator(stateId);
       const cityValidate = selectValidator(areaId);
-      const leadSourceValidate =
-        primaryCourse || communicationStatus ? selectValidator(leadSource) : "";
-      // const leadSubSourceValidate =
-      //   leadSource == null ||
-      //   leadSource == "" ||
-      //   leadSource == 2 ||
-      //   leadSource == 3 ||
-      //   leadSource == 6
-      //     ? ""
-      //     : selectValidator(leadSubSource);
+      const leadSourceValidate = selectValidator(leadSource);
+      const referralNameValidate =
+        leadSource == 6 ? addressValidator(referralName) : "";
       const regionIdValidate = selectValidator(regionId);
-      const primaryCourseValidate = communicationStatus
-        ? selectValidator(primaryCourse)
-        : "";
-      const primaryFeesValidate =
-        primaryCourse || communicationStatus
-          ? selectValidator(Number(primaryFees))
-          : "";
+      const primaryCourseValidate = selectValidator(primaryCourse);
+      const primaryFeesValidate = selectValidator(Number(primaryFees));
       const branchValidate = "";
+      const preferredModeValidate = selectValidator(preferredMode);
       const preferredBranchValidate =
         preferredMode == 2 ? selectValidator(preferredBranchId) : "";
+      const batchTimingsValidate = selectValidator(batchTimings);
+      const preferredBatchValidate = selectValidator(preferredBatch);
       const counselTypeValidate =
         !hasScreeningSaved &&
         !isReAssign &&
@@ -1534,12 +1531,17 @@ const AddNewLead = forwardRef(
         (counsel === "Given" || counsel === "Demo Scheduled")
           ? selectValidator(counselType)
           : "";
-      const contactModeValidate = communicationStatus
-        ? selectValidator(contactMode)
-        : "";
+      const communicationStatusValidate =
+        !hasScreeningSaved && !isReAssign
+          ? selectValidator(communicationStatus)
+          : "";
+      const contactModeValidate =
+        !hasScreeningSaved && !isReAssign ? selectValidator(contactMode) : "";
       const responseStatusValidate = "";
       const leadTemperatureValidate =
-        communicationStatus == 1 ? selectValidator(leadTemperature) : "";
+        !hasScreeningSaved && !isReAssign && communicationStatus == 1
+          ? selectValidator(leadTemperature)
+          : "";
       const followUpStatusIdValidate = "";
       const nxtFollowupDateValidate =
         leadTemperature == 6
@@ -1580,9 +1582,14 @@ const AddNewLead = forwardRef(
       setStateError(stateValidate);
       setAreaError(cityValidate);
       setLeadSourceError(leadSourceValidate);
+      setReferralNameError(referralNameValidate);
       // setLeadSubSourceError(leadSubSourceValidate);
       setPrimaryCourseError(primaryCourseValidate);
       setPrimaryFeesError(primaryFeesValidate);
+      setPreferredModeError(preferredModeValidate);
+      setBatchTimingsError(batchTimingsValidate);
+      setPreferredBatchError(preferredBatchValidate);
+      setCommunicationStatusError(communicationStatusValidate);
       setContactModeError(contactModeValidate);
       setResponseStatusError(responseStatusValidate);
       setLeadTemperatureError(leadTemperatureValidate);
@@ -1603,10 +1610,15 @@ const AddNewLead = forwardRef(
         stateValidate ||
         cityValidate ||
         leadSourceValidate ||
+        referralNameValidate ||
         primaryCourseValidate ||
         primaryFeesValidate ||
+        preferredModeValidate ||
         preferredBranchValidate ||
+        batchTimingsValidate ||
+        preferredBatchValidate ||
         counselTypeValidate ||
+        communicationStatusValidate ||
         contactModeValidate ||
         responseStatusValidate ||
         leadTemperatureValidate ||
@@ -1990,6 +2002,7 @@ const AddNewLead = forwardRef(
       setNxtFollowupDate(null);
       setNxtFollowupDateError("");
       setCommunicationStatus(null);
+      setCommunicationStatusError("");
       setContactMode(null);
       setContactModeError("");
       setResponseStatus(null);
@@ -2019,11 +2032,15 @@ const AddNewLead = forwardRef(
       setLeadSubSource(null);
       setLeadSubSourceError("");
       setReferralName("");
+      setReferralNameError("");
       setPreferredMode(null);
+      setPreferredModeError("");
       setPreferredBranchId(null);
       setPreferredBranchError("");
       setPreferredBatch(1);
+      setPreferredBatchError("");
       setBatchTimings(1);
+      setBatchTimingsError("");
       setCounsel("Not Given");
       setCounselType(null);
       setCounselTypeError("");
@@ -2576,32 +2593,16 @@ const AddNewLead = forwardRef(
                 <div style={{ marginBottom: "14px" }}>
                   <CommonSelectField
                     label="Lead Source"
-                    required={false}
+                    required={true}
                     value={leadSource}
                     onChange={(e) => {
                       const value = e.target.value;
                       setLeadSource(value);
-                      // setLeadSubSource(null);
-                      // if (value == 2 || value == 3 || value == 6) {
-                      //   setLeadSubSourceOptions([]);
-                      //   setLeadSubSource(null);
-                      //   setLeadSubSourceError("");
-                      // } else if (value) {
-                      //   getLeadSubSourceData(value);
-                      //   if (validationTrigger) {
-                      //     setLeadSubSourceError(selectValidator(leadSubSource));
-                      //   }
-                      // } else {
-                      //   setLeadSubSourceError("");
-                      // }
-                      //validation
-                      if (
-                        (primaryCourse || communicationStatus) &&
-                        validationTrigger
-                      ) {
+                      if (value != 6) {
+                        setReferralNameError("");
+                      }
+                      if (validationTrigger) {
                         setLeadSourceError(selectValidator(value));
-                      } else {
-                        setLeadSourceError("");
                       }
                     }}
                     options={leadTypeOptions}
@@ -2689,7 +2690,15 @@ const AddNewLead = forwardRef(
                       label="Referral Name"
                       required={true}
                       value={referralName}
-                      onChange={(e) => setReferralName(e.target.value)}
+                      onChange={(e) => {
+                        setReferralName(e.target.value);
+                        if (validationTrigger) {
+                          setReferralNameError(
+                            addressValidator(e.target.value),
+                          );
+                        }
+                      }}
+                      error={referralNameError}
                       placeholder="Enter referral name"
                       height={"35px"}
                       labelFontSize={"11.5px"}
@@ -2766,7 +2775,7 @@ const AddNewLead = forwardRef(
                         setCourseSearchText("");
                         setCourseSearchOptions([]);
                       }
-                      if (communicationStatus && validationTrigger) {
+                      if (validationTrigger) {
                         setPrimaryCourseError(selectValidator(e.target.value));
                       } else {
                         setPrimaryCourseError("");
@@ -2774,7 +2783,11 @@ const AddNewLead = forwardRef(
 
                       if (!e.target.value) {
                         setPrimaryFees("");
-                        setPrimaryFeesError("");
+                        if (validationTrigger) {
+                          setPrimaryFeesError(selectValidator(0));
+                        } else {
+                          setPrimaryFeesError("");
+                        }
                       }
                     }}
                     inputValue={courseSearchText}
@@ -2828,7 +2841,7 @@ const AddNewLead = forwardRef(
                             ]),
                     ]}
                     error={primaryCourseError}
-                    required={false}
+                    required={true}
                     height={"35px"}
                     labelFontSize={"11.5px"}
                     errorFontSize={"9px"}
@@ -2840,7 +2853,7 @@ const AddNewLead = forwardRef(
                 <div style={{ marginBottom: "21px" }}>
                   <CommonInputField
                     label="Fees"
-                    required={false}
+                    required={true}
                     value={primaryFees}
                     type={"number"}
                     startAdornment={
@@ -2853,7 +2866,7 @@ const AddNewLead = forwardRef(
                     }
                     onChange={(e) => {
                       setPrimaryFees(e.target.value);
-                      if (communicationStatus && validationTrigger) {
+                      if (validationTrigger) {
                         setPrimaryFeesError(
                           selectValidator(Number(e.target.value)),
                         );
@@ -2872,6 +2885,7 @@ const AddNewLead = forwardRef(
                 <div style={{ marginBottom: "22px" }}>
                   <CommonSelectField
                     label="Training Mode"
+                    required={true}
                     value={preferredMode}
                     startAdornment={
                       <InputAdornment
@@ -2884,6 +2898,9 @@ const AddNewLead = forwardRef(
                     onChange={(e) => {
                       const modeVal = e.target.value;
                       setPreferredMode(modeVal);
+                      if (validationTrigger) {
+                        setPreferredModeError(selectValidator(modeVal));
+                      }
                       if (modeVal == 2) {
                         fetchClassroomBranches();
                       } else {
@@ -2892,7 +2909,7 @@ const AddNewLead = forwardRef(
                       }
                     }}
                     options={TRAINING_MODE_OPTIONS}
-                    error={""}
+                    error={preferredModeError}
                     height={"35px"}
                     labelFontSize={"11.5px"}
                     errorFontSize={"9px"}
@@ -2937,6 +2954,7 @@ const AddNewLead = forwardRef(
                 <div style={{ marginBottom: "22px" }}>
                   <CommonSelectField
                     label="Batch Type"
+                    required={true}
                     startAdornment={
                       <InputAdornment
                         position="start"
@@ -2947,9 +2965,13 @@ const AddNewLead = forwardRef(
                     }
                     onChange={(e) => {
                       setBatchTimings(e.target.value);
+                      if (validationTrigger) {
+                        setBatchTimingsError(selectValidator(e.target.value));
+                      }
                     }}
                     options={BATCH_TYPE_OPTIONS}
                     value={batchTimings}
+                    error={batchTimingsError}
                     height={"35px"}
                     labelFontSize={"11.5px"}
                     errorFontSize={"9px"}
@@ -2960,6 +2982,7 @@ const AddNewLead = forwardRef(
                 <div style={{ marginBottom: "0px" }}>
                   <CommonSelectField
                     label="Batch Mode"
+                    required={true}
                     startAdornment={
                       <InputAdornment
                         position="start"
@@ -2970,9 +2993,13 @@ const AddNewLead = forwardRef(
                     }
                     onChange={(e) => {
                       setPreferredBatch(e.target.value);
+                      if (validationTrigger) {
+                        setPreferredBatchError(selectValidator(e.target.value));
+                      }
                     }}
                     options={BATCH_MODE_OPTIONS}
                     value={preferredBatch}
+                    error={preferredBatchError}
                     height={"35px"}
                     labelFontSize={"11.5px"}
                     errorFontSize={"9px"}
@@ -3091,7 +3118,8 @@ const AddNewLead = forwardRef(
                           color: "#1e293b",
                         }}
                       >
-                        Communication
+                        Communication{" "}
+                        <span style={{ color: "#ef4444" }}>*</span>
                       </span>
                       <span style={{ fontSize: "10px", color: "#94a3b8" }}>
                         1-tap select
@@ -3128,14 +3156,14 @@ const AddNewLead = forwardRef(
                               setAddTodayFollowup(false);
                               setExpectDateJoin(null);
                               setComments(comments == "Junk" ? "" : comments);
+                              if (validationTrigger) {
+                                setCommunicationStatusError(
+                                  selectValidator(value),
+                                );
+                              } else {
+                                setCommunicationStatusError("");
+                              }
                               if (value && validationTrigger) {
-                                setLeadSourceError(selectValidator(leadSource));
-                                setPrimaryCourseError(
-                                  selectValidator(primaryCourse),
-                                );
-                                setPrimaryFeesError(
-                                  selectValidator(Number(primaryFees)),
-                                );
                                 setContactModeError(selectValidator(null));
                                 setResponseStatusError("");
                                 setLeadTemperatureError(
@@ -3144,9 +3172,6 @@ const AddNewLead = forwardRef(
                                 setFollowUpStatusIdError("");
                                 setNxtFollowupDateError(selectValidator(null));
                               } else {
-                                setLeadSourceError("");
-                                setPrimaryCourseError("");
-                                setPrimaryFeesError("");
                                 setContactModeError("");
                                 setResponseStatusError("");
                                 setLeadTemperatureError("");
@@ -3172,6 +3197,17 @@ const AddNewLead = forwardRef(
                         );
                       })}
                     </div>
+                    {communicationStatusError && (
+                      <div
+                        style={{
+                          fontSize: "10px",
+                          color: "#d32f2f",
+                          marginTop: "4px",
+                        }}
+                      >
+                        Communication {communicationStatusError}
+                      </div>
+                    )}
                   </div>
 
                   {/* 2. Mode / Reason */}
@@ -3194,9 +3230,7 @@ const AddNewLead = forwardRef(
                         {communicationStatus == 2
                           ? "Non-Communication Reason"
                           : "Communication Mode"}
-                        {communicationStatus ? (
-                          <span style={{ color: "#ef4444" }}> *</span>
-                        ) : null}
+                        <span style={{ color: "#ef4444" }}> *</span>
                       </span>
                     </div>
                     <div
@@ -3563,7 +3597,7 @@ const AddNewLead = forwardRef(
                                 ) : (
                                   <span className="adm_filter_pill_dot" />
                                 )}
-                                <span>{opt.name}</span>
+                                <span>{opt.filterLabel || opt.name}</span>
                               </button>
                             );
                           })}
@@ -3679,6 +3713,7 @@ const AddNewLead = forwardRef(
                           labelMarginTop={"0px"}
                           iconSize={"15px"}
                           disabled={contactMode == 6 || !communicationStatus}
+                          errorFontSize={"9px"}
                         />
                       </div>
                     </>
@@ -3696,7 +3731,7 @@ const AddNewLead = forwardRef(
                       <SectionHeader title="5. Follow-Up Planning" />
                     </div>
                   </div>
-                  <div style={{ marginBottom: "4px" }}>
+                  <div style={{ marginBottom: "4px", marginTop: "-8px" }}>
                     <div
                       style={{
                         display: "flex",
@@ -3791,7 +3826,7 @@ const AddNewLead = forwardRef(
                         })}
                       </div>
                     </div>
-                    <Row gutter={[10, 10]}>
+                    <Row gutter={[10, 10]} style={{ marginBottom: "8px" }}>
                       <Col xs={24} sm={12}>
                         <CommonNxtFollowupDatePicker
                           label="Next Follow-up Date"
@@ -3809,7 +3844,7 @@ const AddNewLead = forwardRef(
                           error={nxtFollowupDateError}
                           height={"32px"}
                           fontSize={"12px"}
-                          errorFontSize={"10px"}
+                          errorFontSize={"9px"}
                           labelFontSize={"11px"}
                           labelMarginTop={"0px"}
                           iconSize={"15px"}

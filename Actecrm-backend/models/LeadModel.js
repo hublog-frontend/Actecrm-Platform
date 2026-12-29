@@ -1496,7 +1496,7 @@ const LeadModel = {
         affectedRows += insert_follow_up.affectedRows;
 
         const [update_lead_master] = await pool.query(
-          `UPDATE lead_master SET next_follow_up_date = ?, comments = ?, lead_status_id = COALESCE(?, lead_status_id), lead_score = COALESCE(?, lead_score) WHERE id = ?`,
+          `UPDATE lead_master SET next_follow_up_date = ?, comments = ?, lead_status_id = ?, lead_score = COALESCE(?, lead_score) WHERE id = ?`,
           [
             next_follow_up_date,
             comments,

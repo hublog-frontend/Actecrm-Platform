@@ -126,6 +126,7 @@ export const LEAD_TEMP_OPTIONS = [
   {
     id: 5,
     name: "Super Hot (0-7 Days)",
+    filterLabel: "Super Hot • 0–7 Days",
     color: "#be123c",
     bg: "transparent",
     noIconBg: true,
@@ -135,6 +136,7 @@ export const LEAD_TEMP_OPTIONS = [
   {
     id: 1,
     name: "Hot (8-30 Days)",
+    filterLabel: "Hot • 8–30 Days",
     color: "#c2410c",
     bg: "transparent",
     noIconBg: true,
@@ -144,6 +146,7 @@ export const LEAD_TEMP_OPTIONS = [
   {
     id: 2,
     name: "Warm (Next month)",
+    filterLabel: "Warm • Next Month",
     color: "#a16207",
     bg: "transparent",
     noIconBg: true,
@@ -153,6 +156,7 @@ export const LEAD_TEMP_OPTIONS = [
   {
     id: 3,
     name: "Cold (2-3 months)",
+    filterLabel: "Cold • 2–3 Months",
     color: "#1d4ed8",
     bg: "transparent",
     noIconBg: true,
@@ -171,6 +175,7 @@ export const LEAD_TEMP_OPTIONS = [
   {
     id: 6,
     name: "Not Interested (Closed)",
+    filterLabel: "Not Interested • Closed",
     color: "#475569",
     bg: "transparent",
     noIconBg: true,

@@ -39,7 +39,7 @@ import CommonMuiCustomDatePicker from "../Common/CommonMuiCustomDatePicker";
 import CommonSelectField from "../Common/CommonSelectField";
 import CommonMultiSelectField from "../Common/CommonMultiSelectField";
 import CommonTable from "../Common/CommonTable";
-import { getCurrentandPreviousweekDate } from "../Common/Validation";
+import { getTodayToToday } from "../Common/Validation";
 import {
   getBranches,
   getDashboardComparisonData,
@@ -648,9 +648,7 @@ export default function NewDashboard() {
   const isRegionLocked =
     !hasAllRegionsPermission && Boolean(roleRegionFallback);
 
-  const [selectedDates, setSelectedDates] = useState(() =>
-    getCurrentandPreviousweekDate(),
-  );
+  const [selectedDates, setSelectedDates] = useState(() => getTodayToToday());
   const [selectedRegionId, setSelectedRegionId] = useState(() =>
     hasAllRegionsPermission ? null : getRoleRegionFallback(),
   );
@@ -984,7 +982,7 @@ export default function NewDashboard() {
   };
 
   const handleDashboardRefresh = () => {
-    const defaultDates = getCurrentandPreviousweekDate();
+    const defaultDates = getTodayToToday();
     const defaultRegion = hasAllRegionsPermission
       ? null
       : getRoleRegionFallback();

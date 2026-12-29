@@ -841,7 +841,7 @@ export default function LeadFollowups() {
         title: "Lead Temp.",
         key: "lead_status",
         dataIndex: "lead_status",
-        width: 145,
+        width: 170,
         align: "center",
         isChecked: true,
         render: (text, record) => {
@@ -1672,10 +1672,16 @@ export default function LeadFollowups() {
                     const nextFilter = isAlreadyActive ? "all" : "communicated";
                     setActionFilter(nextFilter);
                     setSubActionFilter("all");
+                    if (nextFilter === "not_communicated") {
+                      setLeadStatusId(null);
+                    }
                     setPagination((prev) => ({ ...prev, page: 1 }));
                     fetchFollowups({
                       actionFilter: nextFilter,
                       subActionFilter: "all",
+                      ...(nextFilter === "not_communicated"
+                        ? { leadStatusId: null }
+                        : {}),
                       pageNumber: 1,
                     });
                   }}
@@ -1695,10 +1701,16 @@ export default function LeadFollowups() {
                       : "not_communicated";
                     setActionFilter(nextFilter);
                     setSubActionFilter("all");
+                    if (nextFilter === "not_communicated") {
+                      setLeadStatusId(null);
+                    }
                     setPagination((prev) => ({ ...prev, page: 1 }));
                     fetchFollowups({
                       actionFilter: nextFilter,
                       subActionFilter: "all",
+                      ...(nextFilter === "not_communicated"
+                        ? { leadStatusId: null }
+                        : {}),
                       pageNumber: 1,
                     });
                   }}
@@ -1853,43 +1865,45 @@ export default function LeadFollowups() {
               </div>
             )}
 
-            <div className="leads_stage_sub_row leads_temp_bucket_row">
-              <span className="leads_stage_section_label">Lead Temp:</span>
-              {LEAD_TEMP_OPTIONS.map((opt) => {
-                const active = String(leadStatusId) === String(opt.id);
-                const count = leadTempCounts?.[opt.id] ?? 0;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    className={`adm_filter_pill ${active ? "active" : ""}`}
-                    style={{ "--pill-color": opt.color || "#4f46e5" }}
-                    onClick={() => {
-                      const nextTempId = active ? null : opt.id;
-                      setLeadStatusId(nextTempId);
-                      setPagination((prev) => ({ ...prev, page: 1 }));
-                      fetchFollowups({
-                        leadStatusId: nextTempId,
-                        pageNumber: 1,
-                      });
-                    }}
-                  >
-                    {opt.icon && (
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          color: active ? "#ffffff" : opt.color || "#4f46e5",
-                        }}
-                      >
-                        {opt.icon}
-                      </span>
-                    )}
-                    <span>{`${opt.name} (${count})`}</span>
-                  </button>
-                );
-              })}
-            </div>
+            {actionFilter !== "not_communicated" && (
+              <div className="leads_stage_sub_row leads_temp_bucket_row">
+                <span className="leads_stage_section_label">Lead Temp:</span>
+                {LEAD_TEMP_OPTIONS.map((opt) => {
+                  const active = String(leadStatusId) === String(opt.id);
+                  const count = leadTempCounts?.[opt.id] ?? 0;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={`adm_filter_pill ${active ? "active" : ""}`}
+                      style={{ "--pill-color": opt.color || "#4f46e5" }}
+                      onClick={() => {
+                        const nextTempId = active ? null : opt.id;
+                        setLeadStatusId(nextTempId);
+                        setPagination((prev) => ({ ...prev, page: 1 }));
+                        fetchFollowups({
+                          leadStatusId: nextTempId,
+                          pageNumber: 1,
+                        });
+                      }}
+                    >
+                      {opt.icon && (
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            color: active ? "#ffffff" : opt.color || "#4f46e5",
+                          }}
+                        >
+                          {opt.icon}
+                        </span>
+                      )}
+                      <span>{`${opt.filterLabel || opt.name} (${count})`}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Follow-ups Table */}

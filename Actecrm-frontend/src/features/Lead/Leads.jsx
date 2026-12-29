@@ -733,7 +733,7 @@ export default function Leads({
       key: "comments",
       dataIndex: "comments",
       fixed: "right",
-      width: 200,
+      width: 160,
       render: (text) => {
         return <EllipsisTooltip text={text} />;
       },
@@ -1364,7 +1364,7 @@ export default function Leads({
             case "comments":
               return {
                 ...col,
-                width: 200,
+                width: 160,
                 render: (text) => {
                   return <EllipsisTooltip text={text} />;
                 },
@@ -1372,7 +1372,7 @@ export default function Leads({
             case "action":
               return {
                 ...col,
-                width: 140,
+                width: 130,
                 render: (text, record) => {
                   const isAfter45Days = checkIsAfter45Days(record.created_date);
                   return (
@@ -3359,15 +3359,24 @@ export default function Leads({
                   const nextBucket = isAlreadyActive ? "All" : "Communication";
                   setLeadBucketName(nextBucket);
                   setLeadActionFilter("all");
+                  if (nextBucket === "Not Communication") {
+                    setLeadStatusId(null);
+                  }
                   dispatch(
                     storeLeadFilterValues({
                       bucket: nextBucket === "All" ? "" : nextBucket,
+                      ...(nextBucket === "Not Communication"
+                        ? { lead_status_id: null }
+                        : {}),
                       pageNumber: 1,
                       pageLimit: pagination.limit,
                     }),
                   );
                   fetchAllLeadsData({
                     bucket: nextBucket === "All" ? "" : nextBucket,
+                    ...(nextBucket === "Not Communication"
+                      ? { leadStatusId: null }
+                      : {}),
                     pageNumber: 1,
                     actionOverride: "all",
                   });
@@ -3389,15 +3398,24 @@ export default function Leads({
                     : "Not Communication";
                   setLeadBucketName(nextBucket);
                   setLeadActionFilter("all");
+                  if (nextBucket === "Not Communication") {
+                    setLeadStatusId(null);
+                  }
                   dispatch(
                     storeLeadFilterValues({
                       bucket: nextBucket === "All" ? "" : nextBucket,
+                      ...(nextBucket === "Not Communication"
+                        ? { lead_status_id: null }
+                        : {}),
                       pageNumber: 1,
                       pageLimit: pagination.limit,
                     }),
                   );
                   fetchAllLeadsData({
                     bucket: nextBucket === "All" ? "" : nextBucket,
+                    ...(nextBucket === "Not Communication"
+                      ? { leadStatusId: null }
+                      : {}),
                     pageNumber: 1,
                     actionOverride: "all",
                   });
@@ -3571,51 +3589,53 @@ export default function Leads({
           )}
 
           {/* Lead Temperature Buckets */}
-          <div className="leads_stage_sub_row leads_temp_bucket_row">
-            <span className="leads_stage_section_label">Lead Temp:</span>
-            {LEAD_TEMP_OPTIONS.map((opt) => {
-              const active = String(leadStatusId) === String(opt.id);
-              const count = leadTempCounts?.[opt.id] ?? 0;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className={`adm_filter_pill ${active ? "active" : ""}`}
-                  style={{ "--pill-color": opt.color || "#4f46e5" }}
-                  onClick={() => {
-                    const nextTempId = active ? null : opt.id;
-                    setLeadStatusId(nextTempId);
-                    dispatch(
-                      storeLeadFilterValues({
-                        lead_status_id: nextTempId,
+          {leadBucketName !== "Not Communication" && (
+            <div className="leads_stage_sub_row leads_temp_bucket_row">
+              <span className="leads_stage_section_label">Lead Temp:</span>
+              {LEAD_TEMP_OPTIONS.map((opt) => {
+                const active = String(leadStatusId) === String(opt.id);
+                const count = leadTempCounts?.[opt.id] ?? 0;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`adm_filter_pill ${active ? "active" : ""}`}
+                    style={{ "--pill-color": opt.color || "#4f46e5" }}
+                    onClick={() => {
+                      const nextTempId = active ? null : opt.id;
+                      setLeadStatusId(nextTempId);
+                      dispatch(
+                        storeLeadFilterValues({
+                          lead_status_id: nextTempId,
+                          pageNumber: 1,
+                          pageLimit: pagination.limit,
+                        }),
+                      );
+                      fetchAllLeadsData({
+                        bucket: leadBucketName === "All" ? "" : leadBucketName,
+                        actionOverride: leadActionFilter,
+                        leadStatusId: nextTempId,
                         pageNumber: 1,
-                        pageLimit: pagination.limit,
-                      }),
-                    );
-                    fetchAllLeadsData({
-                      bucket: leadBucketName === "All" ? "" : leadBucketName,
-                      actionOverride: leadActionFilter,
-                      leadStatusId: nextTempId,
-                      pageNumber: 1,
-                    });
-                  }}
-                >
-                  {opt.icon && (
-                    <span
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        color: active ? "#ffffff" : opt.color || "#4f46e5",
-                      }}
-                    >
-                      {opt.icon}
-                    </span>
-                  )}
-                  <span>{`${opt.name} (${count})`}</span>
-                </button>
-              );
-            })}
-          </div>
+                      });
+                    }}
+                  >
+                    {opt.icon && (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          color: active ? "#ffffff" : opt.color || "#4f46e5",
+                        }}
+                      >
+                        {opt.icon}
+                      </span>
+                    )}
+                    <span>{`${opt.filterLabel || opt.name} (${count})`}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

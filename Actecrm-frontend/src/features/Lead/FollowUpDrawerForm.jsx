@@ -73,9 +73,7 @@ export default function FollowUpDrawerForm({
     leadDetails?.counsel_type || null,
   );
   const [counselTypeError, setCounselTypeError] = useState("");
-  const [leadTemperature, setLeadTemperature] = useState(
-    leadDetails?.lead_status_id || null,
-  );
+  const [leadTemperature, setLeadTemperature] = useState(null);
   const [leadTemperatureError, setLeadTemperatureError] = useState("");
   const [nxtFollowupDate, setNxtFollowupDate] = useState(null);
   const [nxtFollowupDateError, setNxtFollowupDateError] = useState("");
@@ -118,7 +116,7 @@ export default function FollowUpDrawerForm({
       setCounsel(leadDetails?.counsel || "Not Given");
       setCounselType(leadDetails?.counsel_type || null);
       setCounselTypeError("");
-      setLeadTemperature(leadDetails?.lead_status_id || null);
+      setLeadTemperature(null);
       setLeadTemperatureError("");
     }
   }, [isOpen, leadDetails]);
@@ -858,20 +856,13 @@ export default function FollowUpDrawerForm({
                       setCounselType(null);
                       setCounselTypeError("");
                     }
-                    if (value == 2) {
-                      setLeadTemperature(null);
-                      setLeadTemperatureError("");
-                    } else {
-                      setLeadTemperature(leadDetails?.lead_status_id || null);
-                      setLeadTemperatureError("");
-                    }
+                    setLeadTemperature(null);
+                    setLeadTemperatureError("");
                     if (validationTrigger) {
                       setCommunicationStatusError(selectValidator(value));
                       setContactModeError(selectValidator(null));
                       setLeadTemperatureError(
-                        value == 1
-                          ? selectValidator(leadDetails?.lead_status_id || null)
-                          : "",
+                        value == 1 ? selectValidator(null) : "",
                       );
                     } else {
                       setCommunicationStatusError("");
@@ -1205,7 +1196,7 @@ export default function FollowUpDrawerForm({
                     ) : (
                       <span className="adm_filter_pill_dot" />
                     )}
-                    <span>{opt.name}</span>
+                    <span>{opt.filterLabel || opt.name}</span>
                   </button>
                 );
               })}
