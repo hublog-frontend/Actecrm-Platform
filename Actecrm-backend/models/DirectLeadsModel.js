@@ -1,5 +1,62 @@
 const pool = require("../config/dbconfig");
 
+// Lightweight 5-minute cache for static region + branch metadata (~15 rows)
+const BRANCH_CATALOG_TTL_MS = 5 * 60 * 1000;
+let branchCatalogCache = { data: null, expiresAt: 0 };
+
+const getBranchCatalog = async () => {
+  const now = Date.now();
+  if (branchCatalogCache.data && now < branchCatalogCache.expiresAt) {
+    return branchCatalogCache.data;
+  }
+  const [rows] = await pool.query(
+    `SELECT
+       r.id AS region_id,
+       r.name AS region_name,
+       b.id AS branch_id,
+       b.name AS branch_name,
+       b.is_active
+     FROM branches AS b
+     INNER JOIN region AS r ON r.id = b.region_id
+     ORDER BY r.id ASC, b.id ASC`,
+  );
+  branchCatalogCache = {
+    data: rows || [],
+    expiresAt: now + BRANCH_CATALOG_TTL_MS,
+  };
+  return branchCatalogCache.data;
+};
+
+const buildBranchCounts = (branchCatalog, branchCountMap, region_id) => {
+  const filterRegionId = region_id ? Number(region_id) : null;
+  const regionBranchMap = {};
+  (branchCatalog || []).forEach((b) => {
+    const bId = Number(b.branch_id);
+    const rId = Number(b.region_id);
+    const branchCount = branchCountMap.get(bId) || 0;
+
+    if (Number(b.is_active) !== 1 && branchCount === 0) return;
+
+    if (!regionBranchMap[rId]) {
+      regionBranchMap[rId] = {
+        region_id: b.region_id,
+        region_name: b.region_name,
+        total_count: 0,
+        branches: [],
+      };
+    }
+    regionBranchMap[rId].total_count += branchCount;
+    if (filterRegionId === null || rId === filterRegionId) {
+      regionBranchMap[rId].branches.push({
+        branch_id: b.branch_id,
+        branch_name: b.branch_name,
+        count: branchCount,
+      });
+    }
+  });
+  return Object.values(regionBranchMap);
+};
+
 function formatToBackendIST(date) {
   const istDate = new Date(
     date.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }),
@@ -147,15 +204,36 @@ const DirectLeadsModel = {
     limit = 10,
   }) => {
     try {
-      const whereClauses = [];
-      const params = [];
+      const baseWhereClauses = [];
+      const baseParams = [];
 
       if (start_date && end_date) {
-        whereClauses.push(
+        baseWhereClauses.push(
           `dl.created_date >= ? AND dl.created_date < DATE_ADD(?, INTERVAL 1 DAY)`,
         );
-        params.push(start_date, end_date);
+        baseParams.push(start_date, end_date);
       }
+
+      if (mode_of_class) {
+        baseWhereClauses.push(`dl.mode_of_class = ?`);
+        baseParams.push(mode_of_class);
+      }
+
+      if (batch_type) {
+        baseWhereClauses.push(`dl.batch_type = ?`);
+        baseParams.push(batch_type);
+      }
+
+      if (search && String(search).trim() !== "") {
+        const term = `%${String(search).trim()}%`;
+        baseWhereClauses.push(
+          `(dl.name LIKE ? OR dl.email LIKE ? OR dl.phone LIKE ? OR dl.course LIKE ?)`,
+        );
+        baseParams.push(term, term, term, term);
+      }
+
+      const whereClauses = [...baseWhereClauses];
+      const params = [...baseParams];
 
       if (region_id) {
         whereClauses.push(`dl.region_id = ?`);
@@ -167,23 +245,10 @@ const DirectLeadsModel = {
         params.push(branch_id);
       }
 
-      if (mode_of_class) {
-        whereClauses.push(`dl.mode_of_class = ?`);
-        params.push(mode_of_class);
-      }
-
-      if (batch_type) {
-        whereClauses.push(`dl.batch_type = ?`);
-        params.push(batch_type);
-      }
-
-      if (search && String(search).trim() !== "") {
-        const term = `%${String(search).trim()}%`;
-        whereClauses.push(
-          `(dl.name LIKE ? OR dl.email LIKE ? OR dl.phone LIKE ? OR dl.course LIKE ?)`,
-        );
-        params.push(term, term, term, term);
-      }
+      const baseWhereSql =
+        baseWhereClauses.length > 0
+          ? `WHERE ${baseWhereClauses.join(" AND ")}`
+          : "";
 
       const whereSql =
         whereClauses.length > 0 ? `WHERE ${whereClauses.join(" AND ")}` : "";
@@ -192,10 +257,15 @@ const DirectLeadsModel = {
       const limitNumber = Math.max(1, parseInt(limit, 10) || 10);
       const offset = (pageNumber - 1) * limitNumber;
 
+      // Single-pass count grouped by branch & region so branch_counts always shows all regions/branches while total respects region_id/branch_id
       const countQuery = `
-        SELECT COUNT(dl.id) AS total
+        SELECT
+          dl.branch_id AS user_branch_id,
+          dl.region_id AS user_region_id,
+          COUNT(dl.id) AS total
         FROM direct_leads AS dl
-        ${whereSql}
+        ${baseWhereSql}
+        GROUP BY dl.branch_id, dl.region_id
       `;
 
       const getQuery = `
@@ -230,10 +300,43 @@ const DirectLeadsModel = {
         LIMIT ? OFFSET ?
       `;
 
-      const [[countResult], [rows]] = await Promise.all([
-        pool.query(countQuery, params),
+      const [[countRows], [rows], branchCatalog] = await Promise.all([
+        pool.query(countQuery, baseParams),
         pool.query(getQuery, [...params, limitNumber, offset]),
+        getBranchCatalog(),
       ]);
+
+      const branchCountMap = new Map();
+      let total = 0;
+      const filterRegionId = region_id ? Number(region_id) : null;
+      const filterBranchId = branch_id ? Number(branch_id) : null;
+
+      (countRows || []).forEach((row) => {
+        const cnt = Number(row.total || 0);
+        if (row.user_branch_id != null) {
+          const bId = Number(row.user_branch_id);
+          branchCountMap.set(bId, (branchCountMap.get(bId) || 0) + cnt);
+        }
+
+        const matchesRegion =
+          filterRegionId === null ||
+          (row.user_region_id != null &&
+            Number(row.user_region_id) === filterRegionId);
+        const matchesBranch =
+          filterBranchId === null ||
+          (row.user_branch_id != null &&
+            Number(row.user_branch_id) === filterBranchId);
+
+        if (matchesRegion && matchesBranch) {
+          total += cnt;
+        }
+      });
+
+      const branch_counts = buildBranchCounts(
+        branchCatalog,
+        branchCountMap,
+        region_id,
+      );
 
       if (rows.length > 0) {
         const emails = [
@@ -304,9 +407,8 @@ const DirectLeadsModel = {
         });
       }
 
-      const total = parseInt(countResult[0]?.total || 0, 10);
-
       return {
+        branch_counts,
         data: rows,
         pagination: {
           total,
