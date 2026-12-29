@@ -1365,6 +1365,8 @@ const dormantToInterested = async (request, response) => {
     preferred_branch_id,
     counsel_type,
     lead_score,
+    counsel,
+    lead_temperature_id,
   } = request.body;
   try {
     const result = await LeadModel.dormantToInterested(
@@ -1381,6 +1383,8 @@ const dormantToInterested = async (request, response) => {
       preferred_branch_id,
       counsel_type,
       lead_score,
+      counsel,
+      lead_temperature_id,
     );
     return response.status(200).send({
       message: "Lead converted from dormant to interested successfully",

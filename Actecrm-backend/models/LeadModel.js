@@ -8037,6 +8037,8 @@ WHERE 1 = 1
     preferred_branch_id = null,
     counsel_type = null,
     lead_score = 0,
+    counsel = null,
+    lead_temperature_id = null,
   ) => {
     try {
       const [isLeadExists] = await pool.query(
@@ -8067,9 +8069,31 @@ WHERE 1 = 1
         ["Hot"],
       );
 
+      const targetTempId = lead_temperature_id || isHot[0].id;
+      const resolvedCounselType =
+        counsel === "Given" || counsel === "Demo Scheduled"
+          ? counsel_type || null
+          : null;
+
       const [result] = await pool.query(
-        `UPDATE lead_master SET lead_status_id = ?, next_follow_up_date = ?, comments = COALESCE(NULLIF(?, ''), comments) WHERE id = ?`,
-        [isHot[0].id, next_follow_up_date, comments, lead_id],
+        `UPDATE lead_master
+         SET lead_status_id = ?,
+             next_follow_up_date = ?,
+             comments = COALESCE(NULLIF(?, ''), comments),
+             lead_score = COALESCE(?, lead_score),
+             counsel = COALESCE(?, counsel),
+             counsel_type = CASE WHEN ? IS NOT NULL THEN ? ELSE counsel_type END
+         WHERE id = ?`,
+        [
+          targetTempId,
+          next_follow_up_date,
+          comments,
+          lead_score !== null && lead_score !== undefined ? lead_score : null,
+          counsel || null,
+          counsel || null,
+          resolvedCounselType,
+          lead_id,
+        ],
       );
 
       await pool.query(
@@ -8106,7 +8130,7 @@ WHERE 1 = 1
         [
           lead_id,
           lead_action_id,
-          isHot[0].id,
+          targetTempId,
           comments,
           updated_by,
           updated_date,

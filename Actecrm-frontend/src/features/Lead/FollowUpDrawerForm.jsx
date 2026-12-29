@@ -202,10 +202,21 @@ export default function FollowUpDrawerForm({
           ? formatToBackendIST(nxtFollowupDate)
           : null,
         lead_action_id: null,
+        lead_temperature_id: communicationStatus == 1 ? leadTemperature : null,
+        lead_score: leadScoreResult.totalScore,
         comments: newComment,
         communication_status: communicationStatus,
         contact_mode: contactMode,
         response_status: null,
+        ...(communicationStatus == 1 && showCounselOption
+          ? {
+              counsel,
+              counsel_type:
+                counsel === "Given" || counsel === "Demo Scheduled"
+                  ? counselType
+                  : null,
+            }
+          : {}),
         interest_rate: interestRate,
         updated_by:
           converAsJson && converAsJson.user_id ? converAsJson.user_id : 0,
