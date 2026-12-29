@@ -14,7 +14,7 @@ import {
 import { IoFilter } from "react-icons/io5";
 import { IoIosClose } from "react-icons/io";
 import { CiSearch } from "react-icons/ci";
-import { FiFilter, FiZap } from "react-icons/fi";
+import { FiFilter, FiRadio, FiTrash2, FiZap } from "react-icons/fi";
 import { RedoOutlined } from "@ant-design/icons";
 import {
   assignLiveLead,
@@ -1570,17 +1570,9 @@ export default function LiveLead({
         </Col>
       </Row>
 
-      <div
-        style={{
-          marginTop: "15px",
-          padding: "0 5px",
-          display: "flex",
-          gap: "10px",
-          flexWrap: "wrap",
-        }}
-      >
+      <div className="livelead_buckets_row">
         <div
-          className={`leadmanager_bucket ${selectedBucket === "Lead" ? "active" : ""}`}
+          className={`leadmanager_bucket livelead_bucket_btn livelead_bucket_btn--live ${selectedBucket === "Lead" ? "active" : ""}`}
           onClick={() => {
             const newBucket = "Lead";
             setSelectedBucket(newBucket);
@@ -1599,19 +1591,12 @@ export default function LiveLead({
               bucketName: newBucket,
             });
           }}
-          style={{
-            border: `1px solid ${selectedBucket === "Lead" ? "#1890ff" : "#1890ff66"}`,
-            backgroundColor:
-              selectedBucket === "Lead" ? "#1890ff" : "#1890ff15",
-            color: selectedBucket === "Lead" ? "#fff" : "#1890ff",
-            minWidth: "max-content",
-            cursor: "pointer",
-          }}
         >
-          Live {`( ${bucketCounts.live_leads || 0} )`}
+          <FiRadio size={14} />
+          <span>Live {`( ${bucketCounts.live_leads || 0} )`}</span>
         </div>
         <div
-          className={`leadmanager_bucket ${selectedBucket === "Trash" ? "active" : ""}`}
+          className={`leadmanager_bucket livelead_bucket_btn livelead_bucket_btn--trash ${selectedBucket === "Trash" ? "active" : ""}`}
           onClick={() => {
             const newBucket = "Trash";
             setSelectedBucket(newBucket);
@@ -1630,16 +1615,9 @@ export default function LiveLead({
               bucketName: newBucket,
             });
           }}
-          style={{
-            border: `1px solid ${selectedBucket === "Trash" ? "#ff4d4f" : "#ff4d4f66"}`,
-            backgroundColor:
-              selectedBucket === "Trash" ? "#ff4d4f" : "#ff4d4f15",
-            color: selectedBucket === "Trash" ? "#fff" : "#ff4d4f",
-            minWidth: "max-content",
-            cursor: "pointer",
-          }}
         >
-          Trash {`( ${bucketCounts.trash_leads || 0} )`}
+          <FiTrash2 size={14} />
+          <span>Trash {`( ${bucketCounts.trash_leads || 0} )`}</span>
         </div>
       </div>
 
@@ -1759,9 +1737,13 @@ export default function LiveLead({
             <span className="avg_speed_to_lead_icon">
               <FiZap size={11} />
             </span>
-            <span className="avg_speed_to_lead_label">Avg. speed-to-lead</span>
+            <span className="avg_speed_to_lead_label">
+              Avg. Lead Arrival Interval:
+            </span>
             <span className="avg_speed_to_lead_value">
-              {formatSpeedToLead(liveLeadAllCounts?.avg_speed_to_lead_seconds)}
+              {formatSpeedToLead(
+                liveLeadAllCounts?.avg_lead_arrival_interval_seconds,
+              )}
             </span>
           </div>
         </div>

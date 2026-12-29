@@ -927,6 +927,25 @@ export const getLiveLeads = async (payload) => {
   }
 };
 
+//direct leads
+export const insertDirectLead = async (payload) => {
+  try {
+    const response = await api.post("/api/insertDirectLead", payload);
+    return response;
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const getDirectLeads = async (payload) => {
+  try {
+    const response = await api.post("/api/getDirectLeads", payload);
+    return response;
+  } catch (error) {
+    throw error;
+  }
+};
+
 export const assignLiveLead = async (payload) => {
   try {
     const response = await api.put("/api/assignLiveLead", payload);

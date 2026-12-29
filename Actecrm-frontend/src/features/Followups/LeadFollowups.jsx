@@ -1576,7 +1576,8 @@ export default function LeadFollowups() {
                         },
                       },
                     ].map((preset) => {
-                      const active = datePreset === preset.key;
+                      const isOverdueMode = kpiFilter === "overdue";
+                      const active = !isOverdueMode && datePreset === preset.key;
                       const [startDate, endDate] = preset.getDates();
                       return (
                         <Tooltip
@@ -1644,8 +1645,18 @@ export default function LeadFollowups() {
                               "--pill-color": "#5b69ca",
                               padding: "5px 11px",
                               fontSize: "11.5px",
+                              ...(isOverdueMode
+                                ? { opacity: 0.55, cursor: "not-allowed" }
+                                : {}),
                             }}
                             onClick={() => {
+                              if (isOverdueMode) {
+                                CommonMessage(
+                                  "warning",
+                                  "Date filter is disabled for Overdue (shows last 90 days). Select Total, Handled, or Un-Handled to filter by date.",
+                                );
+                                return;
+                              }
                               if (active) return;
                               setDatePreset(preset.key);
                               setSelectedDates([startDate, endDate]);

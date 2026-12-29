@@ -90,7 +90,6 @@ router.post("/websiteLeadForClassroom", LeadController.websiteLeadForClassroom);
 // Direct Leads Module
 router.post(
   "/insertDirectLead",
-  verifyToken,
   DirectLeadsController.insertDirectLead,
 );
 router.post(

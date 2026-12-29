@@ -57,7 +57,6 @@ import {
   FiPhoneForwarded,
   FiAlertTriangle,
   FiTrash2,
-  FiZap,
   FiAward,
   FiCalendar,
   FiMinusCircle,
@@ -138,7 +137,6 @@ export default function Leads({
   const [leadStatusId, setLeadStatusId] = useState(null);
   const [leadData, setLeadData] = useState([]);
   const [avgLeadScore, setAvgLeadScore] = useState(null);
-  const [avgSpeedToLeadSeconds, setAvgSpeedToLeadSeconds] = useState(null);
 
   const filterValuesFromRedux = useSelector((state) => state.leadfiltervalues);
   const [searchValue, setSearchValue] = useState("");
@@ -361,31 +359,6 @@ export default function Leads({
       bg: "#fef2f2",
       icon: <FiTrash2 size={12} />,
     },
-  };
-
-  const formatSpeedToLead = (seconds) => {
-    if (
-      seconds === null ||
-      seconds === undefined ||
-      Number.isNaN(Number(seconds))
-    ) {
-      return "-";
-    }
-    const s = Math.max(0, Math.round(Number(seconds)));
-    if (s < 60) return `${s}s`;
-    if (s < 3600) {
-      const m = Math.floor(s / 60);
-      const remS = s % 60;
-      return `${m}m ${remS}s`;
-    }
-    if (s < 86400) {
-      const h = Math.floor(s / 3600);
-      const m = Math.floor((s % 3600) / 60);
-      return `${h}h ${m}m`;
-    }
-    const d = Math.floor(s / 86400);
-    const h = Math.floor((s % 86400) / 3600);
-    return `${d}d ${h}h`;
   };
 
   const getLeadScoreTheme = (score) => {
@@ -1913,9 +1886,6 @@ export default function Leads({
       const paginations = response?.data?.data?.pagination;
       const apiData = response?.data?.data?.data || [];
       setAvgLeadScore(response?.data?.data?.avg_lead_score ?? null);
-      setAvgSpeedToLeadSeconds(
-        response?.data?.data?.avg_speed_to_lead_seconds ?? null,
-      );
       const bucket_counts = response?.data?.data?.bucket_counts || {};
       setRegionAndBranchWiseCounts(response?.data?.data?.branch_counts || []);
       const interested_actions =
@@ -3634,17 +3604,6 @@ export default function Leads({
             </div>
 
             <div className="adm_summary_right">
-              <div className="avg_speed_to_lead_pill">
-                <span className="avg_speed_to_lead_icon">
-                  <FiZap size={11} />
-                </span>
-                <span className="avg_speed_to_lead_label">
-                  Avg. speed-to-lead
-                </span>
-                <span className="avg_speed_to_lead_value">
-                  {formatSpeedToLead(avgSpeedToLeadSeconds)}
-                </span>
-              </div>
               {(leadBucketName !== "All" ||
                 (leadActionFilter && leadActionFilter !== "all") ||
                 Boolean(leadStatusId)) && (

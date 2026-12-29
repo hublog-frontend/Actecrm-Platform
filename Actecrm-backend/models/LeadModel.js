@@ -3229,13 +3229,11 @@ const LeadModel = {
           IFNULL(SUM(CASE WHEN assigned_to IS NOT NULL AND assigned_to != '' AND training = 'Online Training' THEN 1 ELSE 0 END), 0) AS acquired_online_count,
           IFNULL(SUM(CASE WHEN assigned_to IS NOT NULL AND assigned_to != '' AND training = 'Classroom Training' THEN 1 ELSE 0 END), 0) AS acquired_classroom_count,
           IFNULL(SUM(CASE WHEN assigned_to IS NOT NULL AND assigned_to != '' AND training = 'Corporate Training' THEN 1 ELSE 0 END), 0) AS acquired_corporate_count,
-          ROUND(AVG(
-            CASE
-              WHEN assigned_at IS NOT NULL
-                AND assigned_at >= CONVERT_TZ(created_date, '+00:00', '+05:30')
-              THEN TIMESTAMPDIFF(SECOND, CONVERT_TZ(created_date, '+00:00', '+05:30'), assigned_at)
-            END
-          )) AS avg_speed_to_lead_seconds
+          CASE
+            WHEN COUNT(id) >= 2
+            THEN ROUND(TIMESTAMPDIFF(SECOND, MIN(created_date), MAX(created_date)) / (COUNT(id) - 1))
+            ELSE NULL
+          END AS avg_lead_arrival_interval_seconds
         FROM website_leads
         WHERE created_date >= CONVERT_TZ(CONCAT(?, ' 00:00:00'), '+05:30', '+00:00')
           AND created_date < DATE_ADD(CONVERT_TZ(CONCAT(?, ' 00:00:00'), '+05:30', '+00:00'), INTERVAL 1 DAY)
@@ -3334,10 +3332,10 @@ const LeadModel = {
           classroom_count: classroomCount,
           corporate_count: corporateCount,
           total_count: totalCount,
-          avg_speed_to_lead_seconds:
-            todayRow.avg_speed_to_lead_seconds !== null &&
-            todayRow.avg_speed_to_lead_seconds !== undefined
-              ? Number(todayRow.avg_speed_to_lead_seconds)
+          avg_lead_arrival_interval_seconds:
+            todayRow.avg_lead_arrival_interval_seconds !== null &&
+            todayRow.avg_lead_arrival_interval_seconds !== undefined
+              ? Number(todayRow.avg_lead_arrival_interval_seconds)
               : null,
         },
 
@@ -4896,8 +4894,7 @@ const LeadModel = {
                     LEFT JOIN (
                       SELECT lfh.lead_id,
                              MAX(lfh.id) AS max_id,
-                             MAX(CASE WHEN lfh.is_updated = 1 THEN lfh.id END) AS max_updated_id,
-                             MIN(CASE WHEN lfh.is_updated = 1 THEN lfh.updated_date END) AS first_updated_date
+                             MAX(CASE WHEN lfh.is_updated = 1 THEN lfh.id END) AS max_updated_id
                       FROM lead_follow_up_history AS lfh
                       ${lmJoin}
                       GROUP BY lfh.lead_id
@@ -5204,14 +5201,7 @@ const LeadModel = {
           IFNULL(SUM(CASE WHEN COALESCE(luh.lead_status_id, l.lead_status_id) = 7 OR ls.name = 'Only Enquiry' THEN 1 ELSE 0 END), 0) as temp_only_enquiry,
           IFNULL(SUM(CASE WHEN COALESCE(luh.lead_status_id, l.lead_status_id) = 6 OR ls.name = 'Not Interested' THEN 1 ELSE 0 END), 0) as temp_not_interested,
           IFNULL(SUM(CASE WHEN COALESCE(luh.lead_status_id, l.lead_status_id) = 4 OR ls.name = 'Dormant' THEN 1 ELSE 0 END), 0) as temp_dormant,
-          IFNULL(SUM(CASE WHEN c.id IS NOT NULL THEN 1 ELSE 0 END), 0) as joinings,
-          ROUND(AVG(
-            CASE
-              WHEN max_lh.first_updated_date IS NOT NULL
-                AND max_lh.first_updated_date >= l.created_date
-              THEN TIMESTAMPDIFF(SECOND, l.created_date, max_lh.first_updated_date)
-            END
-          )) AS avg_speed_to_lead_seconds
+          IFNULL(SUM(CASE WHEN c.id IS NOT NULL THEN 1 ELSE 0 END), 0) as joinings
         FROM lead_master AS l
         ${needsBranchJoin ? getBranchJoins(true) : ""}
         ${needsCourseJoin ? getCourseJoin(true) : ""}
@@ -5464,11 +5454,6 @@ const LeadModel = {
       return {
         data: result,
         avg_lead_score: avgLeadScore,
-        avg_speed_to_lead_seconds:
-          bucketCountResult[0]?.avg_speed_to_lead_seconds !== null &&
-          bucketCountResult[0]?.avg_speed_to_lead_seconds !== undefined
-            ? Number(bucketCountResult[0].avg_speed_to_lead_seconds)
-            : null,
         bucket_counts: {
           all: parseInt(bucketCountResult[0]?.all_leads || 0),
           hub_leads: parseInt(bucketCountResult[0]?.hub_leads || 0),

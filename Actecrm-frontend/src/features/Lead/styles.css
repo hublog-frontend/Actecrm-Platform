@@ -3448,3 +3448,334 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
+/* Direct Leads Badge & Public Direct Lead Form */
+.directleads_exists_badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.directleads_exists_badge--yes {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+.directleads_exists_badge--no {
+  background: #f1f5f9;
+  color: #64748b;
+  border: 1px solid #e2e8f0;
+}
+
+.direct_form_page {
+  min-height: 100vh;
+  background: #eef2f9;
+  padding: 24px 14px 48px;
+}
+
+.direct_form_container {
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.direct_form_banner_card {
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+  background: #ffffff;
+}
+
+.direct_form_banner_img {
+  width: 100%;
+  height: auto;
+  display: block;
+  object-fit: cover;
+  max-height: 210px;
+}
+
+.direct_form_header_card {
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+
+.direct_form_header_top_bar {
+  height: 8px;
+  background: linear-gradient(90deg, #4f46e5 0%, #0284c7 100%);
+}
+
+.direct_form_header_body {
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.direct_form_title_row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.direct_form_title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.direct_form_branch_pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  color: #4338ca;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.direct_form_welcome_line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 !important;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.direct_form_subtitle {
+  margin: 0 !important;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #475569;
+}
+
+.direct_form_info_block {
+  margin: 0;
+}
+
+.direct_form_info_heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0f172a;
+  margin-bottom: 8px;
+}
+
+.direct_form_info_list {
+  list-style: none;
+  padding: 0 0 0 4px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: #334155;
+}
+
+.direct_form_info_list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.direct_form_eligibility_line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.direct_form_contact_stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: #0f172a;
+  font-weight: 500;
+  margin: 0;
+}
+
+.direct_form_contact_stack > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.direct_form_launch_line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0f172a;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.direct_form_required_note {
+  margin-top: 0;
+  font-size: 12px;
+  color: #dc2626;
+  font-weight: 500;
+}
+
+.direct_form_body_card,
+.direct_form_success_card {
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  padding: 24px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+
+.direct_form_actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.direct_form_clear_btn {
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+.direct_form_submit_btn {
+  height: 38px;
+  padding: 0 24px;
+  border-radius: 8px;
+  background: #4f46e5;
+  border-color: #4f46e5;
+  font-weight: 600;
+}
+
+.direct_form_success_card {
+  text-align: center;
+  padding: 40px 24px;
+}
+
+.direct_form_success_icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: #dcfce7;
+  color: #16a34a;
+  margin-bottom: 14px;
+}
+
+.direct_form_success_card h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.direct_form_success_card p {
+  margin: 0 0 20px;
+  font-size: 13.5px;
+  color: #475569;
+}
+
+@media (max-width: 576px) {
+  .direct_form_page {
+    padding: 12px 10px 32px;
+  }
+
+  .direct_form_header_body,
+  .direct_form_body_card {
+    padding: 16px;
+  }
+
+  .direct_form_title {
+    font-size: 18px;
+  }
+
+  .direct_form_actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+
+/* Live Leads Bucket Row */
+.livelead_buckets_row {
+  margin-top: 15px;
+  padding: 0 5px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.livelead_bucket_btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 5px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  box-sizing: border-box;
+  min-width: max-content;
+  cursor: pointer;
+}
+
+.livelead_bucket_btn--live {
+  border: 1px solid #1890ff66;
+  background-color: #1890ff15;
+  color: #1890ff;
+}
+
+.livelead_bucket_btn--live.active {
+  border-color: #1890ff;
+  background-color: #1890ff;
+  color: #ffffff;
+}
+
+.livelead_bucket_btn--trash {
+  border: 1px solid #fecaca;
+  background-color: #fef2f2;
+  color: #dc2626;
+}
+
+.livelead_bucket_btn--trash.active {
+  border-color: #dc2626;
+  background-color: #dc2626;
+  color: #ffffff;
+}

@@ -32,6 +32,7 @@ import {
 import LiveLead from "./LiveLeads";
 import AssignLeads from "./AssignLeads";
 import AddNewLead from "./AddNewLead";
+import DirectLeads from "./DirectLeads";
 import moment from "moment";
 import ScrollableTabContainer from "../Common/ScrollableTabContainer";
 
@@ -740,39 +741,7 @@ export default function LeadManager() {
         </div>
       )}
 
-      {activePage === "direct" && (
-        <div
-          style={{
-            marginTop: "20px",
-            padding: "56px 24px",
-            background: "#ffffff",
-            border: "1px solid #e2e8f0",
-            borderRadius: "10px",
-            textAlign: "center",
-          }}
-        >
-          <p
-            style={{
-              margin: "0 0 6px 0",
-              fontSize: "16px",
-              fontWeight: 600,
-              color: "#0f172a",
-            }}
-          >
-            Direct Leads — Coming Soon
-          </p>
-          <p
-            style={{
-              margin: 0,
-              fontSize: "13px",
-              color: "#64748b",
-            }}
-          >
-            This feature is currently under development. Soon you will be able
-            to view and manage all direct walk-in and direct inquiry leads here.
-          </p>
-        </div>
-      )}
+      {activePage === "direct" && <DirectLeads refreshToggle={refreshToggle} />}
 
       {loadedTabs.assign_leads && (
         <div
