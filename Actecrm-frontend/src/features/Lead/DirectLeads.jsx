@@ -1,49 +1,45 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Button, Col, Drawer, Grid, Popover, Row, Spin, Tooltip } from "antd";
+import { Button, Col, Grid, Popover, Row } from "antd";
 import { CiSearch } from "react-icons/ci";
 import { IoIosClose } from "react-icons/io";
-import { IoFilter } from "react-icons/io5";
-import { DownloadOutlined, LoadingOutlined } from "@ant-design/icons";
-import { FiCopy, FiLink } from "react-icons/fi";
+import { FiCheck, FiCopy, FiLink, FiPhoneCall } from "react-icons/fi";
+import { HiOutlineBuildingOffice2 } from "react-icons/hi2";
+import { InputAdornment } from "@mui/material";
 import moment from "moment";
 import { useSelector } from "react-redux";
 import CommonTable from "../Common/CommonTable";
+import RegionBranchSummaryCard from "../Common/RegionBranchSummaryCard";
 import CommonMuiCustomDatePicker from "../Common/CommonMuiCustomDatePicker";
+import CommonOutlinedInput from "../Common/CommonOutlinedInput";
 import CommonSelectField from "../Common/CommonSelectField";
-import DownloadTableAsCSV from "../Common/DownloadTableAsCSV";
 import EllipsisTooltip from "../Common/EllipsisTooltip";
 import CandidateNumberWithWhatsApp from "../Common/CandidateNumberWithWhatsApp";
 import { CommonMessage } from "../Common/CommonMessage";
-import { getCurrentandPreviousweekDate } from "../Common/Validation";
-import {
-  getAllBranches,
-  getBatchTrack,
-  getDirectLeads,
-} from "../ApiService/action";
-import { TRAINING_MODE_OPTIONS } from "./leadTypeVisuals";
+import { getAllBranches, getDirectLeads } from "../ApiService/action";
 import "./styles.css";
 
 export default function DirectLeads({ refreshToggle }) {
-  const regionOptions = useSelector((state) => state.globalregionslist || []);
+  const permissions = useSelector((state) => state.userpermissions);
   const screens = Grid.useBreakpoint();
   const isLargeScreen = Boolean(screens.lg);
 
-  const [selectedDates, setSelectedDates] = useState(() =>
-    getCurrentandPreviousweekDate(),
-  );
+  const [selectedDates, setSelectedDates] = useState(() => {
+    const today = moment().format("YYYY-MM-DD");
+    return [today, today];
+  });
   const [searchValue, setSearchValue] = useState("");
   const [regionId, setRegionId] = useState(null);
   const [branchId, setBranchId] = useState(null);
-  const [modeOfClass, setModeOfClass] = useState(null);
-  const [batchType, setBatchType] = useState(null);
+  const [regionAndBranchWiseCounts, setRegionAndBranchWiseCounts] = useState(
+    [],
+  );
 
   const [branchOptions, setBranchOptions] = useState([]);
-  const [batchTypeOptions, setBatchTypeOptions] = useState([]);
   const [leadData, setLeadData] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [downloadLoader, setDownloadLoader] = useState(false);
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [copyBranchId, setCopyBranchId] = useState(null);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const copyTimeoutRef = useRef(null);
   const [pagination, setPagination] = useState({
     page: 1,
     limit: 10,
@@ -54,57 +50,56 @@ export default function DirectLeads({ refreshToggle }) {
   const searchTimeoutRef = useRef(null);
 
   useEffect(() => {
-    loadFilterOptions();
+    loadBranchOptions();
   }, []);
 
   useEffect(() => {
     fetchDirectLeadsData({ pageNumber: 1 });
   }, [refreshToggle]);
 
-  const loadFilterOptions = async () => {
+  const loadBranchOptions = async () => {
     try {
-      const [branchRes, trackRes] = await Promise.allSettled([
-        getAllBranches(),
-        getBatchTrack(),
-      ]);
-      if (branchRes.status === "fulfilled") {
-        const branches =
-          branchRes.value?.data?.result || branchRes.value?.data?.data || [];
-        setBranchOptions(branches);
-      }
-      if (trackRes.status === "fulfilled") {
-        setBatchTypeOptions(
-          trackRes.value?.data?.data || trackRes.value?.data?.result || [],
-        );
-      }
+      const branchRes = await getAllBranches();
+      const branches = branchRes?.data?.result || branchRes?.data?.data || [];
+      const normalizeBranchName = (val = "") =>
+        String(val).trim().toLowerCase().replace(/\s+/g, "");
+      const excludedBranches = new Set(["hebbal", "virtual"]);
+      const branchOrderMap = {
+        velachery: 1,
+        annanagar: 2,
+        omr: 3,
+        tambaram: 4,
+        thambaram: 4,
+        porur: 5,
+        electroniccity: 6,
+        btmlayout: 7,
+        marathahalli: 8,
+        rajajinagar: 9,
+        kalyannagar: 10,
+      };
+      const orderedBranches = branches
+        .filter((br) => !excludedBranches.has(normalizeBranchName(br.name)))
+        .sort((a, b) => {
+          const idxA = branchOrderMap[normalizeBranchName(a.name)] ?? 999;
+          const idxB = branchOrderMap[normalizeBranchName(b.name)] ?? 999;
+          return idxA - idxB;
+        });
+      setBranchOptions(orderedBranches);
     } catch (err) {
-      console.error("Error loading direct lead filter options:", err);
+      console.error("Error loading branch options:", err);
     }
   };
 
   const fetchDirectLeadsData = async (overrides = {}) => {
     const start =
-      overrides.startDate !== undefined
-        ? overrides.startDate
-        : selectedDates?.[0];
-    const end =
-      overrides.endDate !== undefined ? overrides.endDate : selectedDates?.[1];
-    const search =
-      overrides.search !== undefined ? overrides.search : searchValue;
-    const region =
-      overrides.regionId !== undefined ? overrides.regionId : regionId;
-    const branch =
-      overrides.branchId !== undefined ? overrides.branchId : branchId;
-    const mode =
-      overrides.modeOfClass !== undefined ? overrides.modeOfClass : modeOfClass;
-    const bType =
-      overrides.batchType !== undefined ? overrides.batchType : batchType;
+      "startDate" in overrides ? overrides.startDate : selectedDates?.[0];
+    const end = "endDate" in overrides ? overrides.endDate : selectedDates?.[1];
+    const search = "search" in overrides ? overrides.search : searchValue;
+    const region = "regionId" in overrides ? overrides.regionId : regionId;
+    const branch = "branchId" in overrides ? overrides.branchId : branchId;
     const page =
-      overrides.pageNumber !== undefined
-        ? overrides.pageNumber
-        : pagination.page;
-    const limit =
-      overrides.limit !== undefined ? overrides.limit : pagination.limit;
+      "pageNumber" in overrides ? overrides.pageNumber : pagination.page;
+    const limit = "limit" in overrides ? overrides.limit : pagination.limit;
 
     setLoading(true);
     try {
@@ -113,14 +108,13 @@ export default function DirectLeads({ refreshToggle }) {
         ...(search && search.trim() ? { search: search.trim() } : {}),
         ...(region ? { region_id: region } : {}),
         ...(branch ? { branch_id: branch } : {}),
-        ...(mode ? { mode_of_class: mode } : {}),
-        ...(bType ? { batch_type: bType } : {}),
         page,
         limit,
       };
       const res = await getDirectLeads(payload);
       const rows = res?.data?.data?.data || [];
       const pag = res?.data?.data?.pagination || {};
+      setRegionAndBranchWiseCounts(res?.data?.data?.branch_counts || []);
       setLeadData(
         rows.map((item, idx) => ({
           ...item,
@@ -136,6 +130,7 @@ export default function DirectLeads({ refreshToggle }) {
     } catch (error) {
       console.error("Failed to fetch direct leads:", error);
       setLeadData([]);
+      setRegionAndBranchWiseCounts([]);
       CommonMessage("error", "Failed to load direct leads");
     } finally {
       setLoading(false);
@@ -149,6 +144,13 @@ export default function DirectLeads({ refreshToggle }) {
       .writeText(url)
       .then(() => {
         CommonMessage("success", "Direct Lead Form link copied!");
+        setCopiedLink(true);
+        if (copyTimeoutRef.current) {
+          clearTimeout(copyTimeoutRef.current);
+        }
+        copyTimeoutRef.current = setTimeout(() => {
+          setCopiedLink(false);
+        }, 3000);
       })
       .catch(() => {
         CommonMessage("error", "Failed to copy link");
@@ -166,7 +168,7 @@ export default function DirectLeads({ refreshToggle }) {
       title: "Created At",
       key: "created_date",
       dataIndex: "created_date",
-      width: 155,
+      width: 150,
       render: (text) => (
         <EllipsisTooltip
           text={text ? moment(text).format("DD/MM/YYYY - HH:mm:ss") : "-"}
@@ -177,11 +179,35 @@ export default function DirectLeads({ refreshToggle }) {
       title: "Candidate",
       key: "name",
       dataIndex: "name",
-      width: 190,
+      width: 160,
       render: (text, record) => (
         <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-          <EllipsisTooltip text={text || "-"} />
-          <CandidateNumberWithWhatsApp text={record.phone} />
+          <span
+            style={{
+              fontWeight: 600,
+              color: "#0f172a",
+            }}
+          >
+            <EllipsisTooltip text={text || "-"} />
+          </span>
+          <div style={{ display: "flex", alignItems: "center", gap: "5px" }}>
+            {record.phone && (
+              <FiPhoneCall
+                size={12}
+                color="#059669"
+                style={{ flexShrink: 0, cursor: "pointer" }}
+                onClick={() => {
+                  window.location.href = `tel:${record.phone}`;
+                }}
+              />
+            )}
+            <CandidateNumberWithWhatsApp
+              text={`+91 ${record.phone}`}
+              whatsapp={record.whatsapp}
+              phoneCode={record.phone_code}
+              whatsappPhoneCode={record.whatsapp_phone_code}
+            />
+          </div>
         </div>
       ),
     },
@@ -189,56 +215,56 @@ export default function DirectLeads({ refreshToggle }) {
       title: "Email",
       key: "email",
       dataIndex: "email",
-      width: 185,
+      width: 160,
       render: (text) => <EllipsisTooltip text={text || "-"} />,
     },
     {
       title: "Course",
       key: "course",
       dataIndex: "course",
-      width: 160,
+      width: 140,
       render: (text) => <EllipsisTooltip text={text || "-"} />,
     },
     {
       title: "Mode",
       key: "mode_of_class_name",
       dataIndex: "mode_of_class_name",
-      width: 110,
+      width: 90,
+      render: (text) => text || "-",
+    },
+    {
+      title: "Region",
+      key: "region_name",
+      dataIndex: "region_name",
+      width: 90,
       render: (text) => text || "-",
     },
     {
       title: "Branch",
       key: "branch_name",
       dataIndex: "branch_name",
-      width: 130,
+      width: 110,
       render: (text) => <EllipsisTooltip text={text || "-"} />,
     },
     {
-      title: "Region",
-      key: "region_name",
-      dataIndex: "region_name",
-      width: 105,
+      title: "Batch Mode",
+      key: "batch_type_name",
+      dataIndex: "batch_type_name",
+      width: 100,
       render: (text) => text || "-",
     },
     {
       title: "Batch Type",
-      key: "batch_type_name",
-      dataIndex: "batch_type_name",
-      width: 120,
-      render: (text) => text || "-",
-    },
-    {
-      title: "Batch Timing",
       key: "batch_timing_name",
       dataIndex: "batch_timing_name",
-      width: 130,
+      width: 90,
       render: (text) => <EllipsisTooltip text={text || "-"} />,
     },
     {
       title: "Source",
       key: "how_do_you_know_acte",
       dataIndex: "how_do_you_know_acte",
-      width: 145,
+      width: 120,
       render: (text) => <EllipsisTooltip text={text || "-"} />,
     },
     {
@@ -252,7 +278,7 @@ export default function DirectLeads({ refreshToggle }) {
       title: "Purpose",
       key: "prupose_of_doing_course",
       dataIndex: "prupose_of_doing_course",
-      width: 150,
+      width: 130,
       render: (text) => <EllipsisTooltip text={text || "-"} />,
     },
     {
@@ -275,52 +301,55 @@ export default function DirectLeads({ refreshToggle }) {
     },
   ];
 
-  const handleDownload = async () => {
-    setDownloadLoader(true);
-    try {
-      const res = await getDirectLeads({
-        ...(selectedDates?.[0] && selectedDates?.[1]
-          ? { start_date: selectedDates[0], end_date: selectedDates[1] }
-          : {}),
-        ...(searchValue.trim() ? { search: searchValue.trim() } : {}),
-        ...(regionId ? { region_id: regionId } : {}),
-        ...(branchId ? { branch_id: branchId } : {}),
-        ...(modeOfClass ? { mode_of_class: modeOfClass } : {}),
-        ...(batchType ? { batch_type: batchType } : {}),
-        page: 1,
-        limit: 1000,
-      });
-      const rows = res?.data?.data?.data || [];
-      if (rows.length === 0) {
-        CommonMessage("error", "No data found");
-      } else {
-        DownloadTableAsCSV(rows, columns, "Direct Leads.csv");
-      }
-    } catch (err) {
-      CommonMessage("error", "Failed to download direct leads");
-    } finally {
-      setDownloadLoader(false);
-    }
-  };
-
-  const filteredBranches = regionId
-    ? branchOptions.filter((b) => String(b.region_id) === String(regionId))
-    : branchOptions;
-
   return (
     <div>
-      <Row style={{ marginTop: "20px" }} align="middle" justify="space-between">
-        <Col xs={24} md={16} lg={16}>
+      <Row
+        style={{ marginTop: "16px" }}
+        align="middle"
+        justify="space-between"
+        gutter={[12, 12]}
+      >
+        <Col
+          flex={isLargeScreen ? "1 1 0%" : "0 0 100%"}
+          style={{ minWidth: 0 }}
+        >
           <Row gutter={[12, 12]} align="middle">
-            <Col xs={24} sm={12} md={8}>
+            <Col
+              flex={isLargeScreen ? "0 1 200px" : "1 1 180px"}
+              style={{ minWidth: "140px" }}
+            >
               <div
                 className="overallduecustomers_filterContainer"
-                style={{ marginBottom: 0 }}
+                style={{ marginBottom: "0px" }}
               >
-                <input
-                  type="text"
-                  placeholder="Search..."
-                  className="overallduecustomers_searchinput"
+                <CommonOutlinedInput
+                  label="Search..."
+                  width="100%"
+                  height="33px"
+                  labelFontSize="11px"
+                  icon={
+                    searchValue ? (
+                      <div
+                        className="users_filter_closeIconContainer"
+                        onClick={() => {
+                          setSearchValue("");
+                          setPagination((prev) => ({ ...prev, page: 1 }));
+                          fetchDirectLeadsData({ search: "", pageNumber: 1 });
+                        }}
+                      >
+                        <IoIosClose size={11} />
+                      </div>
+                    ) : (
+                      <CiSearch size={16} />
+                    )
+                  }
+                  labelMarginTop="0px"
+                  style={{
+                    borderRadius: "6px",
+                    padding: searchValue
+                      ? "0px 26px 0px 0px"
+                      : "0px 8px 0px 0px",
+                  }}
                   value={searchValue}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -329,31 +358,15 @@ export default function DirectLeads({ refreshToggle }) {
                       clearTimeout(searchTimeoutRef.current);
                     }
                     searchTimeoutRef.current = setTimeout(() => {
+                      setPagination((prev) => ({ ...prev, page: 1 }));
                       fetchDirectLeadsData({ search: val, pageNumber: 1 });
                     }, 400);
                   }}
                 />
-                {searchValue ? (
-                  <div className="overallduecustomers_searchiconContainer">
-                    <IoIosClose
-                      size={20}
-                      color="#333"
-                      style={{ cursor: "pointer" }}
-                      onClick={() => {
-                        setSearchValue("");
-                        fetchDirectLeadsData({ search: "", pageNumber: 1 });
-                      }}
-                    />
-                  </div>
-                ) : (
-                  <div className="overallduecustomers_searchiconContainer">
-                    <CiSearch size={18} />
-                  </div>
-                )}
               </div>
             </Col>
 
-            <Col xs={24} sm={12} md={9}>
+            <Col flex={isLargeScreen ? "0 1 280px" : "0 1 250px"}>
               <CommonMuiCustomDatePicker
                 label="Filter by Created Date"
                 width="100%"
@@ -361,9 +374,10 @@ export default function DirectLeads({ refreshToggle }) {
                 value={selectedDates}
                 onDateChange={(dates) => {
                   setSelectedDates(dates);
+                  setPagination((prev) => ({ ...prev, page: 1 }));
                   fetchDirectLeadsData({
-                    startDate: dates?.[0],
-                    endDate: dates?.[1],
+                    startDate: dates?.[0] || null,
+                    endDate: dates?.[1] || null,
                     pageNumber: 1,
                   });
                 }}
@@ -373,29 +387,87 @@ export default function DirectLeads({ refreshToggle }) {
         </Col>
 
         <Col
-          xs={24}
-          md={8}
-          lg={8}
+          flex={isLargeScreen ? "none" : "0 0 100%"}
           style={{
             display: "flex",
             justifyContent: isLargeScreen ? "flex-end" : "flex-start",
             alignItems: "center",
             gap: "10px",
-            marginTop: isLargeScreen ? 0 : "10px",
           }}
         >
           <Popover
             trigger="click"
             placement="bottomRight"
+            styles={{ body: { padding: 0, borderRadius: "12px" } }}
             content={
-              <div style={{ width: "260px", display: "flex", flexDirection: "column", gap: "10px" }}>
-                <div style={{ fontSize: "12.5px", fontWeight: 600, color: "#0f172a" }}>
-                  Share Direct Lead Form Link
+              <div
+                style={{
+                  width: "300px",
+                  padding: "16px 18px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "14px",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "10px",
+                    borderBottom: "1px solid #f1f5f9",
+                    paddingBottom: "12px",
+                  }}
+                >
+                  <span
+                    style={{
+                      width: "32px",
+                      height: "32px",
+                      borderRadius: "8px",
+                      backgroundColor: "#eef2ff",
+                      color: "#5b69ca",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <FiLink size={15} />
+                  </span>
+                  <div>
+                    <div
+                      style={{
+                        fontSize: "13.5px",
+                        fontWeight: 600,
+                        color: "#0f172a",
+                        lineHeight: 1.3,
+                      }}
+                    >
+                      Share Direct Lead Form Link
+                    </div>
+                    <div
+                      style={{
+                        fontSize: "11.5px",
+                        color: "#64748b",
+                        marginTop: "2px",
+                        lineHeight: 1.35,
+                      }}
+                    >
+                      Pre-select a branch or copy the general link
+                    </div>
+                  </div>
                 </div>
                 <CommonSelectField
                   label="Select Branch (Optional)"
-                  height="34px"
-                  labelFontSize="11px"
+                  height="36px"
+                  labelFontSize="11.5px"
+                  startAdornment={
+                    <InputAdornment
+                      position="start"
+                      sx={{ mr: "8px", color: "#64748b" }}
+                    >
+                      <HiOutlineBuildingOffice2 size={14} />
+                    </InputAdornment>
+                  }
                   options={branchOptions}
                   value={copyBranchId}
                   onChange={(e) => setCopyBranchId(e.target.value || null)}
@@ -403,60 +475,65 @@ export default function DirectLeads({ refreshToggle }) {
                 />
                 <Button
                   type="primary"
-                  icon={<FiCopy size={13} />}
+                  icon={
+                    copiedLink ? <FiCheck size={13} /> : <FiCopy size={13} />
+                  }
                   onClick={handleCopyFormLink}
-                  style={{ background: "#5b69ca", borderColor: "#5b69ca" }}
+                  className={`directleads_copy_link_btn ${copiedLink ? "copied" : ""}`}
                 >
-                  Copy Form Link
+                  {copiedLink ? "Copied!" : "Copy Form Link"}
                 </Button>
               </div>
             }
           >
-            <Button
-              icon={<FiLink size={14} />}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                borderColor: "#cbd5e1",
-                color: "#334155",
-                fontWeight: 500,
-              }}
-            >
-              Form Link
-            </Button>
+            <button type="button" className="directleads_form_link_btn">
+              <FiLink size={14} />
+              <span>Form Link</span>
+            </button>
           </Popover>
-
-          <Tooltip placement="top" title="Filter">
-            <Button
-              icon={<IoFilter size={16} />}
-              onClick={() => setIsFilterOpen(true)}
-            />
-          </Tooltip>
-
-          <Tooltip placement="top" title="Download">
-            <Button
-              className="reports_download_button"
-              onClick={handleDownload}
-              disabled={downloadLoader}
-            >
-              {downloadLoader ? (
-                <Spin
-                  indicator={<LoadingOutlined spin />}
-                  style={{ color: "#333" }}
-                  size="small"
-                />
-              ) : (
-                <DownloadOutlined className="download_icon" />
-              )}
-            </Button>
-          </Tooltip>
         </Col>
       </Row>
 
-      <div style={{ marginTop: "18px" }}>
+      <RegionBranchSummaryCard
+        permissions={permissions}
+        regionAndBranchWiseCounts={regionAndBranchWiseCounts}
+        selectedRegionId={regionId}
+        selectedBranchId={branchId}
+        style={{ marginTop: "14px", marginBottom: "6px" }}
+        onSelectRegion={(nextRegion) => {
+          setRegionId(nextRegion);
+          setBranchId(null);
+          setPagination((prev) => ({ ...prev, page: 1 }));
+          fetchDirectLeadsData({
+            regionId: nextRegion,
+            branchId: null,
+            pageNumber: 1,
+          });
+        }}
+        onSelectBranch={(nextBranch) => {
+          setBranchId(nextBranch);
+          setPagination((prev) => ({ ...prev, page: 1 }));
+          fetchDirectLeadsData({
+            regionId,
+            branchId: nextBranch,
+            pageNumber: 1,
+          });
+        }}
+        onClearFilter={() => {
+          setRegionId(null);
+          setBranchId(null);
+          setPagination((prev) => ({ ...prev, page: 1 }));
+          fetchDirectLeadsData({
+            regionId: null,
+            branchId: null,
+            pageNumber: 1,
+          });
+        }}
+      />
+
+      <div style={{ marginTop: "12px" }}>
         <CommonTable
-          scroll={{ x: 1650 }}
+          scroll={{ x: 1400 }}
           columns={columns}
           dataSource={leadData}
           dataPerPage={10}
@@ -465,6 +542,7 @@ export default function DirectLeads({ refreshToggle }) {
           size="small"
           className="questionupload_table"
           onPaginationChange={({ page, limit }) => {
+            setPagination((prev) => ({ ...prev, page, limit }));
             fetchDirectLeadsData({ pageNumber: page, limit });
           }}
           limit={pagination.limit}
@@ -472,79 +550,6 @@ export default function DirectLeads({ refreshToggle }) {
           totalPageNumber={pagination.total}
         />
       </div>
-
-      <Drawer
-        title="Filter Direct Leads"
-        open={isFilterOpen}
-        onClose={() => setIsFilterOpen(false)}
-        width={340}
-      >
-        <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-          <CommonSelectField
-            label="Region"
-            options={regionOptions}
-            value={regionId}
-            onChange={(e) => {
-              const val = e.target.value || null;
-              setRegionId(val);
-              setBranchId(null);
-            }}
-            disableClearable={false}
-          />
-          <CommonSelectField
-            label="Branch"
-            options={filteredBranches}
-            value={branchId}
-            onChange={(e) => setBranchId(e.target.value || null)}
-            disableClearable={false}
-          />
-          <CommonSelectField
-            label="Mode of Class"
-            options={TRAINING_MODE_OPTIONS}
-            value={modeOfClass}
-            onChange={(e) => setModeOfClass(e.target.value || null)}
-            disableClearable={false}
-          />
-          <CommonSelectField
-            label="Batch Type"
-            options={batchTypeOptions}
-            value={batchType}
-            onChange={(e) => setBatchType(e.target.value || null)}
-            disableClearable={false}
-          />
-          <div style={{ display: "flex", gap: "10px", marginTop: "10px" }}>
-            <Button
-              style={{ flex: 1 }}
-              onClick={() => {
-                setRegionId(null);
-                setBranchId(null);
-                setModeOfClass(null);
-                setBatchType(null);
-                setIsFilterOpen(false);
-                fetchDirectLeadsData({
-                  regionId: null,
-                  branchId: null,
-                  modeOfClass: null,
-                  batchType: null,
-                  pageNumber: 1,
-                });
-              }}
-            >
-              Reset
-            </Button>
-            <Button
-              type="primary"
-              style={{ flex: 1, background: "#5b69ca", borderColor: "#5b69ca" }}
-              onClick={() => {
-                setIsFilterOpen(false);
-                fetchDirectLeadsData({ pageNumber: 1 });
-              }}
-            >
-              Apply
-            </Button>
-          </div>
-        </div>
-      </Drawer>
     </div>
   );
 }

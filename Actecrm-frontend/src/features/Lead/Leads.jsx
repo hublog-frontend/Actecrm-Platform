@@ -58,7 +58,6 @@ import {
   FiAlertTriangle,
   FiTrash2,
   FiAward,
-  FiCalendar,
   FiMinusCircle,
 } from "react-icons/fi";
 import { HiOutlineFire } from "react-icons/hi";
@@ -141,7 +140,6 @@ export default function Leads({
   const filterValuesFromRedux = useSelector((state) => state.leadfiltervalues);
   const [searchValue, setSearchValue] = useState("");
   const [selectedDates, setSelectedDates] = useState([]);
-  const [openLeadsDatePreset, setOpenLeadsDatePreset] = useState("last_3_days");
   const [selectedRows, setSelectedRows] = useState([]);
   const [selectedRowKeys, setSelectedRowKeys] = useState([]);
   const [isShowEdit, setIsShowEdit] = useState(true);
@@ -1011,9 +1009,6 @@ export default function Leads({
         selectedUserIdRef.current = initialSelectedUsers;
         prevSelectedUserIdRef.current = JSON.stringify(initialSelectedUsers);
         setLeadBucketName(targetBucket === "all" ? "All" : targetBucket);
-        if (targetBucket === "Open Leads") {
-          setOpenLeadsDatePreset("today");
-        }
 
         const initialActionFilter =
           targetBucket === "Followup Leads"
@@ -1078,17 +1073,6 @@ export default function Leads({
         const targetBucket = bucketMapping[activePage];
 
         setLeadBucketName(targetBucket === "all" ? "All" : targetBucket);
-        const openLeadsDefaultDates =
-          targetBucket === "Open Leads"
-            ? [
-                moment().subtract(2, "days").format("YYYY-MM-DD"),
-                moment().format("YYYY-MM-DD"),
-              ]
-            : null;
-        if (targetBucket === "Open Leads") {
-          setOpenLeadsDatePreset("last_3_days");
-          setSelectedDates(openLeadsDefaultDates);
-        }
         setLeadActionFilter(
           targetBucket === "Followup Leads"
             ? "all"
@@ -1099,24 +1083,12 @@ export default function Leads({
         dispatch(
           storeLeadFilterValues({
             bucket: targetBucket == "all" ? "" : targetBucket,
-            ...(openLeadsDefaultDates
-              ? {
-                  start_date: openLeadsDefaultDates[0],
-                  end_date: openLeadsDefaultDates[1],
-                }
-              : {}),
             pageNumber: 1,
             pageLimit: pagination.limit,
           }),
         );
         fetchAllLeadsData({
           bucket: targetBucket === "all" ? "" : targetBucket,
-          ...(openLeadsDefaultDates
-            ? {
-                startDate: openLeadsDefaultDates[0],
-                endDate: openLeadsDefaultDates[1],
-              }
-            : {}),
           pageNumber: 1,
           actionOverride:
             targetBucket === "Followup Leads"
@@ -2971,204 +2943,37 @@ export default function Leads({
               </>
             )}
 
-            {leadBucketName === "Open Leads" ? (
-              <Col flex="none">
-                <div
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    gap: "6px",
-                  }}
-                >
-                  {[
-                    {
-                      key: "last_3_days",
-                      label: "Last 3 Days",
-                      getDates: () => [
-                        moment().subtract(2, "days").format("YYYY-MM-DD"),
-                        moment().format("YYYY-MM-DD"),
-                      ],
-                    },
-                    {
-                      key: "last_7_days",
-                      label: "Last 7 Days",
-                      getDates: () => [
-                        moment().subtract(6, "days").format("YYYY-MM-DD"),
-                        moment().format("YYYY-MM-DD"),
-                      ],
-                    },
-                    {
-                      key: "last_15_days",
-                      label: "Last 15 Days",
-                      getDates: () => [
-                        moment().subtract(14, "days").format("YYYY-MM-DD"),
-                        moment().format("YYYY-MM-DD"),
-                      ],
-                    },
-                    {
-                      key: "this_month",
-                      label: "This Month",
-                      getDates: () => {
-                        const now = moment();
-                        const start =
-                          now.date() >= 26
-                            ? now.clone().date(26)
-                            : now.clone().subtract(1, "month").date(26);
-                        const end = start.clone().add(1, "month").date(25);
-                        return [
-                          start.format("YYYY-MM-DD"),
-                          end.format("YYYY-MM-DD"),
-                        ];
-                      },
-                    },
-                    {
-                      key: "last_3_months",
-                      label: "Last 3 Months",
-                      getDates: () => [
-                        moment().subtract(90, "days").format("YYYY-MM-DD"),
-                        moment().format("YYYY-MM-DD"),
-                      ],
-                    },
-                    {
-                      key: "last_6_months",
-                      label: "Last 6 Months",
-                      getDates: () => [
-                        moment().subtract(6, "months").format("YYYY-MM-DD"),
-                        moment().format("YYYY-MM-DD"),
-                      ],
-                    },
-                  ].map((preset) => {
-                    const active = openLeadsDatePreset === preset.key;
-                    const [startDate, endDate] = preset.getDates();
-                    return (
-                      <Tooltip
-                        key={preset.key}
-                        color="#ffffff"
-                        placement="top"
-                        overlayInnerStyle={{
-                          color: "#1e293b",
-                          border: "1px solid #e2e8f0",
-                          borderRadius: "8px",
-                          padding: "6px 10px",
-                          boxShadow: "0 4px 12px rgba(15, 23, 42, 0.1)",
-                        }}
-                        title={
-                          <div
-                            style={{
-                              display: "flex",
-                              flexDirection: "column",
-                              gap: "4px",
-                              fontSize: "11.5px",
-                              color: "#1e293b",
-                            }}
-                          >
-                            <div
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                gap: "6px",
-                              }}
-                            >
-                              <FiCalendar size={12} color="#5b69ca" />
-                              <span
-                                style={{ color: "#64748b", fontWeight: 500 }}
-                              >
-                                Start:
-                              </span>
-                              <span style={{ fontWeight: 600 }}>
-                                {moment(startDate).format("DD/MM/YYYY")}
-                              </span>
-                            </div>
-                            <div
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                gap: "6px",
-                              }}
-                            >
-                              <FiCalendar size={12} color="#0d9488" />
-                              <span
-                                style={{ color: "#64748b", fontWeight: 500 }}
-                              >
-                                End:
-                              </span>
-                              <span style={{ fontWeight: 600 }}>
-                                {moment(endDate).format("DD/MM/YYYY")}
-                              </span>
-                            </div>
-                          </div>
-                        }
-                      >
-                        <button
-                          type="button"
-                          className={`adm_filter_pill ${active ? "active" : ""}`}
-                          style={{
-                            "--pill-color": "#5b69ca",
-                            padding: "5px 11px",
-                            fontSize: "11.5px",
-                          }}
-                          onClick={() => {
-                            if (active) return;
-                            setOpenLeadsDatePreset(preset.key);
-                            setSelectedDates([startDate, endDate]);
-                            dispatch(
-                              storeLeadFilterValues({
-                                start_date: startDate,
-                                end_date: endDate,
-                                pageNumber: 1,
-                                pageLimit: pagination.limit,
-                              }),
-                            );
-                            setPagination((prev) => ({ ...prev, page: 1 }));
-                            fetchAllLeadsData({
-                              startDate,
-                              endDate,
-                              pageNumber: 1,
-                            });
-                          }}
-                        >
-                          <FiCalendar size={12} />
-                          <span>{preset.label}</span>
-                        </button>
-                      </Tooltip>
-                    );
-                  })}
-                </div>
-              </Col>
-            ) : (
-              <Col flex={isLargeScreen ? "0 1 270px" : "0 1 250px"}>
-                <CommonMuiCustomDatePicker
-                  label={
-                    leadBucketName === "Followup Leads"
-                      ? "Filter by Nxt Followup Date"
-                      : "Filter by Created Date"
-                  }
-                  width="100%"
-                  dateFontSize={"12.5px"}
-                  value={selectedDates}
-                  onDateChange={(dates) => {
-                    setSelectedDates(dates);
-                    dispatch(
-                      storeLeadFilterValues({
-                        start_date: dates[0],
-                        end_date: dates[1],
-                        pageNumber: 1,
-                        pageLimit: pagination.limit,
-                      }),
-                    );
-                    setPagination({
-                      page: 1,
-                    });
-                    fetchAllLeadsData({
-                      startDate: dates[0],
-                      endDate: dates[1],
+            <Col flex={isLargeScreen ? "0 1 270px" : "0 1 250px"}>
+              <CommonMuiCustomDatePicker
+                label={
+                  leadBucketName === "Followup Leads"
+                    ? "Filter by Nxt Followup Date"
+                    : "Filter by Created Date"
+                }
+                width="100%"
+                dateFontSize={"12.5px"}
+                value={selectedDates}
+                onDateChange={(dates) => {
+                  setSelectedDates(dates);
+                  dispatch(
+                    storeLeadFilterValues({
+                      start_date: dates[0],
+                      end_date: dates[1],
                       pageNumber: 1,
-                    });
-                  }}
-                />
-              </Col>
-            )}
+                      pageLimit: pagination.limit,
+                    }),
+                  );
+                  setPagination({
+                    page: 1,
+                  });
+                  fetchAllLeadsData({
+                    startDate: dates[0],
+                    endDate: dates[1],
+                    pageNumber: 1,
+                  });
+                }}
+              />
+            </Col>
             <Col flex="none">
               <Popover
                 placement="bottomLeft"

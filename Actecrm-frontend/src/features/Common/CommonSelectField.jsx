@@ -304,6 +304,8 @@ export default function CommonSelectField({
                         display: "flex",
                         flexDirection: "column",
                         lineHeight: 1.3,
+                        flex: 1,
+                        minWidth: 0,
                       }}
                     >
                       <span>
@@ -323,6 +325,28 @@ export default function CommonSelectField({
                         </span>
                       )}
                     </div>
+                    {option?.matchCounts && (
+                      <div className="add_option_match_badges">
+                        <span
+                          className={`add_option_match_badge ${
+                            option.matchCounts.exact > 0
+                              ? "add_option_match_badge--exact"
+                              : "add_option_match_badge--zero"
+                          }`}
+                        >
+                          Exact: {option.matchCounts.exact}
+                        </span>
+                        <span
+                          className={`add_option_match_badge ${
+                            option.matchCounts.partial > 0
+                              ? "add_option_match_badge--partial"
+                              : "add_option_match_badge--zero"
+                          }`}
+                        >
+                          Partial: {option.matchCounts.partial}
+                        </span>
+                      </div>
+                    )}
                   </li>
                 );
               }

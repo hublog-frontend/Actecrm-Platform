@@ -741,7 +741,12 @@ export default function LeadManager() {
         </div>
       )}
 
-      {activePage === "direct" && <DirectLeads refreshToggle={refreshToggle} />}
+      {activePage === "direct" && (
+        <DirectLeads
+          key={tabKeys.direct || 0}
+          refreshToggle={refreshToggle}
+        />
+      )}
 
       {loadedTabs.assign_leads && (
         <div

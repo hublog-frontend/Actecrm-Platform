@@ -3665,18 +3665,19 @@
 }
 
 .direct_form_clear_btn {
-  height: 38px;
+  height: 34px;
   padding: 0 18px;
   border-radius: 8px;
   font-weight: 500;
+  font-size: 13px;
 }
 
 .direct_form_submit_btn {
-  height: 38px;
+  height: 34px;
   padding: 0 24px;
   border-radius: 8px;
   background: #4f46e5;
-  border-color: #4f46e5;
+  /* border-color: #4f46e5; */
   font-weight: 600;
 }
 
@@ -3778,4 +3779,215 @@
   border-color: #dc2626;
   background-color: #dc2626;
   color: #ffffff;
+}
+
+/* Add Option Exact / Partial Match Badges */
+.add_option_match_badges {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.add_option_match_badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 15px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.add_option_match_badge--exact {
+  background-color: #fef2f2;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.add_option_match_badge--partial {
+  background-color: #fffbeb;
+  color: #d97706;
+  border-color: #fde68a;
+}
+
+.add_option_match_badge--zero {
+  background-color: #f1f5f9;
+  color: #64748b;
+  border-color: #e2e8f0;
+}
+
+/* Partial Match Confirmation Modal */
+.partial_match_modal_header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.partial_match_modal_icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #d97706;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.partial_match_modal_title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.partial_match_modal_subtitle {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: #64748b;
+}
+
+.partial_match_modal_query {
+  font-weight: 600;
+  color: #4f46e5;
+}
+
+.partial_match_modal_tags_box {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+
+.partial_match_modal_tags_label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.partial_match_modal_tags_list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 170px;
+  overflow-y: auto;
+}
+
+.partial_match_modal_tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.partial_match_modal_tag svg {
+  color: #5b69ca;
+  flex-shrink: 0;
+}
+
+.partial_match_modal_question {
+  font-size: 13px;
+  font-weight: 500;
+  color: #334155;
+  background-color: #eef2ff;
+  border: 1px solid #c7d2fe;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.partial_match_modal_footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.partial_match_modal_btn {
+  height: 31px;
+  padding: 0 18px !important;
+  border-radius: 8px;
+  font-size: 12px !important;
+  font-weight: 400;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto !important;
+}
+
+.partial_match_modal_confirm_btn {
+  background-color: #5b69ca;
+  border-color: #5b69ca;
+  font-weight: 500;
+}
+
+.partial_match_modal_confirm_btn:hover {
+  background-color: #4f46e5 !important;
+  border-color: #4f46e5 !important;
+}
+
+.directleads_form_link_btn {
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid #0d94886a;
+  background-color: #0d94881a;
+  color: #0d9488;
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(13, 148, 136, 0.08);
+  transition: all 0.2s ease;
+}
+
+.directleads_form_link_btn:hover {
+  opacity: 1 !important;
+  background-color: #0d9488;
+  border: 1px solid #0d9488;
+  color: #ffffff;
+}
+
+.directleads_copy_link_btn {
+  font-size: 12px !important;
+  border-radius: 8px;
+  font-weight: 500;
+  background-color: #5b69ca;
+  border-color: #5b69ca;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.directleads_copy_link_btn:hover {
+  background-color: #4f46e5 !important;
+  border-color: #4f46e5 !important;
+}
+
+.directleads_copy_link_btn.copied,
+.directleads_copy_link_btn.copied:hover {
+  background-color: #059669 !important;
+  border-color: #059669 !important;
 }

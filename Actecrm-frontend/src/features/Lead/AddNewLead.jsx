@@ -7,6 +7,7 @@ import React, {
   useImperativeHandle,
 } from "react";
 import "../Admissions/styles.css";
+import "./styles.css";
 import {
   Row,
   Col,
@@ -59,6 +60,7 @@ import CommonMuiDatePicker from "../Common/CommonMuiDatePicker";
 import CommonTextArea from "../Common/CommonTextArea";
 import {
   addressValidator,
+  capitalizeWords,
   emailValidator,
   formatToBackendIST,
   getCountryFromDialCode,
@@ -295,6 +297,12 @@ const AddNewLead = forwardRef(
     const [isOpenAddAreaModal, setIsOpenAddAreaModal] = useState(false);
     const [areaName, setAreaName] = useState("");
     const [areaNameError, setAreaNameError] = useState("");
+    const [partialMatchConfirm, setPartialMatchConfirm] = useState({
+      open: false,
+      type: "course",
+      searchText: "",
+      matches: [],
+    });
     //assign lead
     const [saleUsers, setSaleUsers] = useState([]);
     const [assignExecutiveId, setAssignExecutiveId] = useState("");
@@ -958,6 +966,63 @@ const AddNewLead = forwardRef(
       }
     };
 
+    const getMatchBreakdown = (options, searchText) => {
+      const normalized = String(searchText || "")
+        .trim()
+        .toLowerCase();
+      if (!normalized) {
+        return { exactMatches: [], partialMatches: [] };
+      }
+      const exactMatches = [];
+      const partialMatches = [];
+      (options || []).forEach((item) => {
+        const itemName = String(item?.name || "")
+          .trim()
+          .toLowerCase();
+        if (!itemName) return;
+        if (itemName === normalized) {
+          exactMatches.push(item);
+        } else {
+          partialMatches.push(item);
+        }
+      });
+      return { exactMatches, partialMatches };
+    };
+
+    const areaMatchBreakdown = useMemo(
+      () => getMatchBreakdown(areaSearchOptions, areaSearchText),
+      [areaSearchOptions, areaSearchText],
+    );
+
+    const courseMatchBreakdown = useMemo(
+      () => getMatchBreakdown(courseSearchOptions, courseSearchText),
+      [courseSearchOptions, courseSearchText],
+    );
+
+    const handleClosePartialMatchModal = () => {
+      setPartialMatchConfirm({
+        open: false,
+        type: "course",
+        searchText: "",
+        matches: [],
+      });
+    };
+
+    const handleConfirmPartialMatchCreate = () => {
+      const { type, searchText } = partialMatchConfirm;
+      handleClosePartialMatchModal();
+      const formattedText = capitalizeWords(searchText);
+      if (type === "area") {
+        setAreaName(formattedText);
+        setAreaNameError("");
+        setIsOpenAddAreaModal(true);
+      } else {
+        setCourseName(formattedText);
+        setCourseNameError("");
+        setIsOpenAddCourseModal(true);
+      }
+    };
+
     const handleAreaSearchInput = (event, value, reason) => {
       if (reason === "clear") {
         if (areaSearchTimeoutRef.current) {
@@ -973,11 +1038,14 @@ const AddNewLead = forwardRef(
       if (areaId) {
         setAreaId(null);
       }
-      setAreaSearchText(value);
+      const formattedValue = capitalizeWords(
+        String(value || "").replace(/^\s+/, ""),
+      );
+      setAreaSearchText(formattedValue);
       if (areaSearchTimeoutRef.current) {
         clearTimeout(areaSearchTimeoutRef.current);
       }
-      const trimmed = String(value || "").trim();
+      const trimmed = formattedValue.trim();
       if (!trimmed) {
         areaSearchSeqRef.current++;
         setAreaSearchOptions([]);
@@ -1018,11 +1086,14 @@ const AddNewLead = forwardRef(
       if (primaryCourse) {
         setPrimaryCourse(null);
       }
-      setCourseSearchText(value);
+      const formattedValue = capitalizeWords(
+        String(value || "").replace(/^\s+/, ""),
+      );
+      setCourseSearchText(formattedValue);
       if (courseSearchTimeoutRef.current) {
         clearTimeout(courseSearchTimeoutRef.current);
       }
-      const trimmed = String(value || "").trim();
+      const trimmed = formattedValue.trim();
       if (!trimmed) {
         courseSearchSeqRef.current++;
         setCourseSearchOptions([]);
@@ -2388,7 +2459,25 @@ const AddNewLead = forwardRef(
                   }
                   onChange={(e) => {
                     if (e.target.value === "__ADD_AREA__") {
-                      setAreaName(areaSearchText.trim());
+                      const trimmed = areaSearchText.trim();
+                      if (!trimmed) return;
+                      if (areaMatchBreakdown.exactMatches.length > 0) {
+                        CommonMessage(
+                          "error",
+                          `Area "${trimmed}" already exists. Please select it from the list.`,
+                        );
+                        return;
+                      }
+                      if (areaMatchBreakdown.partialMatches.length > 0) {
+                        setPartialMatchConfirm({
+                          open: true,
+                          type: "area",
+                          searchText: trimmed,
+                          matches: areaMatchBreakdown.partialMatches,
+                        });
+                        return;
+                      }
+                      setAreaName(capitalizeWords(trimmed));
                       setAreaNameError("");
                       setIsOpenAddAreaModal(true);
                       return;
@@ -2420,6 +2509,13 @@ const AddNewLead = forwardRef(
                             subLabel: "Not in list · Add as new area",
                             isAddAction: true,
                             position: "top",
+                            matchCounts: !areaSearchLoading
+                              ? {
+                                  exact: areaMatchBreakdown.exactMatches.length,
+                                  partial:
+                                    areaMatchBreakdown.partialMatches.length,
+                                }
+                              : undefined,
                           },
                         ]
                       : []),
@@ -2640,7 +2736,25 @@ const AddNewLead = forwardRef(
                     }
                     onChange={(e) => {
                       if (e.target.value === "__ADD_COURSE__") {
-                        setCourseName(courseSearchText.trim());
+                        const trimmed = courseSearchText.trim();
+                        if (!trimmed) return;
+                        if (courseMatchBreakdown.exactMatches.length > 0) {
+                          CommonMessage(
+                            "error",
+                            `Course "${trimmed}" already exists. Please select it from the list.`,
+                          );
+                          return;
+                        }
+                        if (courseMatchBreakdown.partialMatches.length > 0) {
+                          setPartialMatchConfirm({
+                            open: true,
+                            type: "course",
+                            searchText: trimmed,
+                            matches: courseMatchBreakdown.partialMatches,
+                          });
+                          return;
+                        }
+                        setCourseName(capitalizeWords(trimmed));
                         setCourseNameError("");
                         setIsOpenAddCourseModal(true);
                         return;
@@ -2681,6 +2795,15 @@ const AddNewLead = forwardRef(
                               subLabel: "Not in list · Add as new course",
                               isAddAction: true,
                               position: "top",
+                              matchCounts: !courseSearchLoading
+                                ? {
+                                    exact:
+                                      courseMatchBreakdown.exactMatches.length,
+                                    partial:
+                                      courseMatchBreakdown.partialMatches
+                                        .length,
+                                  }
+                                : undefined,
                             },
                           ]
                         : []),
@@ -4046,6 +4169,78 @@ const AddNewLead = forwardRef(
                 setShareAssignToError(selectValidator(val));
               }}
             />
+          </div>
+        </Modal>
+
+        {/* partial match confirmation modal */}
+        <Modal
+          open={partialMatchConfirm.open}
+          onCancel={handleClosePartialMatchModal}
+          footer={null}
+          width={480}
+          centered
+        >
+          <div className="partial_match_modal_header">
+            <div className="partial_match_modal_icon">
+              <FiAlertTriangle size={20} />
+            </div>
+            <div>
+              <h4 className="partial_match_modal_title">
+                Similar{" "}
+                {partialMatchConfirm.type === "area" ? "Areas" : "Courses"}{" "}
+                Found
+              </h4>
+              <p className="partial_match_modal_subtitle">
+                Matching results for{" "}
+                <span className="partial_match_modal_query">
+                  "{partialMatchConfirm.searchText}"
+                </span>
+              </p>
+            </div>
+          </div>
+
+          <div className="partial_match_modal_tags_box">
+            <div className="partial_match_modal_tags_label">
+              Partially Matched{" "}
+              {partialMatchConfirm.type === "area" ? "Areas" : "Courses"} (
+              {partialMatchConfirm.matches.length})
+            </div>
+            <div className="partial_match_modal_tags_list">
+              {partialMatchConfirm.matches.map((item) => (
+                <span
+                  key={item.id ?? item.name}
+                  className="partial_match_modal_tag"
+                >
+                  {partialMatchConfirm.type === "area" ? (
+                    <FiMapPin size={12} />
+                  ) : (
+                    <FiBookOpen size={12} />
+                  )}
+                  <span>{item.name}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="partial_match_modal_question">
+            These {partialMatchConfirm.type === "area" ? "areas" : "courses"}{" "}
+            are partially matched. Do you want to continue creating a new one?
+          </div>
+
+          <div className="partial_match_modal_footer">
+            <Button
+              onClick={handleClosePartialMatchModal}
+              className="leads_coursemodal_cancelbutton partial_match_modal_btn"
+            >
+              No, Cancel
+            </Button>
+            <Button
+              type="primary"
+              onClick={handleConfirmPartialMatchCreate}
+              className="partial_match_modal_btn partial_match_modal_confirm_btn"
+            >
+              Yes, Continue
+            </Button>
           </div>
         </Modal>
 

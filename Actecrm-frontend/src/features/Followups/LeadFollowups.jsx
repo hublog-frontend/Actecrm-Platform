@@ -130,7 +130,6 @@ export default function LeadFollowups() {
     moment().format("YYYY-MM-DD"),
   ]);
   const [leadStatusId, setLeadStatusId] = useState(null);
-  const [datePreset, setDatePreset] = useState("today");
   const [actionFilter, setActionFilter] = useState("all");
   const [subActionFilter, setSubActionFilter] = useState("all");
   const [kpiFilter, setKpiFilter] = useState("unhandled");
@@ -563,7 +562,6 @@ export default function LeadFollowups() {
     setAllDownliners(defaultAllDownliners);
     prevSelectedUserIdsRef.current = JSON.stringify([]);
     setSelectedDates([today, today]);
-    setDatePreset("today");
     setLeadStatusId(null);
     setActionFilter("all");
     setSubActionFilter("all");
@@ -1491,189 +1489,37 @@ export default function LeadFollowups() {
                   </Col>
                 )}
 
-                <Col flex="none">
+                <Col flex={isLargeScreen ? "0 1 270px" : "0 1 250px"}>
                   <div
-                    style={{
-                      display: "flex",
-                      flexWrap: "wrap",
-                      alignItems: "center",
-                      gap: "6px",
+                    style={
+                      kpiFilter === "overdue"
+                        ? { opacity: 0.6, cursor: "not-allowed" }
+                        : undefined
+                    }
+                    onClickCapture={(e) => {
+                      if (kpiFilter === "overdue") {
+                        e.stopPropagation();
+                        CommonMessage(
+                          "warning",
+                          "Date filter is disabled for Overdue (shows last 90 days). Select Total, Handled, or Un-Handled to filter by date.",
+                        );
+                      }
                     }}
                   >
-                    {[
-                      {
-                        key: "today",
-                        label: "Today",
-                        getDates: () => {
-                          const d = moment().format("YYYY-MM-DD");
-                          return [d, d];
-                        },
-                      },
-                      {
-                        key: "tomorrow",
-                        label: "Tomorrow",
-                        getDates: () => {
-                          const d = moment().add(1, "day").format("YYYY-MM-DD");
-                          return [d, d];
-                        },
-                      },
-                      {
-                        key: "this_week",
-                        label: "This Week",
-                        getDates: () => [
-                          moment().startOf("isoWeek").format("YYYY-MM-DD"),
-                          moment().endOf("isoWeek").format("YYYY-MM-DD"),
-                        ],
-                      },
-                      {
-                        key: "next_week",
-                        label: "Next Week",
-                        getDates: () => [
-                          moment()
-                            .add(1, "week")
-                            .startOf("isoWeek")
-                            .format("YYYY-MM-DD"),
-                          moment()
-                            .add(1, "week")
-                            .endOf("isoWeek")
-                            .format("YYYY-MM-DD"),
-                        ],
-                      },
-                      {
-                        key: "this_month",
-                        label: "This Month",
-                        getDates: () => {
-                          const now = moment();
-                          const start =
-                            now.date() >= 26
-                              ? now.clone().date(26)
-                              : now.clone().subtract(1, "month").date(26);
-                          const end = start.clone().add(1, "month").date(25);
-                          return [
-                            start.format("YYYY-MM-DD"),
-                            end.format("YYYY-MM-DD"),
-                          ];
-                        },
-                      },
-                      {
-                        key: "next_month",
-                        label: "Next Month",
-                        getDates: () => {
-                          const now = moment();
-                          const thisStart =
-                            now.date() >= 26
-                              ? now.clone().date(26)
-                              : now.clone().subtract(1, "month").date(26);
-                          const nextStart = thisStart.clone().add(1, "month");
-                          const nextEnd = nextStart
-                            .clone()
-                            .add(1, "month")
-                            .date(25);
-                          return [
-                            nextStart.format("YYYY-MM-DD"),
-                            nextEnd.format("YYYY-MM-DD"),
-                          ];
-                        },
-                      },
-                    ].map((preset) => {
-                      const isOverdueMode = kpiFilter === "overdue";
-                      const active = !isOverdueMode && datePreset === preset.key;
-                      const [startDate, endDate] = preset.getDates();
-                      return (
-                        <Tooltip
-                          key={preset.key}
-                          color="#ffffff"
-                          placement="top"
-                          overlayInnerStyle={{
-                            color: "#1e293b",
-                            border: "1px solid #e2e8f0",
-                            borderRadius: "8px",
-                            padding: "6px 10px",
-                            boxShadow: "0 4px 12px rgba(15, 23, 42, 0.1)",
-                          }}
-                          title={
-                            <div
-                              style={{
-                                display: "flex",
-                                flexDirection: "column",
-                                gap: "4px",
-                                fontSize: "11.5px",
-                                color: "#1e293b",
-                              }}
-                            >
-                              <div
-                                style={{
-                                  display: "flex",
-                                  alignItems: "center",
-                                  gap: "6px",
-                                }}
-                              >
-                                <FiCalendar size={12} color="#5b69ca" />
-                                <span
-                                  style={{ color: "#64748b", fontWeight: 500 }}
-                                >
-                                  Start:
-                                </span>
-                                <span style={{ fontWeight: 600 }}>
-                                  {moment(startDate).format("DD/MM/YYYY")}
-                                </span>
-                              </div>
-                              <div
-                                style={{
-                                  display: "flex",
-                                  alignItems: "center",
-                                  gap: "6px",
-                                }}
-                              >
-                                <FiCalendar size={12} color="#0d9488" />
-                                <span
-                                  style={{ color: "#64748b", fontWeight: 500 }}
-                                >
-                                  End:
-                                </span>
-                                <span style={{ fontWeight: 600 }}>
-                                  {moment(endDate).format("DD/MM/YYYY")}
-                                </span>
-                              </div>
-                            </div>
-                          }
-                        >
-                          <button
-                            type="button"
-                            className={`adm_filter_pill ${active ? "active" : ""}`}
-                            style={{
-                              "--pill-color": "#5b69ca",
-                              padding: "5px 11px",
-                              fontSize: "11.5px",
-                              ...(isOverdueMode
-                                ? { opacity: 0.55, cursor: "not-allowed" }
-                                : {}),
-                            }}
-                            onClick={() => {
-                              if (isOverdueMode) {
-                                CommonMessage(
-                                  "warning",
-                                  "Date filter is disabled for Overdue (shows last 90 days). Select Total, Handled, or Un-Handled to filter by date.",
-                                );
-                                return;
-                              }
-                              if (active) return;
-                              setDatePreset(preset.key);
-                              setSelectedDates([startDate, endDate]);
-                              setPagination((prev) => ({ ...prev, page: 1 }));
-                              fetchFollowups({
-                                fromDate: startDate,
-                                toDate: endDate,
-                                pageNumber: 1,
-                              });
-                            }}
-                          >
-                            <FiCalendar size={12} />
-                            <span>{preset.label}</span>
-                          </button>
-                        </Tooltip>
-                      );
-                    })}
+                    <CommonMuiCustomDatePicker
+                      width="100%"
+                      value={selectedDates}
+                      label="Filter by Follow-up Date"
+                      onDateChange={(dates) => {
+                        setSelectedDates(dates);
+                        setPagination((prev) => ({ ...prev, page: 1 }));
+                        fetchFollowups({
+                          fromDate: dates[0],
+                          toDate: dates[1],
+                          pageNumber: 1,
+                        });
+                      }}
+                    />
                   </div>
                 </Col>
               </Row>

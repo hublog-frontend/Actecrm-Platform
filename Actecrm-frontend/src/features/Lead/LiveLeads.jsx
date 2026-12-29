@@ -38,6 +38,7 @@ import {
 import CommonMuiCustomDatePicker from "../Common/CommonMuiCustomDatePicker";
 import CommonOutlinedInput from "../Common/CommonOutlinedInput";
 import CommonTable from "../Common/CommonTable";
+import RegionBranchSummaryCard from "../Common/RegionBranchSummaryCard";
 import { GiCardPickup } from "react-icons/gi";
 import { RiDeleteBinLine } from "react-icons/ri";
 import { MdOutlinePlaylistRemove, MdOutlineRefresh } from "react-icons/md";
@@ -99,6 +100,9 @@ export default function LiveLead({
   const [leadData, setLeadData] = useState([]);
   const [liveLeadAllCounts, setLiveLeadAllCounts] = useState(null);
   const [trashLeadAllCounts, setTrashLeadAllCounts] = useState(null);
+  const [trashRegionId, setTrashRegionId] = useState(null);
+  const [trashBranchId, setTrashBranchId] = useState(null);
+  const [trashRegionBranchCounts, setTrashRegionBranchCounts] = useState([]);
   const [loginUserId, setLoginUserId] = useState(null);
   const [loading, setLoading] = useState(true);
   //pick lead drawer
@@ -664,6 +668,8 @@ export default function LiveLead({
       overrides.bucketName !== undefined
         ? overrides.bucketName
         : selectedBucketRef.current,
+      "regionId" in overrides ? overrides.regionId : trashRegionId,
+      "branchId" in overrides ? overrides.branchId : trashBranchId,
     );
   };
 
@@ -674,6 +680,8 @@ export default function LiveLead({
     pageNumber,
     limit,
     bucketName = selectedBucketRef.current,
+    regionId = trashRegionId,
+    branchId = trashBranchId,
   ) => {
     const requestId = ++latestRequestIdRef.current;
     const getLoginUserDetails = localStorage.getItem("loginUserDetails");
@@ -686,6 +694,8 @@ export default function LiveLead({
       region_type: convertAsJson?.user_id,
       ...(bucketName ? { bucket: bucketName } : {}),
       ...(normalizedSearch ? { search_filter: normalizedSearch } : {}),
+      ...(bucketName === "Trash" && regionId ? { region_id: regionId } : {}),
+      ...(bucketName === "Trash" && branchId ? { branch_id: branchId } : {}),
       // start_date: startDate,
       // end_date: endDate,
       page: pageNumber,
@@ -718,6 +728,7 @@ export default function LiveLead({
 
       setLiveLeadAllCounts(count);
       setTrashLeadAllCounts(trashCount);
+      setTrashRegionBranchCounts(response?.data?.data?.branch_counts || []);
       setLiveLeadCount(liveLeads);
       setPagination({
         page: paginations.page,
@@ -730,6 +741,7 @@ export default function LiveLead({
       setLeadData([]);
       setLiveLeadAllCounts(null);
       setTrashLeadAllCounts(null);
+      setTrashRegionBranchCounts([]);
       console.log("get live lead error", error);
     } finally {
       if (requestId === latestRequestIdRef.current) {
@@ -1622,61 +1634,48 @@ export default function LiveLead({
       </div>
 
       {selectedBucket === "Trash" ? (
-        <div className="livelead_today_summary_container">
-          <p className="livelead_today_label">Region Summary</p>
-
-          <div className="livelead_badge_item online">
-            <div
-              className="livelead_badge_dot"
-              style={{ backgroundColor: "#3c9111" }}
-            />
-            <p className="livelead_badge_text">
-              Hub{" "}
-              <span className="livelead_badge_count">
-                {trashLeadAllCounts?.hub ?? "-"}
-              </span>
-            </p>
-          </div>
-
-          <div className="livelead_badge_item classroom">
-            <div
-              className="livelead_badge_dot"
-              style={{ backgroundColor: "#1e90ff" }}
-            />
-            <p className="livelead_badge_text">
-              Chennai{" "}
-              <span className="livelead_badge_count">
-                {trashLeadAllCounts?.chennai ?? "-"}
-              </span>
-            </p>
-          </div>
-
-          <div className="livelead_badge_item corporate">
-            <div
-              className="livelead_badge_dot"
-              style={{ backgroundColor: "#607d8b" }}
-            />
-            <p className="livelead_badge_text">
-              Bangalore{" "}
-              <span className="livelead_badge_count">
-                {trashLeadAllCounts?.bangalore ?? "-"}
-              </span>
-            </p>
-          </div>
-
-          <div className="livelead_badge_item total">
-            <div
-              className="livelead_badge_dot"
-              style={{ backgroundColor: "#5b69ca" }}
-            />
-            <p className="livelead_badge_text">
-              Total{" "}
-              <span className="livelead_badge_count">
-                {trashLeadAllCounts?.total || 0}
-              </span>
-            </p>
-          </div>
-        </div>
+        <RegionBranchSummaryCard
+          permissions={permissions}
+          regionAndBranchWiseCounts={trashRegionBranchCounts}
+          selectedRegionId={trashRegionId}
+          selectedBranchId={trashBranchId}
+          style={{ marginTop: "14px", marginBottom: "6px" }}
+          onSelectRegion={(nextRegion) => {
+            setTrashRegionId(nextRegion);
+            setTrashBranchId(null);
+            setLoading(true);
+            setPagination((prev) => ({ ...prev, page: 1 }));
+            fetchAllLiveLeadsData({
+              bucketName: "Trash",
+              regionId: nextRegion,
+              branchId: null,
+              pageNumber: 1,
+            });
+          }}
+          onSelectBranch={(nextBranch) => {
+            setTrashBranchId(nextBranch);
+            setLoading(true);
+            setPagination((prev) => ({ ...prev, page: 1 }));
+            fetchAllLiveLeadsData({
+              bucketName: "Trash",
+              regionId: trashRegionId,
+              branchId: nextBranch,
+              pageNumber: 1,
+            });
+          }}
+          onClearFilter={() => {
+            setTrashRegionId(null);
+            setTrashBranchId(null);
+            setLoading(true);
+            setPagination((prev) => ({ ...prev, page: 1 }));
+            fetchAllLiveLeadsData({
+              bucketName: "Trash",
+              regionId: null,
+              branchId: null,
+              pageNumber: 1,
+            });
+          }}
+        />
       ) : (
         <div className="livelead_today_summary_container">
           <p className="livelead_today_label">Today</p>

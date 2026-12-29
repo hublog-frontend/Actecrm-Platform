@@ -435,29 +435,32 @@ export default function DirectLeadForm() {
             <div className="direct_form_info_block">
               <div className="direct_form_info_heading">
                 <FiCheckCircle size={14} color="#059669" />
-                <span>Why Choose ACTE?</span>
+                <span>ACTE – 5 Exclusive Add-on Benefits</span>
               </div>
               <ul className="direct_form_info_list">
                 <li>
-                  <FiBriefcase size={14} color="#2563eb" />
-                  <span>Real-Time Projects &amp; Hands-On Learning</span>
+                  <FiZap size={14} color="#7c3aed" />
+                  <span>
+                    FREE AI Classes &amp; FREE Aptitude Training – Worth ₹40,000
+                  </span>
                 </li>
                 <li>
-                  <FiFileText size={14} color="#0284c7" />
+                  <FiUsers size={14} color="#2563eb" />
+                  <span>Learn from IT Expert Trainers</span>
+                </li>
+                <li>
+                  <FiMonitor size={14} color="#0284c7" />
                   <span>
-                    Resume Building, Mock Interviews &amp; 100% Placement
-                    Assistance
+                    FREE LMS Access – Recorded Videos &amp; Placement Portal
                   </span>
                 </li>
                 <li>
                   <FiAward size={14} color="#d97706" />
-                  <span>Certification on Course Completion</span>
+                  <span>3 Certificates After Course Completion</span>
                 </li>
                 <li>
-                  <HiOutlineBuildingOffice2 size={15} color="#7c3aed" />
-                  <span>
-                    Offline &amp; Online Classes in Chennai &amp; Bangalore
-                  </span>
+                  <FiBriefcase size={14} color="#059669" />
+                  <span>Dedicated HR Placement Support</span>
                 </li>
               </ul>
             </div>
@@ -475,9 +478,7 @@ export default function DirectLeadForm() {
 
             <div className="direct_form_launch_line">
               <FiZap size={15} color="#4f46e5" />
-              <span>
-                Join ACTE Technologies – Launch your IT career today!
-              </span>
+              <span>Join ACTE Technologies – Launch your IT career today!</span>
             </div>
 
             <div className="direct_form_required_note">
@@ -504,6 +505,7 @@ export default function DirectLeadForm() {
                 handleClearForm();
                 setSubmitted(false);
               }}
+              style={{ marginTop: "12px" }}
             >
               Submit Another Response
             </Button>
