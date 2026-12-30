@@ -3392,9 +3392,31 @@
 }
 
 .lead_temp_header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+}
+
+.lead_temp_header > span:first-child {
+  min-width: 96px;
+  text-align: left;
+}
+
+.lead_temp_cell_wrap {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  flex-wrap: nowrap;
+}
+
+.lead_temp_slot {
+  min-width: 96px;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 6px;
 }
 

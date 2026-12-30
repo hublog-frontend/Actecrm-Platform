@@ -532,7 +532,7 @@ const LeadModel = {
                         b.name AS branch_name,
                         l.batch_track_id,
                         bt.name AS batch_track,
-                        COALESCE(NULLIF(luh.comments, ''), l.comments) AS comments,
+                        l.comments,
                         l.created_date,
                         CASE WHEN c.id IS NOT NULL THEN 1 ELSE 0 END AS is_customer_reg,
                         c.id AS customer_id,
@@ -1514,7 +1514,7 @@ const LeadModel = {
         affectedRows += insert_follow_up.affectedRows;
 
         const [update_lead_master] = await pool.query(
-          `UPDATE lead_master SET next_follow_up_date = ?, comments = ?, lead_status_id = ?, lead_score = COALESCE(?, lead_score) WHERE id = ?`,
+          `UPDATE lead_master SET next_follow_up_date = ?, comments = ?, lead_status_id = COALESCE(?, lead_status_id), lead_score = COALESCE(?, lead_score) WHERE id = ?`,
           [
             next_follow_up_date,
             comments,
@@ -2317,7 +2317,7 @@ const LeadModel = {
                         b.name AS branch_name,
                         l.batch_track_id,
                         bt.name AS batch_track,
-                        COALESCE(NULLIF(luh.comments, ''), l.comments) AS comments,
+                        l.comments,
                         l.created_date,
                         CASE WHEN c.id IS NOT NULL THEN 1 ELSE 0 END AS is_customer_reg,
                         c.id AS customer_id,
@@ -2586,7 +2586,7 @@ const LeadModel = {
                         b.name AS branch_name,
                         l.batch_track_id,
                         bt.name AS batch_track,
-                        COALESCE(NULLIF(luh.comments, ''), l.comments) AS comments,
+                        l.comments,
                         l.created_date,
                         CASE WHEN c.id IS NOT NULL THEN 1 ELSE 0 END AS is_customer_reg,
                         c.id AS customer_id,
@@ -3249,34 +3249,23 @@ const LeadModel = {
       // REGION / TRAINING FILTER
       // =========================================================
 
-      // TEMPORARILY DISABLED:
-      // Previously, Online users could see Online/Corporate leads,
-      // while Chennai and Bangalore users could see Classroom leads.
-      // Now, all users can view all training types.
+      // HUB users can view all training types.
+      // Chennai and Bangalore users can view Classroom leads only.
 
-      // if (prefix === CONSTANT_STATUS.ONLINE) {
-      //   const onlineCondition = `
-      //   (
-      //     LOWER(wl.training) LIKE '%online%'
-      //     OR LOWER(wl.training) LIKE '%corporate%'
-      //   )
-      // `;
+      if (
+        prefix === CONSTANT_STATUS.BANGALORE ||
+        prefix === CONSTANT_STATUS.CHENNAI
+      ) {
+        const classroomCondition = `
+    LOWER(wl.training) LIKE '%class%'
+  `;
 
-      //   getQuery += ` AND ${onlineCondition}`;
-      //   bucketCountQuery += ` AND ${onlineCondition}`;
-      // }
+        getQuery += ` AND ${classroomCondition}`;
+        bucketCountQuery += ` AND ${classroomCondition}`;
+      }
 
-      // if (
-      //   prefix === CONSTANT_STATUS.BANGALORE ||
-      //   prefix === CONSTANT_STATUS.CHENNAI
-      // ) {
-      //   const classroomCondition = `
-      //   LOWER(wl.training) LIKE '%class%'
-      // `;
-
-      //   getQuery += ` AND ${classroomCondition}`;
-      //   bucketCountQuery += ` AND ${classroomCondition}`;
-      // }
+      // HUB: No training filter.
+      // Online, Classroom and Corporate leads will be visible.
 
       // =========================================================
       // PAGINATION
@@ -4055,7 +4044,7 @@ const LeadModel = {
                         l.email,
                         l.phone,
                         l.course,
-                        COALESCE(NULLIF(luh.comments, ''), l.comments) AS comments,
+                        l.comments,
                         IFNULL(l.location, '') AS location,
                         l.date,
                         l.time,
@@ -5099,7 +5088,10 @@ const LeadModel = {
             fromSql += scopeMaxLh.sql;
             params.push(...scopeMaxLh.params);
             fromSql += `
-                    LEFT JOIN lead_follow_up_history AS luh ON luh.id = max_lh.max_updated_id`;
+                    LEFT JOIN lead_follow_up_history AS luh ON luh.id = max_lh.max_updated_id
+                    LEFT JOIN communication_master AS cm_full ON cm_full.id = luh.communication_status
+                    LEFT JOIN contact_mode AS cm1_full ON cm1_full.id = luh.contact_mode
+                    LEFT JOIN users AS uu_full ON uu_full.user_id = luh.updated_by`;
             if (mainNeedsCommStatus) {
               fromSql += ` LEFT JOIN communication_master AS cm ON luh.communication_status = cm.id`;
             }
@@ -5219,7 +5211,14 @@ const LeadModel = {
                         l.preferred_branch_id,
                         COALESCE(l.lead_score, lsm.total_score) AS lead_score,
                         IFNULL(max_lh.completed_followup_count, 0) AS completed_followup_count,
-                        l.assigned_branch_id
+                        l.assigned_branch_id,
+                        luh.communication_status,
+                        cm_full.name AS communication_status_name,
+                        luh.contact_mode,
+                        cm1_full.name AS contact_mode_name,
+                        luh.updated_by,
+                        uu_full.user_name AS updated_by_name,
+                        luh.updated_date
                     FROM lead_master AS l
                     LEFT JOIN lead_score_master AS lsm ON lsm.lead_id = l.id
                     LEFT JOIN users AS u ON u.user_id = l.user_id
@@ -5244,6 +5243,9 @@ const LeadModel = {
                     ) AS max_lh ON max_lh.lead_id = l.id
                     LEFT JOIN lead_follow_up_history AS lh ON lh.id = max_lh.max_id
                     LEFT JOIN lead_follow_up_history AS luh ON luh.id = max_lh.max_updated_id
+                    LEFT JOIN communication_master AS cm_full ON cm_full.id = luh.communication_status
+                    LEFT JOIN contact_mode AS cm1_full ON cm1_full.id = luh.contact_mode
+                    LEFT JOIN users AS uu_full ON uu_full.user_id = luh.updated_by
                     LEFT JOIN lead_status AS ls ON ls.id = COALESCE(luh.lead_status_id, l.lead_status_id)
                     LEFT JOIN lead_action AS ula ON luh.lead_action_id = ula.id
                     LEFT JOIN users AS m ON m.user_id = l.assigned_manager
@@ -7521,7 +7523,7 @@ WHERE 1 = 1
                         aub.id as branch_id,
                         aub.name as 'place_of_sale_name',
                         l.batch_track_id,
-                        COALESCE(NULLIF(luh.comments, ''), l.comments) AS comments,
+                        l.comments,
                         l.created_date,
                         l.re_assigned_date,
                         l.is_reassigned,

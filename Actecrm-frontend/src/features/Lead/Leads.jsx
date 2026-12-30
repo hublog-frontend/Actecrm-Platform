@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+﻿import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   Col,
   Row,
@@ -58,7 +58,13 @@ import {
   FiAlertTriangle,
   FiTrash2,
   FiAward,
+  FiCalendar,
+  FiCheckCircle,
+  FiClock,
+  FiMessageSquare,
   FiMinusCircle,
+  FiPhone,
+  FiUser,
 } from "react-icons/fi";
 import { HiOutlineFire } from "react-icons/hi";
 import { AiOutlineEdit } from "react-icons/ai";
@@ -372,6 +378,142 @@ export default function Leads({
     return { bg: "#fee2e2", color: "#b91c1c", border: "#fca5a5" };
   };
 
+  const renderCommStatusCell = (record) => {
+    const commStatus =
+      record.communication_status != null
+        ? Number(record.communication_status)
+        : null;
+    const isCommunicated = commStatus === 1;
+    const isNotCommunicated = commStatus === 2;
+
+    const badgeClass = isCommunicated
+      ? "fu_comm_badge--communicated"
+      : isNotCommunicated
+        ? "fu_comm_badge--not-communicated"
+        : "fu_comm_badge--unknown";
+    const dotColor = isCommunicated
+      ? "#16a34a"
+      : isNotCommunicated
+        ? "#ea580c"
+        : "#94a3b8";
+    const statusLabel = isCommunicated
+      ? "Communicated"
+      : isNotCommunicated
+        ? "Not Communicated"
+        : "Unknown";
+
+    const detailRows = [
+      {
+        key: "status",
+        icon: isCommunicated ? (
+          <FiCheckCircle size={12} color="#16a34a" />
+        ) : isNotCommunicated ? (
+          <FiClock size={12} color="#ea580c" />
+        ) : (
+          <FiHelpCircle size={12} color="#64748b" />
+        ),
+        label: "Status",
+        value: statusLabel,
+      },
+      record.contact_mode_name && {
+        key: "mode",
+        icon: <FiPhone size={12} />,
+        label: isNotCommunicated ? "Reason" : "Mode",
+        value: record.contact_mode_name,
+      },
+      isCommunicated &&
+        record.lead_status && {
+          key: "temp",
+          icon: <HiOutlineFire size={12} />,
+          label: "Lead Temp",
+          value: record.lead_status,
+        },
+      isCommunicated &&
+        record.expected_join_date && {
+          key: "joining",
+          icon: <FiCalendar size={12} />,
+          label: "Expected Joining",
+          value: moment(record.expected_join_date).format("DD MMM YYYY"),
+        },
+      record.next_follow_up_date && {
+        key: "next",
+        icon: <FiCalendar size={12} />,
+        label: "Next Follow-Up",
+        value: moment(record.next_follow_up_date).format("DD MMM YYYY"),
+      },
+      record.comments && {
+        key: "remarks",
+        icon: <FiMessageSquare size={12} />,
+        label: "Remarks",
+        value: record.comments,
+      },
+      (record.updated_by_name || record.updated_by) && {
+        key: "by",
+        icon: <FiUser size={12} />,
+        label: "Updated By",
+        value: record.updated_by_name || record.updated_by,
+      },
+      record.updated_date && {
+        key: "at",
+        icon: <FiClock size={12} />,
+        label: "Updated At",
+        value: moment(record.updated_date).format("DD MMM YYYY, hh:mm A"),
+      },
+    ].filter(Boolean);
+
+    return (
+      <Popover
+        trigger={["hover", "click"]}
+        placement="left"
+        overlayClassName="fu_details_popover"
+        title={<div className="fu_popover_title">Follow-Up Details</div>}
+        content={
+          <div className="fu_popover_content">
+            {detailRows.map((item) => (
+              <div key={item.key} className="fu_popover_row">
+                <span className="fu_popover_label">
+                  {item.icon}
+                  <span>{item.label}</span>
+                </span>
+                <span
+                  className={`fu_popover_value ${
+                    item.key === "status"
+                      ? isCommunicated
+                        ? "fu_popover_value--communicated"
+                        : isNotCommunicated
+                          ? "fu_popover_value--not-communicated"
+                          : ""
+                      : ""
+                  }`}
+                >
+                  {item.value}
+                </span>
+              </div>
+            ))}
+          </div>
+        }
+      >
+        <span
+          role="button"
+          tabIndex={0}
+          className={`fu_comm_badge ${badgeClass}`}
+        >
+          {isCommunicated ? (
+            <FiPhoneCall size={12} color="#059669" />
+          ) : isNotCommunicated ? (
+            <FiPhoneMissed size={12} color="#ea580c" />
+          ) : (
+            <span
+              className="fu_comm_badge_dot"
+              style={{ backgroundColor: dotColor }}
+            />
+          )}
+          <span>{statusLabel}</span>
+        </span>
+      </Popover>
+    );
+  };
+
   const renderLeadTempHeader = () => {
     const hasAvg =
       avgLeadScore !== null &&
@@ -418,50 +560,41 @@ export default function Leads({
     const scoreTheme = getLeadScoreTheme(score);
 
     return (
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: "8px",
-          width: "100%",
-          flexWrap: "nowrap",
-        }}
-      >
-        {text ? (
-          <div
-            style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
-          >
-            <div
-              className="leadfollwup_table_status_container"
-              style={{
-                background: theme.bg,
-                color: theme.color,
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "5px",
-              }}
-            >
-              {theme.icon}
-              <span>{text === "Dormant" ? "Junk" : text}</span>
-            </div>
-            {(text === "Dormant" || text === "Not Interested") &&
-              leadBucketNameRef.current !== "Open Leads" && (
-                <Tooltip placement="top" title="Move to Interested">
-                  <RxUpdate
-                    color="#333333d3"
-                    size={14}
-                    style={{ cursor: "pointer" }}
-                    onClick={() => {
-                      openFollowUpForm(record, true);
-                    }}
-                  />
-                </Tooltip>
-              )}
-          </div>
-        ) : (
-          "-"
-        )}
+      <div className="lead_temp_cell_wrap">
+        <div className="lead_temp_slot">
+          {text ? (
+            <>
+              <div
+                className="leadfollwup_table_status_container"
+                style={{
+                  background: theme.bg,
+                  color: theme.color,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "5px",
+                }}
+              >
+                {theme.icon}
+                <span>{text === "Dormant" ? "Junk" : text}</span>
+              </div>
+              {(text === "Dormant" || text === "Not Interested") &&
+                leadBucketNameRef.current !== "Open Leads" && (
+                  <Tooltip placement="top" title="Move to Interested">
+                    <RxUpdate
+                      color="#333333d3"
+                      size={14}
+                      style={{ cursor: "pointer" }}
+                      onClick={() => {
+                        openFollowUpForm(record, true);
+                      }}
+                    />
+                  </Tooltip>
+                )}
+            </>
+          ) : (
+            "-"
+          )}
+        </div>
         {hasScore && (
           <Tooltip title={`Lead Score: ${score} / 100`} placement="top">
             <span
@@ -729,14 +862,12 @@ export default function Leads({
           },
         ]),
     {
-      title: "Comments",
-      key: "comments",
-      dataIndex: "comments",
+      title: "Comm. Status",
+      key: "communication_status",
+      dataIndex: "communication_status",
       fixed: "right",
       width: 160,
-      render: (text) => {
-        return <EllipsisTooltip text={text} />;
-      },
+      render: (_, record) => renderCommStatusCell(record),
     },
     {
       title: "Action",
@@ -876,7 +1007,7 @@ export default function Leads({
     },
   ];
 
-  const [columns, setColumns] = useState(
+  const [columns, setColumns] = useState(() =>
     nonChangeColumns.map((col) => ({
       ...col,
       isChecked:
@@ -888,14 +1019,34 @@ export default function Leads({
     })),
   );
 
-  const [tableColumns, setTableColumns] = useState(
-    nonChangeColumns.filter(
-      (col) =>
-        col.key !== "domain_origin" &&
-        col.key !== "lead_type" &&
-        col.key !== "preferred_mode_name",
-    ),
+  const columnsWithRenderers = useMemo(() => {
+    const baseByKey = new Map(nonChangeColumns.map((c) => [c.key, c]));
+    return columns
+      .map((mc) => {
+        const base = baseByKey.get(mc.key);
+        return base ? { ...base, isChecked: Boolean(mc.isChecked) } : null;
+      })
+      .filter(Boolean);
+  }, [columns, isShowEdit, permissions]);
+
+  const drawerColumns = columns.filter((col) =>
+    nonChangeColumns.some((c) => c.key === col.key),
   );
+
+  const handleSetDrawerColumns = (updatedDrawerColumnsOrUpdater) => {
+    setColumns((prevColumns) => {
+      const updatedDrawerColumns =
+        typeof updatedDrawerColumnsOrUpdater === "function"
+          ? updatedDrawerColumnsOrUpdater(drawerColumns)
+          : updatedDrawerColumnsOrUpdater;
+
+      const hiddenColumns = prevColumns.filter(
+        (col) => !nonChangeColumns.some((c) => c.key === col.key),
+      );
+
+      return [...updatedDrawerColumns, ...hiddenColumns];
+    });
+  };
 
   useEffect(() => {
     if (columns.length > 0) {
@@ -907,17 +1058,6 @@ export default function Leads({
   const prevTargetPageName = useRef(
     leadBucketName === "Followup Leads" ? "Followup Leads" : "Leads",
   );
-
-  useEffect(() => {
-    setTableColumns(
-      nonChangeColumns.filter(
-        (col) =>
-          col.key !== "domain_origin" &&
-          col.key !== "lead_type" &&
-          col.key !== "preferred_mode_name",
-      ),
-    );
-  }, [permissions, isShowEdit]);
 
   useEffect(() => {
     if (loginUserId) {
@@ -934,15 +1074,6 @@ export default function Leads({
               : true,
         }));
         setColumns(updatedColumns);
-        setTableColumns(
-          nonChangeColumns.filter(
-            (col) =>
-              col.key !== "domain_origin" &&
-              col.key !== "lead_type" &&
-              col.key !== "preferred_mode_name",
-          ),
-        );
-
         getTableColumnsData(loginUserId, updatedColumns);
         prevTargetPageName.current = currentPage;
       }
@@ -1135,411 +1266,57 @@ export default function Leads({
         return updateTableColumnsData(latestColumns || columns);
       }
 
-      // --- ✅ Helper function to reattach render logic ---
-      const attachRenderFunctions = (cols) =>
-        cols.map((col) => {
-          switch (col.key) {
-            case "row_num":
-              return {
-                ...col,
-                width: 60,
-              };
-            case "lead_assigned_to_name":
-              return {
-                ...col,
-                title: (
-                  <Tooltip title="Lead Executive" placement="top">
-                    <div
-                      style={{
-                        cursor: "pointer",
-                        width: "100%",
-                        textAlign: "center",
-                      }}
-                    >
-                      LE
-                    </div>
-                  </Tooltip>
-                ),
-                width: 80,
-                sorter: (a, b) =>
-                  (a.lead_assigned_to_name || "").localeCompare(
-                    b.lead_assigned_to_name || "",
-                  ),
-                sortDirections: ["ascend", "descend"],
-                render: (text, record) => {
-                  const lead_executive = `${record.lead_assigned_to_view_user_id} - ${text}`;
-                  return (
-                    <div style={{ textAlign: "center", width: "100%" }}>
-                      <OverflowTooltip
-                        title={lead_executive}
-                        children={record.lead_assigned_to_view_user_id}
-                      />
-                    </div>
-                  );
-                },
-              };
-            case "name":
-              return {
-                ...col,
-                width: 200,
-                render: renderCandidateNameCell,
-              };
-            case "phone":
-              return {
-                ...col,
-                width: 140,
-                render: (text, record) => {
-                  return (
-                    <CandidateNumberWithWhatsApp
-                      text={text}
-                      phoneCode={record.phone_code}
-                      whatsapp={record.whatsapp}
-                      whatsappPhoneCode={record.whatsapp_phone_code}
-                    />
-                  );
-                },
-              };
-            case "email":
-              return {
-                ...col,
-                width: 200,
-                render: (text) => {
-                  return <EllipsisTooltip text={text} />;
-                },
-              };
-            case "next_follow_up_date":
-            case "created_date":
-              return leadBucketName === "Followup Leads"
-                ? {
-                    ...col,
-                    title: "Next Follow Up",
-                    key: "next_follow_up_date",
-                    dataIndex: "next_follow_up_date",
-                    width: 140,
-                    render: (text, record, index) => {
-                      return (
-                        <div
-                          className="leadfollowup_tabledateContainer"
-                          onClick={() => {
-                            if (!permissions.includes("Update Lead Followup")) {
-                              CommonMessage("error", "Access Denied");
-                              return;
-                            }
-                            openFollowUpForm(record);
-                          }}
-                        >
-                          <p>
-                            {text ? moment(text).format("DD/MM/YYYY") : "-"}
-                          </p>
-                          <div className="leadfollowup_tablecommentContainer">
-                            <p>{record?.completed_followup_count || 0}</p>
-                          </div>
-                        </div>
-                      );
-                    },
-                  }
-                : {
-                    ...col,
-                    title: "Created At",
-                    key: "created_date",
-                    dataIndex: "created_date",
-                    sorter: (a, b) =>
-                      moment(a.created_date).valueOf() -
-                      moment(b.created_date).valueOf(),
-                    sortDirections: ["ascend", "descend"],
-                    defaultSortOrder: "descend", // Optional
-                    width: 170,
-                    render: renderCreatedAtCell,
-                  };
-            case "primary_course":
-              return {
-                ...col,
-                sorter: (a, b) =>
-                  (a.primary_course || "").localeCompare(
-                    b.primary_course || "",
-                  ),
-                sortDirections: ["ascend", "descend"],
-                width: 140,
-                render: (text) => {
-                  return <EllipsisTooltip text={text} />;
-                },
-              };
-            case "primary_fees":
-              return {
-                ...col,
-                title: "Course Fees",
-                width: 100,
-                render: (text, record) => {
-                  return <p>{"₹" + text}</p>;
-                },
-              };
-            case "domain_origin":
-              return {
-                ...col,
-                title: "Origin",
-                sorter: (a, b) =>
-                  (a.domain_origin || "").localeCompare(b.domain_origin || ""),
-                sortDirections: ["ascend", "descend"],
-                width: 150,
-                render: (text) => {
-                  return (
-                    <EllipsisTooltip
-                      text={text ? (text == "Direct" ? "-" : text) : "-"}
-                    />
-                  );
-                },
-              };
-            case "lead_type":
-              return {
-                ...col,
-                sorter: (a, b) =>
-                  (a.lead_type || "").localeCompare(b.lead_type || ""),
-                sortDirections: ["ascend", "descend"],
-              };
-            case "preferred_mode_name":
-              return {
-                ...col,
-                sorter: (a, b) =>
-                  (a.preferred_mode_name || "").localeCompare(
-                    b.preferred_mode_name || "",
-                  ),
-                sortDirections: ["ascend", "descend"],
-              };
-            case "lead_status":
-            case "lead_action_name":
-              return leadBucketName === "Followup Leads"
-                ? {
-                    ...col,
-                    title: "Followup Status",
-                    key: "lead_action_name",
-                    dataIndex: "lead_action_name",
-                    width: 160,
-                    sorter: (a, b) =>
-                      (a.lead_action_name || "").localeCompare(
-                        b.lead_action_name || "",
-                      ),
-                    sortDirections: ["ascend", "descend"],
-                    render: (text) => {
-                      const statusColors = {
-                        "Sales Ready": "#dc2626",
-                        "Highly Interested": "#f97316",
-                        Interested: "#eab308",
-                        Exploring: "#3b82f6",
-                        "Not Responding": "#4b5563",
-                        "Not Interested": "#111827",
-                      };
-                      const baseColor = statusColors[text] || "#4338ca";
-
-                      return (
-                        <>
-                          {text ? (
-                            <div
-                              className="leadfollwup_table_status_container"
-                              style={{
-                                background: `${baseColor}1A`,
-                                color: baseColor,
-                              }}
-                            >
-                              {text}
-                            </div>
-                          ) : (
-                            <p>-</p>
-                          )}
-                        </>
-                      );
-                    },
-                  }
-                : {
-                    ...col,
-                    title: "Lead Temp.",
-                    key: "lead_status",
-                    dataIndex: "lead_status",
-                    width: 210,
-                    align: "center",
-                    sorter: (a, b) =>
-                      (a.lead_status || "").localeCompare(b.lead_status || ""),
-                    sortDirections: ["ascend", "descend"],
-                    render: (text, record) => renderLeadTempCell(text, record),
-                  };
-            case "comments":
-              return {
-                ...col,
-                width: 160,
-                render: (text) => {
-                  return <EllipsisTooltip text={text} />;
-                },
-              };
-            case "action":
-              return {
-                ...col,
-                width: 130,
-                render: (text, record) => {
-                  const isAfter45Days = checkIsAfter45Days(record.created_date);
-                  return (
-                    <div className="leadmanager_actionbuttonContainer">
-                      <Tooltip placement="bottom" title="View Lead Details">
-                        <FaRegEye
-                          size={14}
-                          className="leadmanager_action_icon"
-                          style={{ cursor: "pointer" }}
-                          onClick={() => {
-                            setViewLeadItem(record);
-                            setIsOpenViewDrawer(true);
-                          }}
-                        />
-                      </Tooltip>
-
-                      {permissions.includes("Edit Lead Button") &&
-                        isShowEdit &&
-                        leadBucketNameRef.current !== "Open Leads" &&
-                        record.is_customer_reg === 0 && (
-                          <AiOutlineEdit
-                            className="leadmanager_action_icon"
-                            onClick={() => {
-                              if (onEditLead) {
-                                onEditLead(record, false);
-                              }
-                            }}
-                          />
-                        )}
-
-                      {(leadBucketNameRef.current === "All" ||
-                        leadBucketNameRef.current === "Interested Leads" ||
-                        leadBucketNameRef.current === "Followup Leads") &&
-                        (record.is_customer_reg === 1 ? (
-                          <Tooltip
-                            placement="bottom"
-                            title="Already a Customer"
-                          >
-                            <FaRegAddressCard
-                              className="leadmanager_action_icon"
-                              color="#2ed573"
-                            />
-                          </Tooltip>
-                        ) : (
-                          <Tooltip placement="bottom" title="Make as customer">
-                            <FaRegAddressCard
-                              className="leadmanager_action_icon"
-                              color="#d32f2f"
-                              onClick={() => {
-                                if (permissions.includes("Edit Lead Button")) {
-                                  if (
-                                    record?.lead_type_id == null ||
-                                    record?.lead_type_id == "" ||
-                                    record?.lead_type_id == 0
-                                  ) {
-                                    CommonMessage(
-                                      "error",
-                                      "Please fill in the Lead Source section in the Add Lead form",
-                                    );
-                                    return;
-                                  }
-                                  if (
-                                    record?.primary_course_id == null ||
-                                    record?.primary_course_id == "" ||
-                                    record?.primary_course_id == 0
-                                  ) {
-                                    CommonMessage(
-                                      "error",
-                                      "Please fill in the Course section in the Add Lead form",
-                                    );
-                                    return;
-                                  }
-                                  if (filterValuesFromRedux.call_getraapi) {
-                                    getRaUsers();
-                                  }
-                                  setIsOpenPaymentDrawer(true);
-                                  setClickedLeadItem(record);
-
-                                  setTimeout(() => {
-                                    const drawerBody = document.querySelector(
-                                      "#leadmanager_paymentdetails_drawer .ant-drawer-body",
-                                    );
-
-                                    if (drawerBody) {
-                                      drawerBody.scrollTo({
-                                        top: 0,
-                                        behavior: "smooth",
-                                      });
-                                    }
-                                  }, 300);
-                                } else {
-                                  CommonMessage("error", "Access Denied");
-                                }
-                              }}
-                            />
-                          </Tooltip>
-                        ))}
-
-                      {(permissions.includes("Assign Lead") ||
-                        leadBucketNameRef.current === "Open Leads") &&
-                        [
-                          "All",
-                          "Valid Leads",
-                          "Eligible Leads",
-                          "Interested Leads",
-                          "Open Leads",
-                        ].includes(leadBucketNameRef.current) && (
-                          <Tooltip placement="bottom" title="Re-Assign">
-                            <PiShareFatBold
-                              className="leadmanager_action_icon"
-                              color="#5b69ca"
-                              onClick={() => {
-                                if (
-                                  leadBucketNameRef.current === "Open Leads"
-                                ) {
-                                  if (
-                                    !permissions.includes("Pick Open Leads")
-                                  ) {
-                                    CommonMessage("error", "Access Denied");
-                                    return;
-                                  }
-                                  setIsOpenSelfReAssignModal(true);
-                                  setLeadId(record.id);
-                                  setCurrentLeadExecutive(
-                                    `${record?.lead_assigned_to_view_user_id} - ${record?.lead_assigned_to_name}`,
-                                  );
-                                } else {
-                                  openReAssignModal(record);
-                                }
-                              }}
-                            />
-                          </Tooltip>
-                        )}
-                    </div>
-                  );
-                },
-              };
-            default:
-              return col;
-          }
-        });
-
-      // --- ✅ Process columns ---
+      // --- ✅ Process columns (LeadFollowups pattern) ---
       setUpdateTableId(filterPage.id);
 
-      const validColumnKeys = new Set(nonChangeColumns.map((col) => col.key));
+      const saved = Array.isArray(filterPage.column_names)
+        ? filterPage.column_names
+        : [];
+      const baseByKey = new Map(nonChangeColumns.map((c) => [c.key, c]));
+      const merged = [];
+      const seen = new Set();
 
-      const missingColumns = nonChangeColumns.filter(
-        (nc) => !filterPage.column_names.some((fc) => fc.key === nc.key),
-      );
+      saved.forEach((sc) => {
+        const base = baseByKey.get(sc.key);
+        if (base && !seen.has(sc.key)) {
+          seen.add(sc.key);
+          merged.push({ ...base, isChecked: Boolean(sc.isChecked) });
+        }
+      });
 
-      const completeColumns = [
-        ...filterPage.column_names.filter((col) =>
-          validColumnKeys.has(col.key),
-        ),
-        ...missingColumns.map((col) => ({
-          ...col,
-          isChecked:
-            col.key === "domain_origin" ||
-            col.key === "lead_type" ||
-            col.key === "preferred_mode_name"
+      nonChangeColumns.forEach((bc) => {
+        if (!seen.has(bc.key)) {
+          seen.add(bc.key);
+          const defaultChecked =
+            bc.key === "domain_origin" ||
+            bc.key === "lead_type" ||
+            bc.key === "preferred_mode_name"
               ? false
-              : true,
-        })),
-      ];
+              : true;
+          const nextCol = { ...bc, isChecked: defaultChecked };
+          if (bc.key === "communication_status") {
+            const insertIdx = merged.findIndex(
+              (m) => m.key === "lead_status" || m.key === "action",
+            );
+            if (insertIdx !== -1) {
+              merged.splice(insertIdx, 0, nextCol);
+              return;
+            }
+          }
+          if (bc.key === "lead_status") {
+            const afterIdx = merged.findIndex(
+              (m) => m.key === "communication_status",
+            );
+            if (afterIdx !== -1) {
+              merged.splice(afterIdx + 1, 0, nextCol);
+              return;
+            }
+          }
+          merged.push(nextCol);
+        }
+      });
 
-      const filteredColumns = completeColumns.filter((col) => {
+      const filteredColumns = merged.filter((col) => {
         if (leadBucketName === "Followup Leads") {
           if (col.key === "lead_status") return false;
           if (col.key === "created_date") return false;
@@ -1550,15 +1327,24 @@ export default function Leads({
         return true;
       });
 
-      const allColumns = attachRenderFunctions(filteredColumns);
-      const visibleColumns = attachRenderFunctions(
-        filteredColumns.filter((col) => col.isChecked),
-      );
+      const attachRenderFunctions = (cols) => {
+        return cols
+          .filter((col) => nonChangeColumns.some((c) => c.key === col.key))
+          .map((col) => {
+            const original = nonChangeColumns.find((c) => c.key === col.key);
+            return {
+              ...col,
+              width: original.width,
+              fixed: original.fixed,
+              hidden: original.hidden,
+              render: original.render,
+              sorter: original.sorter,
+              sortDirections: original.sortDirections,
+            };
+          });
+      };
 
-      setColumns(allColumns);
-      setTableColumns(visibleColumns);
-
-      console.log("Visible columns:", visibleColumns);
+      setColumns(attachRenderFunctions(filteredColumns));
     } catch (error) {
       console.error("get table columns error", error);
     }
@@ -3317,6 +3103,70 @@ export default function Leads({
         </Col>
       </Row>
 
+      {[
+        "All",
+        "Communication",
+        "Not Communication",
+        "Valid Leads",
+        "Eligible Leads",
+        "Interested Leads",
+        "Joinings",
+        "Open Leads",
+      ].includes(leadBucketName) && (
+        <RegionBranchSummaryCard
+          permissions={permissions}
+          regionAndBranchWiseCounts={regionAndBranchWiseCounts}
+          selectedRegionId={selectedRegion}
+          selectedBranchId={selectedBranchId}
+          style={{ marginTop: "14px", marginBottom: "8px" }}
+          onSelectRegion={(nextRegion) => {
+            setSelectedRegion(nextRegion);
+            setSelectedBranchId(null);
+            setSelectedUserId([]);
+            selectedUserIdRef.current = [];
+            prevSelectedUserIdRef.current = "[]";
+            setPagination({ page: 1, limit: pagination.limit });
+            getUsersData(nextRegion, null);
+            getBranchesData(nextRegion);
+            fetchAllLeadsData({
+              downliners: allDownliners,
+              pageNumber: 1,
+              regionParam: nextRegion,
+              branchParam: null,
+            });
+          }}
+          onSelectBranch={(nextBranch) => {
+            setSelectedBranchId(nextBranch);
+            setSelectedUserId([]);
+            selectedUserIdRef.current = [];
+            prevSelectedUserIdRef.current = "[]";
+            setPagination({ page: 1, limit: pagination.limit });
+            getUsersData(selectedRegion, nextBranch);
+            fetchAllLeadsData({
+              downliners: allDownliners,
+              pageNumber: 1,
+              branchParam: nextBranch,
+            });
+          }}
+          onClearFilter={() => {
+            setSelectedRegion(null);
+            setSelectedBranchId(null);
+            setSelectedUserId([]);
+            selectedUserIdRef.current = [];
+            prevSelectedUserIdRef.current = "[]";
+            setBranchFilterOptions([]);
+            setSubUsers(downlineUsers);
+            setPagination({ page: 1, limit: pagination.limit });
+            fetchAllLeadsData({
+              downliners: allDownliners,
+              pageNumber: 1,
+              regionParam: null,
+              branchParam: null,
+            });
+          }}
+        />
+      )}
+
       {["All", "Communication", "Not Communication"].includes(
         leadBucketName,
       ) && (
@@ -3596,118 +3446,52 @@ export default function Leads({
           )}
 
           {/* Lead Temperature Buckets */}
-          {leadBucketName === "Communication" && (
-            <div className="leads_stage_sub_row leads_temp_bucket_row">
-              <span className="leads_stage_section_label">Lead Temp:</span>
-              {LEAD_TEMP_OPTIONS.filter((opt) => opt.id !== 4).map((opt) => {
-                const active = String(leadStatusId) === String(opt.id);
-                const count = leadTempCounts?.[opt.id] ?? 0;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    className={`adm_filter_pill ${active ? "active" : ""}`}
-                    style={{ "--pill-color": opt.color || "#4f46e5" }}
-                    onClick={() => {
-                      const nextTempId = active ? null : opt.id;
-                      setLeadStatusId(nextTempId);
-                      dispatch(
-                        storeLeadFilterValues({
-                          lead_status_id: nextTempId,
-                          pageNumber: 1,
-                          pageLimit: pagination.limit,
-                        }),
-                      );
-                      fetchAllLeadsData({
-                        bucket: leadBucketName === "All" ? "" : leadBucketName,
-                        actionOverride: leadActionFilter,
-                        leadStatusId: nextTempId,
+          <div className="leads_stage_sub_row leads_temp_bucket_row">
+            <span className="leads_stage_section_label">Lead Temp:</span>
+            {LEAD_TEMP_OPTIONS.filter((opt) => opt.id !== 4).map((opt) => {
+              const active = String(leadStatusId) === String(opt.id);
+              const count = leadTempCounts?.[opt.id] ?? 0;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`adm_filter_pill ${active ? "active" : ""}`}
+                  style={{ "--pill-color": opt.color || "#4f46e5" }}
+                  onClick={() => {
+                    const nextTempId = active ? null : opt.id;
+                    setLeadStatusId(nextTempId);
+                    dispatch(
+                      storeLeadFilterValues({
+                        lead_status_id: nextTempId,
                         pageNumber: 1,
-                      });
-                    }}
-                  >
-                    {opt.icon && (
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          color: active ? "#ffffff" : opt.color || "#4f46e5",
-                        }}
-                      >
-                        {opt.icon}
-                      </span>
-                    )}
-                    <span>{`${opt.filterLabel || opt.name} (${count})`}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+                        pageLimit: pagination.limit,
+                      }),
+                    );
+                    fetchAllLeadsData({
+                      bucket: leadBucketName === "All" ? "" : leadBucketName,
+                      actionOverride: leadActionFilter,
+                      leadStatusId: nextTempId,
+                      pageNumber: 1,
+                    });
+                  }}
+                >
+                  {opt.icon && (
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        color: active ? "#ffffff" : opt.color || "#4f46e5",
+                      }}
+                    >
+                      {opt.icon}
+                    </span>
+                  )}
+                  <span>{`${opt.filterLabel || opt.name} (${count})`}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      )}
-
-      {[
-        "All",
-        "Communication",
-        "Not Communication",
-        "Valid Leads",
-        "Eligible Leads",
-        "Interested Leads",
-        "Joinings",
-        "Open Leads",
-      ].includes(leadBucketName) && (
-        <RegionBranchSummaryCard
-          permissions={permissions}
-          regionAndBranchWiseCounts={regionAndBranchWiseCounts}
-          selectedRegionId={selectedRegion}
-          selectedBranchId={selectedBranchId}
-          style={{ marginTop: "14px", marginBottom: "8px" }}
-          onSelectRegion={(nextRegion) => {
-            setSelectedRegion(nextRegion);
-            setSelectedBranchId(null);
-            setSelectedUserId([]);
-            selectedUserIdRef.current = [];
-            prevSelectedUserIdRef.current = "[]";
-            setPagination({ page: 1, limit: pagination.limit });
-            getUsersData(nextRegion, null);
-            getBranchesData(nextRegion);
-            fetchAllLeadsData({
-              downliners: allDownliners,
-              pageNumber: 1,
-              regionParam: nextRegion,
-              branchParam: null,
-            });
-          }}
-          onSelectBranch={(nextBranch) => {
-            setSelectedBranchId(nextBranch);
-            setSelectedUserId([]);
-            selectedUserIdRef.current = [];
-            prevSelectedUserIdRef.current = "[]";
-            setPagination({ page: 1, limit: pagination.limit });
-            getUsersData(selectedRegion, nextBranch);
-            fetchAllLeadsData({
-              downliners: allDownliners,
-              pageNumber: 1,
-              branchParam: nextBranch,
-            });
-          }}
-          onClearFilter={() => {
-            setSelectedRegion(null);
-            setSelectedBranchId(null);
-            setSelectedUserId([]);
-            selectedUserIdRef.current = [];
-            prevSelectedUserIdRef.current = "[]";
-            setBranchFilterOptions([]);
-            setSubUsers(downlineUsers);
-            setPagination({ page: 1, limit: pagination.limit });
-            fetchAllLeadsData({
-              downliners: allDownliners,
-              pageNumber: 1,
-              regionParam: null,
-              branchParam: null,
-            });
-          }}
-        />
       )}
 
       {leadBucketName === "Followup Leads" && (
@@ -3794,7 +3578,7 @@ export default function Leads({
 
       <div style={{ marginTop: "20px" }}>
         {(() => {
-          const displayedColumns = tableColumns
+          const displayedColumns = columnsWithRenderers
             .filter((col) => {
               if (leadBucketName === "Joinings") {
                 const joiningsColumns = [
@@ -3810,10 +3594,9 @@ export default function Leads({
                 return joiningsColumns.includes(col.key);
               }
 
-              if (
-                leadBucketName === "Followup Leads" ||
-                leadBucketName === "Not Communication"
-              ) {
+              if (!col.isChecked || col.key === "comments") return false;
+
+              if (leadBucketName === "Followup Leads") {
                 if (col.key === "lead_status") return false;
               } else {
                 if (col.key === "lead_action_name") return false;
@@ -4053,7 +3836,10 @@ export default function Leads({
         <Row>
           <Col span={24}>
             <div className="leadmanager_tablefiler_container">
-              <CommonDnd data={columns} setColumns={setColumns} />
+              <CommonDnd
+                data={drawerColumns}
+                setColumns={handleSetDrawerColumns}
+              />
             </div>
           </Col>
         </Row>
@@ -4062,9 +3848,6 @@ export default function Leads({
             <button
               className="leadmanager_tablefilter_applybutton"
               onClick={async () => {
-                const visibleColumns = columns.filter((col) => col.isChecked);
-                console.log("visibleColumns", visibleColumns);
-                setTableColumns(visibleColumns);
                 setIsOpenFilterDrawer(false);
 
                 const payload = {
@@ -4078,9 +3861,7 @@ export default function Leads({
                 };
                 try {
                   await updateTableColumns(payload);
-                  setTimeout(() => {
-                    getTableColumnsData(loginUserId);
-                  }, 300);
+                  getTableColumnsData(loginUserId);
                 } catch (error) {
                   console.log("update table columns error", error);
                 }

@@ -898,33 +898,26 @@ export default function LeadFollowups() {
           const score = Number(record?.lead_score ?? 0);
           const scoreTheme = getLeadScoreBand(score);
           return (
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: "8px",
-                width: "100%",
-                flexWrap: "nowrap",
-              }}
-            >
-              {text ? (
-                <div
-                  className="leadfollwup_table_status_container"
-                  style={{
-                    background: theme.bg,
-                    color: theme.color,
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "5px",
-                  }}
-                >
-                  {theme.icon}
-                  <span>{text === "Dormant" ? "Junk" : text}</span>
-                </div>
-              ) : (
-                "-"
-              )}
+            <div className="lead_temp_cell_wrap">
+              <div className="lead_temp_slot">
+                {text ? (
+                  <div
+                    className="leadfollwup_table_status_container"
+                    style={{
+                      background: theme.bg,
+                      color: theme.color,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "5px",
+                    }}
+                  >
+                    {theme.icon}
+                    <span>{text === "Dormant" ? "Junk" : text}</span>
+                  </div>
+                ) : (
+                  "-"
+                )}
+              </div>
               {hasScore && (
                 <Tooltip
                   title={`Lead Score: ${score} / 100 (${scoreTheme.label})`}
@@ -945,16 +938,6 @@ export default function LeadFollowups() {
             </div>
           );
         },
-      },
-      {
-        title: "Comments",
-        key: "comments",
-        dataIndex: "comments",
-        width: 160,
-        isChecked: true,
-        render: (text) => (
-          <OverflowTooltip title={text || "-"}>{text || "-"}</OverflowTooltip>
-        ),
       },
       {
         title: "Action",
@@ -1024,11 +1007,7 @@ export default function LeadFollowups() {
     const avgTheme = getLeadScoreBand(avgValue);
 
     return columnsWithRenderers
-      .filter(
-        (col) =>
-          col.isChecked &&
-          !(actionFilter === "not_communicated" && col.key === "lead_status"),
-      )
+      .filter((col) => col.isChecked && col.key !== "comments")
       .map((col) => {
         if (col.key === "lead_status") {
           return {
@@ -1867,50 +1846,48 @@ export default function LeadFollowups() {
               </div>
             )}
 
-            {actionFilter === "communicated" && (
-              <div className="leads_stage_sub_row leads_temp_bucket_row">
-                <span className="leads_stage_section_label">Lead Temp:</span>
-                {LEAD_TEMP_OPTIONS.filter((opt) => opt.id !== 4).map((opt) => {
-                  const active = String(leadStatusId) === String(opt.id);
-                  const count = leadTempCounts?.[opt.id] ?? 0;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      className={`adm_filter_pill ${active ? "active" : ""}`}
-                      style={{ "--pill-color": opt.color || "#4f46e5" }}
-                      onClick={() => {
-                        const nextTempId = active ? null : opt.id;
-                        setLeadStatusId(nextTempId);
-                        setPagination((prev) => ({ ...prev, page: 1 }));
-                        fetchFollowups({
-                          leadStatusId: nextTempId,
-                          pageNumber: 1,
-                        });
-                      }}
-                    >
-                      {opt.icon && (
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            color: active ? "#ffffff" : opt.color || "#4f46e5",
-                          }}
-                        >
-                          {opt.icon}
-                        </span>
-                      )}
-                      <span>{`${opt.filterLabel || opt.name} (${count})`}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            <div className="leads_stage_sub_row leads_temp_bucket_row">
+              <span className="leads_stage_section_label">Lead Temp:</span>
+              {LEAD_TEMP_OPTIONS.filter((opt) => opt.id !== 4).map((opt) => {
+                const active = String(leadStatusId) === String(opt.id);
+                const count = leadTempCounts?.[opt.id] ?? 0;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`adm_filter_pill ${active ? "active" : ""}`}
+                    style={{ "--pill-color": opt.color || "#4f46e5" }}
+                    onClick={() => {
+                      const nextTempId = active ? null : opt.id;
+                      setLeadStatusId(nextTempId);
+                      setPagination((prev) => ({ ...prev, page: 1 }));
+                      fetchFollowups({
+                        leadStatusId: nextTempId,
+                        pageNumber: 1,
+                      });
+                    }}
+                  >
+                    {opt.icon && (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          color: active ? "#ffffff" : opt.color || "#4f46e5",
+                        }}
+                      >
+                        {opt.icon}
+                      </span>
+                    )}
+                    <span>{`${opt.filterLabel || opt.name} (${count})`}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Follow-ups Table */}
           <CommonTable
-            scroll={{ x: 1200 }}
+            scroll={{ x: 600 }}
             rowKey={(record) => record.lead_history_id || record.id}
             columns={visibleTableColumns}
             dataSource={rows}

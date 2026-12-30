@@ -875,7 +875,11 @@ export default function FollowUpDrawerForm({
                       setCounselType(null);
                       setCounselTypeError("");
                     }
-                    setLeadTemperature(null);
+                    if (value == 2) {
+                      setLeadTemperature(leadDetails?.lead_status_id || null);
+                    } else {
+                      setLeadTemperature(null);
+                    }
                     setLeadTemperatureError("");
                     if (validationTrigger) {
                       setCommunicationStatusError(selectValidator(value));
@@ -1173,28 +1177,40 @@ export default function FollowUpDrawerForm({
           </div>
         )}
 
-        {/* 3B. Lead Temperature (shown when Communicated) */}
-        {communicationStatus == 1 && (
+        {/* 3B. Lead Temperature (editable when Communicated; read-only previous temp when Not Communicated) */}
+        {(communicationStatus == 1 || communicationStatus == 2) && (
           <div style={{ marginBottom: "12px" }}>
             <div style={{ marginBottom: "5px" }}>
               <span
                 style={{ fontSize: "11px", fontWeight: 600, color: "#1e293b" }}
               >
-                Lead Temp. <span style={{ color: "#ef4444" }}>*</span>
+                Lead Temp.{" "}
+                {communicationStatus == 1 && (
+                  <span style={{ color: "#ef4444" }}>*</span>
+                )}
               </span>
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
               {LEAD_TEMP_OPTIONS.filter((opt) => opt.id !== 4).map((opt) => {
                 const active = String(leadTemperature) === String(opt.id);
+                const isTempDisabled = communicationStatus == 2;
                 return (
                   <button
                     key={opt.id}
                     type="button"
+                    disabled={isTempDisabled}
                     className={`adm_filter_pill ${active ? "active" : ""}`}
                     style={{
                       "--pill-color": opt.color || "#4f46e5",
+                      ...(isTempDisabled
+                        ? {
+                            opacity: active ? 0.85 : 0.55,
+                            cursor: "not-allowed",
+                          }
+                        : {}),
                     }}
                     onClick={() => {
+                      if (isTempDisabled) return;
                       const val = opt.id;
                       setLeadTemperature(val);
                       setLeadTemperatureError("");
