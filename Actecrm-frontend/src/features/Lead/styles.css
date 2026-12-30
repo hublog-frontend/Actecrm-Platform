@@ -1608,6 +1608,40 @@
   background-color: #607d8b;
 }
 
+.leadmanager_allleads_joinings_group {
+  display: inline-flex;
+  align-items: stretch;
+  flex-shrink: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.leadmanager_allleads_joinings_group .allleads_tab_activebutton,
+.leadmanager_allleads_joinings_group .allleads_tab_inactivebutton,
+.leadmanager_allleads_joinings_group .joinings_tab_activebutton,
+.leadmanager_allleads_joinings_group .joinings_tab_inactivebutton {
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 5px 14px;
+  transition: all 0.2s ease;
+}
+
+.leadmanager_allleads_joinings_arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 7px;
+  background-color: #f8fafc;
+  border-left: 1px solid #e2e8f0;
+  border-right: 1px solid #e2e8f0;
+  color: #64748b;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
 .followupleads_tab_inactivebutton {
   border: 1px solid #0284c765;
   background-color: #0284c71a;

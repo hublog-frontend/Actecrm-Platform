@@ -4,6 +4,7 @@ import "./styles.css";
 import Leads from "./Leads";
 import { Button, Tooltip } from "antd";
 import { RedoOutlined } from "@ant-design/icons";
+import { FiArrowRight } from "react-icons/fi";
 import { enrichLeadTypesWithIcons } from "./leadTypeVisuals";
 import {
   getAllAreas,
@@ -625,21 +626,48 @@ export default function LeadManager() {
             </div>
           </Tooltip>
 
-          <div
-            className={
-              [
-                "all_leads",
-                "leads",
-                "valid_leads",
-                "eligible_leads",
-                "interested_leads",
-              ].includes(activePage)
-                ? "allleads_tab_activebutton"
-                : "allleads_tab_inactivebutton"
-            }
-            onClick={() => handleTabClick("all_leads")}
-          >
-            <p style={{ margin: 0 }}>{`All Leads (${bucketCounts.all})`}</p>
+          <div className="leadmanager_allleads_joinings_group">
+            <div
+              className={
+                [
+                  "all_leads",
+                  "leads",
+                  "valid_leads",
+                  "eligible_leads",
+                  "interested_leads",
+                ].includes(activePage)
+                  ? "allleads_tab_activebutton"
+                  : "allleads_tab_inactivebutton"
+              }
+              onClick={() => handleTabClick("all_leads")}
+            >
+              <p style={{ margin: 0 }}>{`All Leads (${bucketCounts.all})`}</p>
+            </div>
+
+            <span
+              className="leadmanager_allleads_joinings_arrow"
+              aria-hidden="true"
+            >
+              <FiArrowRight size={12} />
+            </span>
+
+            <Tooltip
+              placement="top"
+              title="Leads converted into Joinings from All Leads"
+            >
+              <div
+                className={
+                  activePage === "joinings"
+                    ? "joinings_tab_activebutton"
+                    : "joinings_tab_inactivebutton"
+                }
+                onClick={() => handleTabClick("joinings")}
+              >
+                <p
+                  style={{ margin: 0 }}
+                >{`Converted (${bucketCounts.joinings})`}</p>
+              </div>
+            </Tooltip>
           </div>
 
           <div
@@ -664,17 +692,6 @@ export default function LeadManager() {
               style={{ margin: 0 }}
             >{`Followup Leads (${bucketCounts.followup_leads || 0})`}</p>
           </div> */}
-
-          <div
-            className={
-              activePage === "joinings"
-                ? "joinings_tab_activebutton"
-                : "joinings_tab_inactivebutton"
-            }
-            onClick={() => handleTabClick("joinings")}
-          >
-            <p style={{ margin: 0 }}>{`Joinings (${bucketCounts.joinings})`}</p>
-          </div>
 
           <div
             className={
