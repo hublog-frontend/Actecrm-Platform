@@ -5492,6 +5492,22 @@ const LeadModel = {
         search_filter,
       });
 
+      // lead_temp_counts inside createdSql depends on bucket & lead_action
+      const bucketCacheKey = JSON.stringify({
+        start_date,
+        end_date,
+        region,
+        preferred_mode,
+        branch,
+        user_ids,
+        lead_status_id,
+        lead_type,
+        sub_source_id,
+        search_filter,
+        bucket: bucket || "",
+        lead_action: actionStr || "",
+      });
+
       let bucketCountResult;
       let openLeadsCountResult;
       let branchCountsResult;
@@ -5500,7 +5516,7 @@ const LeadModel = {
 
       const cachedBucketCount = getCachedLeadEntry(
         leadBucketCountsCache,
-        cacheKey,
+        bucketCacheKey,
       );
       const cachedOpenLeadsCount = getCachedLeadEntry(
         openLeadsCountsCache,
@@ -5545,42 +5561,75 @@ const LeadModel = {
         ] = await Promise.all([
           pool.query(countSql, countParams),
           pool.query(idsSql, idParams),
-          pool.query(createdSql, createdParams),
-          pool.query(followupSql, followupParams),
-          pool.query(openSql, openParams),
-          pool.query(branchCountsSql, branchCountsParams),
-          getBranchCatalog(),
+          cachedBucketCount
+            ? Promise.resolve(null)
+            : pool.query(createdSql, createdParams),
+          cachedBucketCount
+            ? Promise.resolve(null)
+            : pool.query(followupSql, followupParams),
+          cachedOpenLeadsCount
+            ? Promise.resolve(null)
+            : pool.query(openSql, openParams),
+          cachedBranchCounts
+            ? Promise.resolve(null)
+            : pool.query(branchCountsSql, branchCountsParams),
+          cachedBranchCounts ? Promise.resolve(null) : getBranchCatalog(),
         ]);
 
         countResult = countRes[0];
         idRows = idsRes[0];
-        bucketCountResult = [
-          {
-            ...(createdRes[0][0] || {}),
-            ...(followupRes[0][0] || {}),
-          },
-        ];
-        openLeadsCountResult = openRes[0];
 
-        const branchCountMap = new Map();
-        (branchCountsRes[0] || []).forEach((row) => {
-          if (row.user_branch_id != null) {
-            branchCountMap.set(
-              Number(row.user_branch_id),
-              (branchCountMap.get(Number(row.user_branch_id)) || 0) +
-                Number(row.lead_count || 0),
-            );
-          }
-        });
-        branchCountsResult = buildBranchCounts(
-          branchCatalog,
-          branchCountMap,
-          region,
-        );
+        if (cachedBucketCount) {
+          bucketCountResult = cachedBucketCount;
+        } else {
+          bucketCountResult = [
+            {
+              ...(createdRes[0][0] || {}),
+              ...(followupRes[0][0] || {}),
+            },
+          ];
+          setCachedLeadEntry(
+            leadBucketCountsCache,
+            bucketCacheKey,
+            bucketCountResult,
+          );
+        }
 
-        setCachedLeadEntry(leadBucketCountsCache, cacheKey, bucketCountResult);
-        setCachedLeadEntry(openLeadsCountsCache, cacheKey, openLeadsCountResult);
-        setCachedLeadEntry(leadBranchCountsCache, cacheKey, branchCountsResult);
+        if (cachedOpenLeadsCount) {
+          openLeadsCountResult = cachedOpenLeadsCount;
+        } else {
+          openLeadsCountResult = openRes[0];
+          setCachedLeadEntry(
+            openLeadsCountsCache,
+            cacheKey,
+            openLeadsCountResult,
+          );
+        }
+
+        if (cachedBranchCounts) {
+          branchCountsResult = cachedBranchCounts;
+        } else {
+          const branchCountMap = new Map();
+          (branchCountsRes[0] || []).forEach((row) => {
+            if (row.user_branch_id != null) {
+              branchCountMap.set(
+                Number(row.user_branch_id),
+                (branchCountMap.get(Number(row.user_branch_id)) || 0) +
+                  Number(row.lead_count || 0),
+              );
+            }
+          });
+          branchCountsResult = buildBranchCounts(
+            branchCatalog,
+            branchCountMap,
+            region,
+          );
+          setCachedLeadEntry(
+            leadBranchCountsCache,
+            cacheKey,
+            branchCountsResult,
+          );
+        }
       }
 
       const result = await fetchFullLeadDetails(idRows.map((r) => r.id));

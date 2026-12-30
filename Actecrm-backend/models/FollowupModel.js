@@ -192,7 +192,15 @@ const FollowupModel = {
 
       // 1. Handled KPI Count (pure is_updated = 1 scan, no OR / no correlated NOT EXISTS)
       const handledParams = [...latestHandled.params];
-      const handledScopeWhere = buildScopeFilters([], handledParams, true);
+      const handledScopeWhere = buildScopeFilters([], handledParams, true, {
+        includeLeadStatus: false,
+      });
+      const handledTempWhere = lead_status_id
+        ? ` AND COALESCE(lf.lead_status_id, l.lead_status_id) = ?`
+        : "";
+      if (lead_status_id) {
+        handledParams.push(lead_status_id);
+      }
       const handledDateWhere =
         from_date && to_date
           ? ` AND lf.next_follow_up_date >= ? AND lf.next_follow_up_date < DATE_ADD(?, INTERVAL 1 DAY)`
@@ -221,6 +229,7 @@ const FollowupModel = {
         WHERE lf.is_updated = 1
           AND NOT EXISTS (SELECT 1 FROM customers AS c WHERE c.lead_id = l.id)
           ${handledScopeWhere}
+          ${handledTempWhere}
           ${handledDateWhere}
       `;
 
@@ -474,12 +483,6 @@ const FollowupModel = {
           `;
         }
       } else if (normalizedKpi === "handled") {
-        const hClauses = [];
-        buildScopeFilters(hClauses, idsParams, true, {
-          includeLeadStatus: true,
-          useLatestFollowupTemp: false,
-        });
-        // Replace l.lead_status_id check with COALESCE(lf.lead_status_id, l.lead_status_id) when lead_status_id is present
         const hScopeWhere = buildScopeFilters([], kpiAggParams, false, {
           includeLeadStatus: false,
         });
@@ -649,7 +652,7 @@ const FollowupModel = {
         pageIdsSql = `
           SELECT lead_id, lead_history_id
           FROM (${mainUnion.sql}) AS u_all
-          ORDER BY sort_date ASC, lead_id DESC
+          ORDER BY sort_date ASC, lead_id DESC, lead_history_id DESC
           LIMIT ? OFFSET ?
         `;
 
@@ -788,7 +791,9 @@ const FollowupModel = {
         const matchesComm =
           commFilter === null || rowCommStatus === commFilter;
         const matchesSub =
-          !normalizedSubFilter || rowModeKey === normalizedSubFilter;
+          commFilter === null ||
+          !normalizedSubFilter ||
+          rowModeKey === normalizedSubFilter;
 
         if (pillCnt > 0 && matchesTemp && matchesComm && matchesSub) {
           if (r.user_branch_id != null) {
@@ -831,7 +836,13 @@ const FollowupModel = {
               }
             }
           }
-          if (pillCnt > 0 && rowTempId && leadTempCounts[rowTempId] !== undefined) {
+          if (
+            pillCnt > 0 &&
+            matchesComm &&
+            matchesSub &&
+            rowTempId &&
+            leadTempCounts[rowTempId] !== undefined
+          ) {
             leadTempCounts[rowTempId] += pillCnt;
           }
         }
@@ -844,9 +855,7 @@ const FollowupModel = {
       );
 
       const totalRows =
-        commFilter !== null || normalizedSubFilter
-          ? filteredSubTotal
-          : statusCounts.all;
+        commFilter !== null ? filteredSubTotal : statusCounts.all;
 
       // 3. Hydrate only the 10-row page
       let rows = [];
