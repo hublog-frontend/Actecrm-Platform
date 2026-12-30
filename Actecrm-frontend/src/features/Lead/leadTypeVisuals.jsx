@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useCallback, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   FiBookOpen,
   FiBriefcase,
@@ -468,4 +469,81 @@ export const calculateLeadScore = ({
       },
     ],
   };
+};
+
+export const useFloatingLeadScore = () => {
+  const [floatingScores, setFloatingScores] = useState([]);
+
+  const triggerFloatingScore = useCallback(
+    (event, categoryKey, nextScoreInput) => {
+      if (!event?.currentTarget || !categoryKey || !nextScoreInput) return;
+
+      let points = 0;
+      if (categoryKey === "mode") {
+        const withMode =
+          calculateLeadScore(nextScoreInput).items.find(
+            (item) => item.key === "comm",
+          )?.earned ?? 0;
+        const baseComm =
+          calculateLeadScore({
+            ...nextScoreInput,
+            contactMode: null,
+          }).items.find((item) => item.key === "comm")?.earned ?? 0;
+        points = withMode - baseComm;
+      } else {
+        points =
+          calculateLeadScore(nextScoreInput).items.find(
+            (item) => item.key === categoryKey,
+          )?.earned ?? 0;
+      }
+
+      const rect = event.currentTarget.getBoundingClientRect();
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      setFloatingScores((prev) => [
+        ...prev,
+        {
+          id,
+          points,
+          x: rect.left + rect.width / 2,
+          y: rect.top - 4,
+        },
+      ]);
+      setTimeout(() => {
+        setFloatingScores((prev) => prev.filter((entry) => entry.id !== id));
+      }, 1400);
+    },
+    [],
+  );
+
+  return { floatingScores, triggerFloatingScore };
+};
+
+export const FloatingScoreOverlay = ({ items = [] }) => {
+  if (!items.length || typeof document === "undefined") return null;
+  return createPortal(
+    <div className="lead_score_float_layer" aria-hidden="true">
+      {items.map((item) => {
+        const isPositive = item.points > 0;
+        return (
+          <span
+            key={item.id}
+            className={`lead_score_float_item ${
+              isPositive
+                ? "lead_score_float_item--positive"
+                : "lead_score_float_item--negative"
+            }`}
+            style={{
+              left: `${item.x}px`,
+              top: `${item.y}px`,
+            }}
+          >
+            <span className="lead_score_float_text">
+              {isPositive ? `+${item.points}` : item.points}
+            </span>
+          </span>
+        );
+      })}
+    </div>,
+    document.body,
+  );
 };

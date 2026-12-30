@@ -21,6 +21,7 @@ export default function CommonMuiDatePicker({
   allowAllDates,
   disabled,
   is_nextdue_date = false,
+  maxDays = null,
 }) {
   const [open, setOpen] = React.useState(false);
 
@@ -65,6 +66,11 @@ export default function CommonMuiDatePicker({
             return (
               date.isBefore(today, "day") || date.isAfter(next7Days, "day")
             );
+          }
+
+          if (maxDays !== null && maxDays !== undefined) {
+            const maxDate = today.add(maxDays, "day");
+            return date.isBefore(today, "day") || date.isAfter(maxDate, "day");
           }
 
           if (disablePreviousDates) {

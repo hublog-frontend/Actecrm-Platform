@@ -603,7 +603,22 @@ export default function SideMenu() {
           children: item.children.map((child) => ({
             key: child.path,
             icon: child.icon,
-            label: child.title,
+            label: (
+              <Link
+                to={`/${child.path}`}
+                title={child.title}
+                style={{
+                  fontWeight: 400,
+                  display: "block",
+                  width: "100%",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {child.title}
+              </Link>
+            ),
           })),
         };
       }
@@ -613,12 +628,14 @@ export default function SideMenu() {
         label: (
           <Link
             to={`/${item.path}`}
+            title={item.title}
             style={{
               fontWeight: 400,
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
               width: "100%",
+              minWidth: 0,
               gap: "8px",
             }}
             onClick={(e) => {
@@ -630,7 +647,17 @@ export default function SideMenu() {
               }
             }}
           >
-            <span>{item.title}</span>
+            <span
+              style={{
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                minWidth: 0,
+                flex: 1,
+              }}
+            >
+              {item.title}
+            </span>
             {item.path === "live-leads" && (
               <span
                 style={{

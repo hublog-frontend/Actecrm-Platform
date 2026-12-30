@@ -95,15 +95,16 @@ import { CommonMessage } from "../Common/CommonMessage";
 import CommonSpinner from "../Common/CommonSpinner";
 import { storeAreaList, storeCourseList } from "../Redux/Slice";
 import EllipsisTooltip from "../Common/EllipsisTooltip";
-import CommonNxtFollowupDatePicker from "../Common/CommonNxtFollowupDatePicker";
 import CommonDatePicker from "../Common/CommonDatePicker";
 import CommonMuiDateTimePicker from "../Common/CommonMuiDateTimePicker";
 import {
   BATCH_MODE_OPTIONS,
   BATCH_TYPE_OPTIONS,
+  FloatingScoreOverlay,
   LEAD_TEMP_OPTIONS,
   TRAINING_MODE_OPTIONS,
   calculateLeadScore,
+  useFloatingLeadScore,
 } from "./leadTypeVisuals";
 
 const AddNewLead = forwardRef(
@@ -2065,6 +2066,7 @@ const AddNewLead = forwardRef(
         updateLeadItem?.completed_followup_count != 0),
     );
 
+    const { floatingScores, triggerFloatingScore } = useFloatingLeadScore();
     const leadScoreResult = useMemo(
       () =>
         calculateLeadScore({
@@ -3138,8 +3140,17 @@ const AddNewLead = forwardRef(
                             type="button"
                             disabled={isDisabled}
                             className={`adm_filter_pill ${active ? "active" : ""}`}
-                            onClick={() => {
+                            onClick={(e) => {
                               const value = active ? null : opt.id;
+                              if (value) {
+                                triggerFloatingScore(e, "comm", {
+                                  communicationStatus: value,
+                                  contactMode: null,
+                                  counsel: "Not Given",
+                                  counselType: null,
+                                  leadTemperature: null,
+                                });
+                              }
                               setCommunicationStatus(value);
                               setContactMode(null);
                               setResponseStatus(null);
@@ -3305,8 +3316,24 @@ const AddNewLead = forwardRef(
                             type="button"
                             disabled={isDisabled}
                             className={`adm_filter_pill ${active ? "active" : ""}`}
-                            onClick={() => {
+                            onClick={(e) => {
                               const value = opt.id;
+                              const isNotCommReason = [5, 8, 9, 10].includes(
+                                Number(value),
+                              );
+                              triggerFloatingScore(e, "mode", {
+                                communicationStatus,
+                                contactMode: value,
+                                counsel:
+                                  isNotCommReason || value == 6
+                                    ? "Not Given"
+                                    : counsel,
+                                counselType:
+                                  isNotCommReason || value == 6
+                                    ? null
+                                    : counselType,
+                                leadTemperature: value == 6 ? 4 : null,
+                              });
                               setContactMode(value);
                               if ([5, 8, 9, 10].includes(Number(value))) {
                                 setComments(comments == "Junk" ? "" : comments);
@@ -3408,8 +3435,16 @@ const AddNewLead = forwardRef(
                               type="button"
                               disabled={isDisabled}
                               className={`adm_filter_pill ${active ? "active" : ""}`}
-                              onClick={() => {
+                              onClick={(e) => {
                                 const val = opt.id;
+                                triggerFloatingScore(e, "counsel", {
+                                  communicationStatus,
+                                  contactMode,
+                                  counsel: val,
+                                  counselType:
+                                    val === "Not Given" ? null : counselType,
+                                  leadTemperature,
+                                });
                                 setCounsel(val);
                                 if (val === "Not Given") {
                                   setCounselType(null);
@@ -3477,7 +3512,14 @@ const AddNewLead = forwardRef(
                                   key={opt.id}
                                   type="button"
                                   className={`adm_filter_pill ${active ? "active" : ""}`}
-                                  onClick={() => {
+                                  onClick={(e) => {
+                                    triggerFloatingScore(e, "counselType", {
+                                      communicationStatus,
+                                      contactMode,
+                                      counsel,
+                                      counselType: opt.id,
+                                      leadTemperature,
+                                    });
                                     setCounselType(opt.id);
                                     if (validationTrigger) {
                                       setCounselTypeError("");
@@ -3558,8 +3600,15 @@ const AddNewLead = forwardRef(
                                 type="button"
                                 disabled={isDisabled}
                                 className={`adm_filter_pill ${active ? "active" : ""}`}
-                                onClick={() => {
+                                onClick={(e) => {
                                   const value = opt.id;
+                                  triggerFloatingScore(e, "temp", {
+                                    communicationStatus,
+                                    contactMode,
+                                    counsel,
+                                    counselType,
+                                    leadTemperature: value,
+                                  });
                                   setLeadTemperature(value);
                                   if (value == 6) {
                                     setFollowUpStatusId(null);
@@ -3708,6 +3757,7 @@ const AddNewLead = forwardRef(
                           value={expectDateJoin}
                           error=""
                           disablePreviousDates={true}
+                          maxDays={30}
                           height={"32px"}
                           labelFontSize={"11px"}
                           labelMarginTop={"0px"}
@@ -3828,7 +3878,7 @@ const AddNewLead = forwardRef(
                     </div>
                     <Row gutter={[10, 10]} style={{ marginBottom: "8px" }}>
                       <Col xs={24} sm={12}>
-                        <CommonNxtFollowupDatePicker
+                        <CommonMuiDatePicker
                           label="Next Follow-up Date"
                           required={
                             communicationStatus && contactMode != 6
@@ -3840,7 +3890,8 @@ const AddNewLead = forwardRef(
                             setNxtFollowupDate(val);
                             setNxtFollowupDateError(selectValidator(val));
                           }}
-                          leadTemperature={parseInt(leadTemperature)}
+                          disablePreviousDates={true}
+                          maxDays={30}
                           error={nxtFollowupDateError}
                           height={"32px"}
                           fontSize={"12px"}
@@ -4422,6 +4473,7 @@ const AddNewLead = forwardRef(
             </ul>
           </div>
         </Modal>
+        <FloatingScoreOverlay items={floatingScores} />
       </div>
     );
   },

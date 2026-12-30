@@ -837,3 +837,63 @@
   color: #047857;
   font-weight: 700;
 }
+
+.lead_score_float_layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+.lead_score_float_item {
+  position: fixed;
+  transform: translate3d(-50%, 0, 0);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+  will-change: transform;
+  text-shadow: 0 1px 3px rgba(255, 255, 255, 0.95);
+  animation: leadScoreMoveUp 1350ms ease-out forwards;
+}
+
+.lead_score_float_text {
+  display: inline-block;
+  will-change: opacity;
+  animation: leadScoreFadeOut 1350ms linear forwards;
+}
+
+.lead_score_float_item--positive {
+  color: #16a34a;
+}
+
+.lead_score_float_item--negative {
+  color: #dc2626;
+}
+
+@keyframes leadScoreMoveUp {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, -72px, 0);
+  }
+}
+
+@keyframes leadScoreFadeOut {
+  0% {
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

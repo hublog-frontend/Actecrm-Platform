@@ -249,12 +249,15 @@ export default function Pages() {
   // Private layout
   if (!showSidebar && !isPublicRoute(location.pathname)) return null;
 
+  const siderWidth = collapsed ? 80 : 210;
+
   return (
     <Layout style={{ height: "100vh" }}>
       <Sider
         trigger={null}
         collapsible
         collapsed={collapsed}
+        width={210}
         style={{
           position: "fixed",
           height: "100vh",
@@ -288,14 +291,14 @@ export default function Pages() {
         <SideMenu />
       </Sider>
 
-      <Layout style={{ marginLeft: collapsed ? 80 : 200 }}>
+      <Layout style={{ marginLeft: siderWidth }}>
         <Header
           style={{
             padding: 0,
             background: colorBgContainer,
             position: "fixed",
-            left: collapsed ? 80 : 200,
-            width: `calc(100% - ${collapsed ? 80 : 200}px)`,
+            left: siderWidth,
+            width: `calc(100% - ${siderWidth}px)`,
             zIndex: 100,
             transition: "all 0.3s ease-in-out",
           }}

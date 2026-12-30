@@ -21,6 +21,7 @@ export default function CommonNxtFollowupDatePicker({
   disablePreviousDates,
   allowAllDates,
   disabled,
+  maxDays: maxDaysProp = null,
 }) {
   const [open, setOpen] = React.useState(false);
 
@@ -49,26 +50,30 @@ export default function CommonNxtFollowupDatePicker({
 
           let maxDays = 0;
 
-          switch (leadTemperature) {
-            case 5:
-              maxDays = 7;
-              break;
+          if (maxDaysProp !== null && maxDaysProp !== undefined) {
+            maxDays = maxDaysProp;
+          } else {
+            switch (leadTemperature) {
+              case 5:
+                maxDays = 7;
+                break;
 
-            case 1:
-              maxDays = 15;
-              break;
+              case 1:
+                maxDays = 15;
+                break;
 
-            case 2:
-              maxDays = 30;
-              break;
+              case 2:
+                maxDays = 30;
+                break;
 
-            case 3:
-              maxDays = 45;
-              break;
+              case 3:
+                maxDays = 45;
+                break;
 
-            default:
-              maxDays = 7;
-              break;
+              default:
+                maxDays = 7;
+                break;
+            }
           }
 
           const selectedDate = date.startOf("day");
