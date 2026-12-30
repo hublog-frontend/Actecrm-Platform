@@ -354,23 +354,18 @@ export const calculateLeadScore = ({
   // 2. Counselling Category (Max 25)
   let counselPts = 0;
   let counselStatus = "Not Given";
-  if (communicationStatus == 1) {
-    if (counsel === "Given") {
-      counselPts = 20;
-      counselStatus = "Given";
-    } else if (counsel === "Demo Scheduled") {
-      counselPts = 25;
-      counselStatus = "Demo Scheduled";
-    }
+  if (counsel === "Given") {
+    counselPts = 20;
+    counselStatus = "Given";
+  } else if (counsel === "Demo Scheduled") {
+    counselPts = 25;
+    counselStatus = "Demo Scheduled";
   }
 
   // 3. Counselling Type Category (Max 20)
   let counselTypePts = 0;
   let counselTypeStatus = "Not Selected";
-  if (
-    communicationStatus == 1 &&
-    (counsel === "Given" || counsel === "Demo Scheduled")
-  ) {
+  if (counsel === "Given" || counsel === "Demo Scheduled") {
     if (counselType === "Excellent") {
       counselTypePts = 20;
       counselTypeStatus = "Excellent";
@@ -386,26 +381,24 @@ export const calculateLeadScore = ({
   // 4. Lead Temperature Category (Max 30)
   let tempPts = 0;
   let tempStatus = "Not Selected";
-  if (communicationStatus == 1) {
-    if (leadTemperature == 5) {
-      tempPts = 30;
-      tempStatus = "Super Hot";
-    } else if (leadTemperature == 1) {
-      tempPts = 20;
-      tempStatus = "Hot";
-    } else if (leadTemperature == 2) {
-      tempPts = 10;
-      tempStatus = "Warm";
-    } else if (leadTemperature == 3) {
-      tempPts = 5;
-      tempStatus = "Cold";
-    } else if (leadTemperature == 7) {
-      tempPts = 5;
-      tempStatus = "Only Enquiry";
-    } else if (leadTemperature == 6 || leadTemperature == 4) {
-      tempPts = 0;
-      tempStatus = leadTemperature == 6 ? "Not Interested" : "Dormant";
-    }
+  if (leadTemperature == 5) {
+    tempPts = 30;
+    tempStatus = "Super Hot";
+  } else if (leadTemperature == 1) {
+    tempPts = 20;
+    tempStatus = "Hot";
+  } else if (leadTemperature == 2) {
+    tempPts = 10;
+    tempStatus = "Warm";
+  } else if (leadTemperature == 3) {
+    tempPts = 5;
+    tempStatus = "Cold";
+  } else if (leadTemperature == 7) {
+    tempPts = 5;
+    tempStatus = "Only Enquiry";
+  } else if (leadTemperature == 6 || leadTemperature == 4) {
+    tempPts = 0;
+    tempStatus = leadTemperature == 6 ? "Not Interested" : "Dormant";
   }
 
   const rawTotal = commPts + counselPts + counselTypePts + tempPts;
