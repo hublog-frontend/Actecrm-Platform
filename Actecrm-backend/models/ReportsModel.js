@@ -8511,6 +8511,7 @@ LIMIT 10`;
       let verfiypending = `  SELECT
         IFNULL(SUM(CASE
             WHEN pt.payment_status = 'Verify Pending'
+              AND c.status <> 'Form Pending'
             THEN pt.amount ${includeConvenienceFees ? "+ IFNULL(pt.convenience_fees, 0)" : ""}
             ELSE 0
         END), 0) AS verify_pending,
@@ -9612,6 +9613,7 @@ LEFT JOIN region AS re
         IFNULL(SUM(
           CASE
             WHEN pt.payment_status = 'Verify Pending'
+              AND c.status <> 'Form Pending'
             THEN pt.amount
               ${
                 includeConvenienceFees ? `+ IFNULL(pt.convenience_fees, 0)` : ""
