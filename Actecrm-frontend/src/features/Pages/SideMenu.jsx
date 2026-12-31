@@ -685,7 +685,12 @@ export default function SideMenu() {
   };
 
   const handleMenuClick = (e) => {
-    navigate(`/${e.key}`);
+    // <Link> inside the menu item already handles navigation when clicked
+    if (e.domEvent?.target?.closest("a")) return;
+    const targetPath = `/${e.key}`;
+    if (location.pathname !== targetPath) {
+      navigate(targetPath);
+    }
   };
 
   return (

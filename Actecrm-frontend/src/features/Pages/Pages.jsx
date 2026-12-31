@@ -87,7 +87,7 @@ export default function Pages() {
       lowerPath.startsWith("/trainer-registration") ||
       lowerPath.startsWith("/trainer-payment-claim") ||
       lowerPath.startsWith("/customer-registration") ||
-      lowerPath.startsWith("/direct-lead-form") ||
+      lowerPath.startsWith("/direct-lead-form/") ||
       lowerPath === "/success" ||
       lowerPath === "/claim-success" ||
       lowerPath.startsWith("/acknowledge-class-completion") ||
@@ -206,7 +206,6 @@ export default function Pages() {
           path="/direct-lead-form/:branch_id"
           element={<DirectLeadForm />}
         />
-        <Route path="/direct-lead-form" element={<DirectLeadForm />} />
         <Route path="/success" element={<Success />} />
         <Route path="/claim-success" element={<RequestSuccess />} />
         <Route

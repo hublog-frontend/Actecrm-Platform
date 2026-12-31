@@ -19,6 +19,7 @@ export default function CommonInputField({
   maxLength,
   type,
   onFocus,
+  onBlur,
   disabled,
   onInput,
   borderLeftNone,
@@ -114,6 +115,7 @@ export default function CommonInputField({
         disabled={disabled}
         type={type}
         onFocus={onFocus}
+        onBlur={onBlur}
         sx={{
           width: "100%",
           "& .MuiInputLabel-root": {

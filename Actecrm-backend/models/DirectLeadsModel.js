@@ -79,8 +79,10 @@ const DirectLeadsModel = {
     email = null,
     phone = null,
     course = null,
+    with_ai = 0,
     mode_of_class = null,
     branch_id = null,
+    preferred_branch_id = null,
     region_id = null,
     how_do_you_know_acte = null,
     batch_type = null,
@@ -152,8 +154,10 @@ const DirectLeadsModel = {
           email,
           phone,
           course,
+          with_ai,
           mode_of_class,
           branch_id,
+          preferred_branch_id,
           region_id,
           how_do_you_know_acte,
           batch_type,
@@ -162,7 +166,7 @@ const DirectLeadsModel = {
           prupose_of_doing_course,
           created_date
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `;
 
       const values = [
@@ -170,8 +174,10 @@ const DirectLeadsModel = {
         trimmedEmail || null,
         trimmedPhone || null,
         course ?? null,
+        Number(with_ai) === 1 || with_ai === true ? 1 : 0,
         toNullableInt(mode_of_class),
         toNullableInt(branch_id),
+        toNullableInt(preferred_branch_id),
         toNullableInt(region_id),
         how_do_you_know_acte ?? null,
         toNullableInt(batch_type),
@@ -275,10 +281,13 @@ const DirectLeadsModel = {
           dl.email,
           dl.phone,
           dl.course,
+          dl.with_ai,
           dl.mode_of_class,
           cm.name AS mode_of_class_name,
           dl.branch_id,
           b.name AS branch_name,
+          dl.preferred_branch_id,
+          pb.name AS preferred_branch_name,
           dl.region_id,
           r.name AS region_name,
           dl.how_do_you_know_acte,
@@ -292,6 +301,7 @@ const DirectLeadsModel = {
         FROM direct_leads AS dl
         LEFT JOIN class_mode AS cm ON cm.id = dl.mode_of_class
         LEFT JOIN branches AS b ON b.id = dl.branch_id
+        LEFT JOIN branches AS pb ON pb.id = dl.preferred_branch_id
         LEFT JOIN region AS r ON r.id = dl.region_id
         LEFT JOIN batch_track AS bt ON bt.id = dl.batch_type
         LEFT JOIN batches AS bs ON bs.id = dl.batch_timing

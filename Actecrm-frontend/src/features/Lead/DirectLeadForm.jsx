@@ -17,7 +17,6 @@ import {
   FiMail,
   FiMapPin,
   FiMonitor,
-  FiPhone,
   FiPhoneCall,
   FiRefreshCw,
   FiSearch,
@@ -33,6 +32,7 @@ import {
   HiOutlineBuildingOffice2,
 } from "react-icons/hi2";
 import directFormBanner from "../../assets/direct-form-banner.jpg";
+import { FlagImage } from "react-international-phone";
 import CommonInputField from "../Common/CommonInputField";
 import CommonSelectField from "../Common/CommonSelectField";
 import { CommonMessage } from "../Common/CommonMessage";
@@ -209,9 +209,12 @@ export default function DirectLeadForm() {
   const [branchId, setBranchId] = useState(
     initialBranchParam ? Number(initialBranchParam) : null,
   );
-  const [branchError, setBranchError] = useState("");
+  const [preferredBranchId, setPreferredBranchId] = useState(null);
+  const [preferredBranchError, setPreferredBranchError] = useState("");
   const [course, setCourse] = useState("");
   const [courseError, setCourseError] = useState("");
+  const [withAi, setWithAi] = useState(false);
+  const [courseFocused, setCourseFocused] = useState(false);
   const [modeOfClass, setModeOfClass] = useState(null);
   const [modeOfClassError, setModeOfClassError] = useState("");
   const [howDoYouKnow, setHowDoYouKnow] = useState(null);
@@ -272,9 +275,11 @@ export default function DirectLeadForm() {
             ?.id || null
         : null,
     );
-    setBranchError("");
+    setPreferredBranchId(null);
+    setPreferredBranchError("");
     setCourse("");
     setCourseError("");
+    setWithAi(false);
     setModeOfClass(null);
     setModeOfClassError("");
     setHowDoYouKnow(null);
@@ -294,10 +299,11 @@ export default function DirectLeadForm() {
     e.preventDefault();
     setValidationTrigger(true);
 
+    const isClassroom = Number(modeOfClass) === 2;
     const nErr = nameValidator(name);
     const eErr = emailValidator(email);
-    const pErr = mobileValidator(phone);
-    const bErr = selectValidator(branchId);
+    const pErr = mobileValidator(phone, "in");
+    const pbErr = isClassroom ? selectValidator(preferredBranchId) : "";
     const cErr = nameValidator(course);
     const mErr = selectValidator(modeOfClass);
     const hErr = selectValidator(howDoYouKnow);
@@ -308,7 +314,7 @@ export default function DirectLeadForm() {
     setNameError(nErr);
     setEmailError(eErr);
     setPhoneError(pErr);
-    setBranchError(bErr);
+    setPreferredBranchError(pbErr);
     setCourseError(cErr);
     setModeOfClassError(mErr);
     setHowDoYouKnowError(hErr);
@@ -320,7 +326,7 @@ export default function DirectLeadForm() {
       nErr ||
       eErr ||
       pErr ||
-      bErr ||
+      pbErr ||
       cErr ||
       mErr ||
       hErr ||
@@ -332,6 +338,11 @@ export default function DirectLeadForm() {
       return;
     }
 
+    if (!selectedBranch?.id) {
+      CommonMessage("error", "Invalid branch link. Please use a valid URL.");
+      return;
+    }
+
     setSubmitting(true);
     try {
       await insertDirectLead({
@@ -339,8 +350,10 @@ export default function DirectLeadForm() {
         email: email.trim(),
         phone: phone.trim(),
         course,
+        with_ai: withAi ? 1 : 0,
         mode_of_class: modeOfClass,
-        branch_id: branchId,
+        branch_id: selectedBranch.id,
+        preferred_branch_id: isClassroom ? preferredBranchId : null,
         region_id: selectedBranch?.region_id || null,
         how_do_you_know_acte: howDoYouKnow,
         batch_type: batchType,
@@ -360,6 +373,22 @@ export default function DirectLeadForm() {
       setSubmitting(false);
     }
   };
+
+  if (!initialBranchParam || (!optionsLoading && !selectedBranch)) {
+    return (
+      <div className="direct_form_page">
+        <div className="direct_form_container">
+          <div className="direct_form_success_card">
+            <h2>Invalid Form Link</h2>
+            <p>
+              A valid branch ID is required in the URL to open this enquiry
+              form.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="direct_form_page">
@@ -514,7 +543,7 @@ export default function DirectLeadForm() {
           <form onSubmit={handleSubmit} className="direct_form_body_card">
             {optionsLoading ? (
               <div style={{ textAlign: "center", padding: "36px 0" }}>
-                <Spin size="large" />
+                <Spin size="medium" />
               </div>
             ) : (
               <Row gutter={[16, 18]}>
@@ -538,6 +567,55 @@ export default function DirectLeadForm() {
                       }
                     }}
                     error={nameError}
+                  />
+                </Col>
+
+                <Col xs={24} sm={12}>
+                  <CommonInputField
+                    label="Mobile Number"
+                    required
+                    maxLength={10}
+                    startAdornment={
+                      <InputAdornment
+                        position="start"
+                        sx={{
+                          ml: "-5px",
+                          mr: "8px",
+                          pr: "8px",
+                          borderRight: "1px solid #e2e8f0",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "6px",
+                        }}
+                      >
+                        <FlagImage
+                          iso2="in"
+                          size={18}
+                          style={{ display: "flex", borderRadius: "2px" }}
+                        />
+                        <span
+                          style={{
+                            fontSize: "12.5px",
+                            fontWeight: 500,
+                            color: "#334155",
+                            lineHeight: 1,
+                          }}
+                        >
+                          +91
+                        </span>
+                      </InputAdornment>
+                    }
+                    value={phone}
+                    onChange={(e) => {
+                      const val = e.target.value
+                        .replace(/[^0-9]/g, "")
+                        .replace(/^0+/, "");
+                      setPhone(val);
+                      if (validationTrigger) {
+                        setPhoneError(mobileValidator(val, "in"));
+                      }
+                    }}
+                    error={phoneError}
                   />
                 </Col>
 
@@ -568,59 +646,6 @@ export default function DirectLeadForm() {
 
                 <Col xs={24} sm={12}>
                   <CommonInputField
-                    label="Mobile Number"
-                    required
-                    maxLength={10}
-                    startAdornment={
-                      <InputAdornment
-                        position="start"
-                        sx={{ mr: "8px", color: "#64748b" }}
-                      >
-                        <FiPhone size={15} />
-                      </InputAdornment>
-                    }
-                    value={phone}
-                    onChange={(e) => {
-                      const val = e.target.value.replace(/[^0-9]/g, "");
-                      setPhone(val);
-                      if (validationTrigger) {
-                        setPhoneError(mobileValidator(val));
-                      }
-                    }}
-                    error={phoneError}
-                  />
-                </Col>
-
-                <Col xs={24} sm={12}>
-                  <CommonSelectField
-                    label="Branch"
-                    required
-                    startAdornment={
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          marginRight: "4px",
-                          color: "#64748b",
-                        }}
-                      >
-                        <HiOutlineBuildingOffice2 size={15} />
-                      </span>
-                    }
-                    options={branchOptions}
-                    value={branchId}
-                    onChange={(e) => {
-                      setBranchId(e.target.value);
-                      if (validationTrigger) {
-                        setBranchError(selectValidator(e.target.value));
-                      }
-                    }}
-                    error={branchError}
-                  />
-                </Col>
-
-                <Col xs={24} sm={12}>
-                  <CommonInputField
                     label="Course"
                     required
                     startAdornment={
@@ -631,7 +656,92 @@ export default function DirectLeadForm() {
                         <FiBookOpen size={15} />
                       </InputAdornment>
                     }
+                    endAdornment={
+                      <InputAdornment
+                        position="end"
+                        sx={{ ml: "6px", mr: "-4px" }}
+                      >
+                        <div
+                          style={{
+                            position: "relative",
+                            display: "inline-flex",
+                          }}
+                        >
+                          {courseFocused && !withAi && (
+                            <div
+                              style={{
+                                position: "absolute",
+                                bottom: "calc(100% + 9px)",
+                                right: "0",
+                                backgroundColor: "#1e293b",
+                                color: "#ffffff",
+                                fontSize: "11px",
+                                fontWeight: 500,
+                                padding: "5px 9px",
+                                borderRadius: "6px",
+                                whiteSpace: "nowrap",
+                                boxShadow: "0 4px 12px rgba(15, 23, 42, 0.18)",
+                                pointerEvents: "none",
+                                zIndex: 20,
+                              }}
+                            >
+                              Click to include AI
+                              <span
+                                style={{
+                                  position: "absolute",
+                                  top: "100%",
+                                  right: "18px",
+                                  width: 0,
+                                  height: 0,
+                                  borderLeft: "5px solid transparent",
+                                  borderRight: "5px solid transparent",
+                                  borderTop: "5px solid #1e293b",
+                                }}
+                              />
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => setWithAi((prev) => !prev)}
+                            aria-pressed={withAi}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "4px",
+                              height: "24px",
+                              padding: "0 9px",
+                              borderRadius: "999px",
+                              fontSize: "11px",
+                              fontWeight: 600,
+                              whiteSpace: "nowrap",
+                              cursor: "pointer",
+                              border: withAi
+                                ? "1px solid #6366f1"
+                                : "1px solid #cbd5e1",
+                              background: withAi
+                                ? "linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%)"
+                                : "#f8fafc",
+                              color: withAi ? "#4338ca" : "#475569",
+                              boxShadow: withAi
+                                ? "0 1px 3px rgba(99, 102, 241, 0.18)"
+                                : "none",
+                              transition: "all 0.18s ease",
+                            }}
+                          >
+                            {withAi ? (
+                              <FiCheckCircle size={12} color="#4f46e5" />
+                            ) : (
+                              <FiZap size={12} color="#64748b" />
+                            )}
+                            <span>With AI</span>
+                          </button>
+                        </div>
+                      </InputAdornment>
+                    }
                     value={course}
+                    onFocus={() => setCourseFocused(true)}
+                    onBlur={() => setCourseFocused(false)}
                     onChange={(e) => {
                       setCourse(e.target.value);
                       if (validationTrigger) {
@@ -654,14 +764,51 @@ export default function DirectLeadForm() {
                     options={TRAINING_MODE_OPTIONS}
                     value={modeOfClass}
                     onChange={(e) => {
-                      setModeOfClass(e.target.value);
+                      const nextMode = e.target.value;
+                      setModeOfClass(nextMode);
+                      if (Number(nextMode) !== 2) {
+                        setPreferredBranchId(null);
+                        setPreferredBranchError("");
+                      }
                       if (validationTrigger) {
-                        setModeOfClassError(selectValidator(e.target.value));
+                        setModeOfClassError(selectValidator(nextMode));
                       }
                     }}
                     error={modeOfClassError}
                   />
                 </Col>
+
+                {Number(modeOfClass) === 2 && (
+                  <Col xs={24} sm={12}>
+                    <CommonSelectField
+                      label="Preferred Branch"
+                      required
+                      startAdornment={
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            marginRight: "4px",
+                            color: "#64748b",
+                          }}
+                        >
+                          <HiOutlineBuildingOffice2 size={15} />
+                        </span>
+                      }
+                      options={branchOptions}
+                      value={preferredBranchId}
+                      onChange={(e) => {
+                        setPreferredBranchId(e.target.value);
+                        if (validationTrigger) {
+                          setPreferredBranchError(
+                            selectValidator(e.target.value),
+                          );
+                        }
+                      }}
+                      error={preferredBranchError}
+                    />
+                  </Col>
+                )}
 
                 <Col xs={24} sm={12}>
                   <CommonSelectField
@@ -747,7 +894,7 @@ export default function DirectLeadForm() {
                   />
                 </Col>
 
-                <Col xs={24}>
+                <Col xs={24} sm={Number(modeOfClass) === 2 ? 24 : 12}>
                   <CommonSelectField
                     label="Purpose of Doing Course"
                     startAdornment={getSelectedPrefixIcon(

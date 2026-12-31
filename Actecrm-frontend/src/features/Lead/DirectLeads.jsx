@@ -15,6 +15,7 @@ import CommonSelectField from "../Common/CommonSelectField";
 import EllipsisTooltip from "../Common/EllipsisTooltip";
 import CandidateNumberWithWhatsApp from "../Common/CandidateNumberWithWhatsApp";
 import { CommonMessage } from "../Common/CommonMessage";
+import { selectValidator } from "../Common/Validation";
 import { getAllBranches, getDirectLeads } from "../ApiService/action";
 import "./styles.css";
 
@@ -38,6 +39,7 @@ export default function DirectLeads({ refreshToggle }) {
   const [leadData, setLeadData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [copyBranchId, setCopyBranchId] = useState(null);
+  const [copyBranchError, setCopyBranchError] = useState("");
   const [copiedLink, setCopiedLink] = useState(false);
   const copyTimeoutRef = useRef(null);
   const [pagination, setPagination] = useState({
@@ -138,8 +140,13 @@ export default function DirectLeads({ refreshToggle }) {
   };
 
   const handleCopyFormLink = () => {
-    const baseUrl = `${window.location.origin}/direct-lead-form`;
-    const url = copyBranchId ? `${baseUrl}/${copyBranchId}` : baseUrl;
+    const branchErr = selectValidator(copyBranchId);
+    setCopyBranchError(branchErr);
+    if (branchErr) {
+      CommonMessage("error", "Please select a branch.");
+      return;
+    }
+    const url = `${window.location.origin}/direct-lead-form/${copyBranchId}`;
     navigator.clipboard
       .writeText(url)
       .then(() => {
@@ -179,37 +186,60 @@ export default function DirectLeads({ refreshToggle }) {
       title: "Candidate",
       key: "name",
       dataIndex: "name",
-      width: 160,
-      render: (text, record) => (
-        <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-          <span
-            style={{
-              fontWeight: 600,
-              color: "#0f172a",
-            }}
-          >
-            <EllipsisTooltip text={text || "-"} />
-          </span>
-          <div style={{ display: "flex", alignItems: "center", gap: "5px" }}>
-            {record.phone && (
-              <FiPhoneCall
-                size={12}
-                color="#059669"
-                style={{ flexShrink: 0, cursor: "pointer" }}
-                onClick={() => {
-                  window.location.href = `tel:${record.phone}`;
+      width: 185,
+      render: (text, record) => {
+        const isExisting = record.is_lead_alreadyExists === "Yes";
+        return (
+          <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "6px",
+              }}
+            >
+              <span
+                style={{
+                  fontWeight: 600,
+                  color: "#0f172a",
+                  minWidth: 0,
+                  flex: 1,
                 }}
+              >
+                <EllipsisTooltip text={text || "-"} />
+              </span>
+              <span
+                className={`directleads_status_tag ${
+                  isExisting
+                    ? "directleads_status_tag--existing"
+                    : "directleads_status_tag--fresh"
+                }`}
+              >
+                {isExisting ? "Existing Lead" : "Fresh Lead"}
+              </span>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: "5px" }}>
+              {record.phone && (
+                <FiPhoneCall
+                  size={12}
+                  color="#059669"
+                  style={{ flexShrink: 0, cursor: "pointer" }}
+                  onClick={() => {
+                    window.location.href = `tel:${record.phone}`;
+                  }}
+                />
+              )}
+              <CandidateNumberWithWhatsApp
+                text={`+91 ${record.phone}`}
+                whatsapp={record.whatsapp}
+                phoneCode={record.phone_code}
+                whatsappPhoneCode={record.whatsapp_phone_code}
               />
-            )}
-            <CandidateNumberWithWhatsApp
-              text={`+91 ${record.phone}`}
-              whatsapp={record.whatsapp}
-              phoneCode={record.phone_code}
-              whatsappPhoneCode={record.whatsapp_phone_code}
-            />
+            </div>
           </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       title: "Email",
@@ -222,15 +252,36 @@ export default function DirectLeads({ refreshToggle }) {
       title: "Course",
       key: "course",
       dataIndex: "course",
-      width: 140,
-      render: (text) => <EllipsisTooltip text={text || "-"} />,
-    },
-    {
-      title: "Mode",
-      key: "mode_of_class_name",
-      dataIndex: "mode_of_class_name",
-      width: 90,
-      render: (text) => text || "-",
+      width: 165,
+      render: (text, record) => (
+        <div
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "6px",
+            maxWidth: "100%",
+          }}
+        >
+          <EllipsisTooltip text={text || "-"} />
+          {Number(record.with_ai) === 1 && (
+            <span
+              style={{
+                flexShrink: 0,
+                padding: "1px 7px",
+                borderRadius: "999px",
+                fontSize: "10px",
+                fontWeight: 600,
+                background: "#eef2ff",
+                color: "#4338ca",
+                border: "1px solid #c7d2fe",
+                lineHeight: 1.5,
+              }}
+            >
+              With AI
+            </span>
+          )}
+        </div>
+      ),
     },
     {
       title: "Region",
@@ -247,17 +298,17 @@ export default function DirectLeads({ refreshToggle }) {
       render: (text) => <EllipsisTooltip text={text || "-"} />,
     },
     {
-      title: "Batch Mode",
-      key: "batch_type_name",
-      dataIndex: "batch_type_name",
-      width: 100,
+      title: "Mode",
+      key: "mode_of_class_name",
+      dataIndex: "mode_of_class_name",
+      width: 90,
       render: (text) => text || "-",
     },
     {
-      title: "Batch Type",
-      key: "batch_timing_name",
-      dataIndex: "batch_timing_name",
-      width: 90,
+      title: "Preferred Branch",
+      key: "preferred_branch_name",
+      dataIndex: "preferred_branch_name",
+      width: 130,
       render: (text) => <EllipsisTooltip text={text || "-"} />,
     },
     {
@@ -266,6 +317,20 @@ export default function DirectLeads({ refreshToggle }) {
       dataIndex: "how_do_you_know_acte",
       width: 120,
       render: (text) => <EllipsisTooltip text={text || "-"} />,
+    },
+    {
+      title: "Batch Type",
+      key: "batch_timing_name",
+      dataIndex: "batch_timing_name",
+      width: 95,
+      render: (text) => <EllipsisTooltip text={text || "-"} />,
+    },
+    {
+      title: "Batch Mode",
+      key: "batch_type_name",
+      dataIndex: "batch_type_name",
+      width: 100,
+      render: (text) => text || "-",
     },
     {
       title: "Enquiry Type",
@@ -280,24 +345,6 @@ export default function DirectLeads({ refreshToggle }) {
       dataIndex: "prupose_of_doing_course",
       width: 130,
       render: (text) => <EllipsisTooltip text={text || "-"} />,
-    },
-    {
-      title: "In CRM Leads",
-      key: "is_lead_alreadyExists",
-      dataIndex: "is_lead_alreadyExists",
-      width: 110,
-      align: "center",
-      fixed: "right",
-      render: (text) => {
-        const isYes = text === "Yes";
-        return (
-          <span
-            className={`directleads_exists_badge ${isYes ? "directleads_exists_badge--yes" : "directleads_exists_badge--no"}`}
-          >
-            {isYes ? "Yes" : "No"}
-          </span>
-        );
-      },
     },
   ];
 
@@ -452,12 +499,13 @@ export default function DirectLeads({ refreshToggle }) {
                         lineHeight: 1.35,
                       }}
                     >
-                      Pre-select a branch or copy the general link
+                      Select a branch to copy the form link
                     </div>
                   </div>
                 </div>
                 <CommonSelectField
-                  label="Select Branch (Optional)"
+                  label="Select Branch"
+                  required
                   height="36px"
                   labelFontSize="11.5px"
                   startAdornment={
@@ -470,8 +518,14 @@ export default function DirectLeads({ refreshToggle }) {
                   }
                   options={branchOptions}
                   value={copyBranchId}
-                  onChange={(e) => setCopyBranchId(e.target.value || null)}
+                  onChange={(e) => {
+                    const val = e.target.value || null;
+                    setCopyBranchId(val);
+                    setCopyBranchError(val ? "" : selectValidator(val));
+                  }}
+                  error={copyBranchError}
                   disableClearable={false}
+                  errorFontSize={"9px"}
                 />
                 <Button
                   type="primary"
