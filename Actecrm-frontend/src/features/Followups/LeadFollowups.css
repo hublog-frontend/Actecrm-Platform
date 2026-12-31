@@ -892,6 +892,213 @@
   flex-shrink: 0;
 }
 
+/* Combined Next Follow-Up & Communication Status */
+.fu_combined_card {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.fu_combined_date_row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 8px;
+  border-radius: 999px;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.fu_combined_date_row:hover {
+  background: #e0e7ff;
+  border-color: #a5b4fc;
+  box-shadow: 0 2px 6px rgba(79, 70, 229, 0.14);
+}
+
+.fu_combined_date_left {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #3730a3;
+  white-space: nowrap;
+}
+
+.fu_combined_count_badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #4f46e5;
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.fu_combined_comm_row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.fu_combined_comm_row--communicated {
+  color: #059669;
+}
+
+.fu_combined_comm_row--communicated:hover {
+  background-color: #ecfdf5;
+}
+
+.fu_combined_comm_row--not-communicated {
+  color: #d97706;
+}
+
+.fu_combined_comm_row--not-communicated:hover {
+  background-color: #fff7ed;
+}
+
+.fu_combined_comm_row--unknown {
+  color: #64748b;
+}
+
+.fu_combined_comm_row--unknown:hover {
+  background-color: #f1f5f9;
+}
+
+/* Follow-Up History Popover List */
+.fu_popover_history_list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 310px;
+  max-width: 350px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 2px 4px 2px 2px;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.fu_popover_history_item {
+  padding: 10px 11px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  border-left-width: 3px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.fu_popover_history_item:hover {
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.07);
+}
+
+.fu_popover_history_item--comm {
+  border-left-color: #10b981;
+}
+
+.fu_popover_history_item--not-comm {
+  border-left-color: #f97316;
+}
+
+.fu_popover_history_top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.fu_popover_history_comment_wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: #f8fafc;
+  border: 1px solid #f1f5f9;
+}
+
+.fu_popover_history_comment {
+  font-size: 11.5px;
+  color: #1e293b;
+  line-height: 1.45;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.fu_popover_history_comment_wrap:hover .fu_popover_history_comment {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+
+.fu_popover_history_chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.fu_popover_history_chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.fu_popover_history_chip svg,
+.fu_popover_history_top svg,
+.fu_popover_history_meta svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+.fu_popover_history_meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px dashed #e2e8f0;
+  font-size: 10.5px;
+  color: #64748b;
+}
+
+.fu_popover_showmore_wrap {
+  display: flex;
+  justify-content: center;
+  padding-top: 8px;
+  border-top: 1px dashed #e2e8f0;
+  margin-top: 6px;
+}
+
 .fu_details_popover .ant-popover-inner {
   padding: 0 !important;
   border-radius: 10px !important;

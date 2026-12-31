@@ -418,9 +418,10 @@ const LeadModel = {
           communication_status,
           contact_mode,
           interest_rate,
-          response_status
+          response_status,
+          lead_score
       )
-      VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             result.insertId,
             lead_action_id,
@@ -433,6 +434,7 @@ const LeadModel = {
             contact_mode,
             interest_rate,
             response_status,
+            lead_score !== null && lead_score !== undefined ? lead_score : null,
           ],
         );
 
@@ -1016,7 +1018,7 @@ const LeadModel = {
 
       if (leadIds.length > 0) {
         const [historyResult] = await pool.query(
-          `SELECT lh.id, lh.lead_id, lh.comments, lh.updated_by, u.user_name, lh.updated_date, lh.lead_action_id, la.name AS lead_action_name, lh.lead_status_id, ls.name AS lead_status_name, lh.communication_status, cm.name AS communication_status_name, lh.contact_mode, cm1.name AS contact_mode_name, lh.interest_rate
+          `SELECT lh.id, lh.lead_id, lh.comments, lh.updated_by, u.user_name, lh.updated_date, lh.lead_action_id, la.name AS lead_action_name, lh.lead_status_id, ls.name AS lead_status_name, lh.communication_status, cm.name AS communication_status_name, lh.contact_mode, cm1.name AS contact_mode_name, lh.interest_rate, lh.lead_score
            FROM lead_follow_up_history AS lh
            LEFT JOIN users AS u ON lh.updated_by = u.user_id
            LEFT JOIN lead_action AS la ON lh.lead_action_id = la.id
@@ -1454,7 +1456,7 @@ const LeadModel = {
     try {
       let affectedRows = 0;
 
-      const updateQuery = `UPDATE lead_follow_up_history SET comments = ?, updated_by = ?, updated_date = ?, is_updated = 1, interest_rate = ?, communication_status = ?, contact_mode = ?, lead_action_id = ?, lead_status_id = ?, response_status = ? WHERE id = ?`;
+      const updateQuery = `UPDATE lead_follow_up_history SET comments = ?, updated_by = ?, updated_date = ?, is_updated = 1, interest_rate = ?, communication_status = ?, contact_mode = ?, lead_action_id = ?, lead_status_id = ?, lead_score = ?, response_status = ? WHERE id = ?`;
       const values = [
         comments,
         updated_by,
@@ -1464,6 +1466,7 @@ const LeadModel = {
         contact_mode,
         lead_action_id,
         lead_temperature_id || null,
+        lead_score !== null && lead_score !== undefined ? lead_score : null,
         response_status,
         lead_history_id,
       ];
@@ -7946,6 +7949,7 @@ WHERE 1 = 1
       ) AS next_follow_up_date,
             lh.next_followup_time,
             lh.interest_rate,
+            lh.lead_score,
             lh.response_status
         FROM
             lead_follow_up_history AS lh

@@ -995,7 +995,16 @@ const FollowupModel = {
             lh.contact_mode,
             cm1.name AS contact_mode_name,
             lh.interest_rate,
-            lh.next_follow_up_date,
+            lh.lead_score,
+            lh.response_status,
+            (
+              SELECT lh2.next_follow_up_date
+              FROM lead_follow_up_history AS lh2
+              WHERE lh2.lead_id = lh.lead_id
+                AND lh2.id > lh.id
+              ORDER BY lh2.id ASC
+              LIMIT 1
+            ) AS next_follow_up_date,
             lh.next_followup_time
           FROM lead_follow_up_history AS lh
           LEFT JOIN users AS u ON lh.updated_by = u.user_id

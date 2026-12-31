@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import "../Admissions/styles.css";
-import { Drawer, Row, Col, Rate, Divider, Checkbox, Button } from "antd";
+import { Drawer, Row, Col, Divider, Checkbox, Button } from "antd";
 import moment from "moment";
 import { FaRegCircleUser } from "react-icons/fa6";
 import { FaWhatsapp } from "react-icons/fa";
@@ -11,6 +11,8 @@ import {
 } from "react-icons/md";
 import { IoCallOutline, IoLocationOutline } from "react-icons/io5";
 import {
+  FiArrowDown,
+  FiArrowUp,
   FiAward,
   FiBookOpen,
   FiLayers,
@@ -40,6 +42,7 @@ import { moveToInterested, updateFollowUp } from "../ApiService/action";
 import { CommonMessage } from "../Common/CommonMessage";
 import {
   LEAD_TEMP_OPTIONS,
+  SuggestedRemarksBar,
   calculateLeadScore,
   getLeadScoreBand,
   getLeadTempVisual,
@@ -81,6 +84,7 @@ export default function FollowUpDrawerForm({
   const [addTodayFollowup, setAddTodayFollowup] = useState(false);
   const [newComment, setNewComment] = useState("");
   const [newCommentError, setNewCommentError] = useState("");
+  const [remarksFocused, setRemarksFocused] = useState(false);
   const [validationTrigger, setValidationTrigger] = useState(false);
   const [buttonLoading, setButtonLoading] = useState(false);
 
@@ -507,9 +511,23 @@ export default function FollowUpDrawerForm({
               .sort(
                 (a, b) =>
                   new Date(b.updated_date || b.created_date) -
-                  new Date(a.updated_date || a.created_date),
+                    new Date(a.updated_date || a.created_date) ||
+                  (b.id || 0) - (a.id || 0),
               )
-              .map((item, index) => {
+              .map((item, index, sortedArr) => {
+                const prevItem = sortedArr[index + 1];
+                const hasScore =
+                  item.lead_score !== null && item.lead_score !== undefined;
+                const currentScore = hasScore ? Number(item.lead_score) : null;
+                const prevScore =
+                  prevItem?.lead_score !== null &&
+                  prevItem?.lead_score !== undefined
+                    ? Number(prevItem.lead_score)
+                    : null;
+                const scoreDiff =
+                  currentScore !== null && prevScore !== null
+                    ? currentScore - prevScore
+                    : 0;
                 const statusColors = {
                   "Sales Ready": "#dc2626",
                   "Highly Interested": "#f97316",
@@ -603,43 +621,88 @@ export default function FollowUpDrawerForm({
                             </p>
                           </div>
                         </div>
-                        {item.lead_status_name &&
-                          (() => {
-                            const tempVisual = getLeadTempVisual(
-                              item.lead_status_id || item.lead_status_name,
-                            );
-                            const badgeColor = tempVisual?.color || baseColor;
-                            return (
-                              <div
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: "5px",
-                                  background:
-                                    item.lead_status_name === "Not Interested"
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "6px",
+                            flexWrap: "wrap",
+                            justifyContent: "flex-end",
+                          }}
+                        >
+                          {hasScore && (
+                            <span
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "3px",
+                                padding: "3px 9px",
+                                borderRadius: "20px",
+                                fontSize: "11px",
+                                fontWeight: 700,
+                                background:
+                                  scoreDiff > 0
+                                    ? "#ecfdf5"
+                                    : scoreDiff < 0
                                       ? "#fef2f2"
-                                      : `${badgeColor}18`,
-                                  color: badgeColor,
-                                  border:
-                                    item.lead_status_name === "Not Interested"
+                                      : "#f8fafc",
+                                color:
+                                  scoreDiff > 0
+                                    ? "#15803d"
+                                    : scoreDiff < 0
+                                      ? "#dc2626"
+                                      : "#475569",
+                                border:
+                                  scoreDiff > 0
+                                    ? "1px solid #bbf7d0"
+                                    : scoreDiff < 0
                                       ? "1px solid #fecaca"
-                                      : `1px solid ${badgeColor}45`,
-                                  padding: "4px 10px",
-                                  borderRadius: "20px",
-                                  fontSize: "11px",
-                                  fontWeight: 600,
-                                }}
-                              >
-                                {tempVisual?.icon}
-                                <span>
-                                  {item.lead_status_name === "Dormant" ||
-                                  item.lead_status_id == 4
-                                    ? "Junk"
-                                    : item.lead_status_name}
-                                </span>
-                              </div>
-                            );
-                          })()}
+                                      : "1px solid #e2e8f0",
+                              }}
+                            >
+                              {scoreDiff > 0 && <FiArrowUp size={12} />}
+                              {scoreDiff < 0 && <FiArrowDown size={12} />}
+                              <span>LS {currentScore}</span>
+                            </span>
+                          )}
+                          {item.lead_status_name &&
+                            (() => {
+                              const tempVisual = getLeadTempVisual(
+                                item.lead_status_id || item.lead_status_name,
+                              );
+                              const badgeColor = tempVisual?.color || baseColor;
+                              return (
+                                <div
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "5px",
+                                    background:
+                                      item.lead_status_name === "Not Interested"
+                                        ? "#fef2f2"
+                                        : `${badgeColor}18`,
+                                    color: badgeColor,
+                                    border:
+                                      item.lead_status_name === "Not Interested"
+                                        ? "1px solid #fecaca"
+                                        : `1px solid ${badgeColor}45`,
+                                    padding: "4px 10px",
+                                    borderRadius: "20px",
+                                    fontSize: "11px",
+                                    fontWeight: 600,
+                                  }}
+                                >
+                                  {tempVisual?.icon}
+                                  <span>
+                                    {item.lead_status_name === "Dormant" ||
+                                    item.lead_status_id == 4
+                                      ? "Junk"
+                                      : item.lead_status_name}
+                                  </span>
+                                </div>
+                              );
+                            })()}
+                        </div>
                       </div>
 
                       <div
@@ -708,23 +771,6 @@ export default function FollowUpDrawerForm({
                           >
                             {item.contact_mode_name || "-"}
                           </span>
-                        </div>
-
-                        <div
-                          style={{
-                            display: "flex",
-                            gap: "6px",
-                            alignItems: "center",
-                          }}
-                        >
-                          <span className="viewlead_followup_history_sublabel">
-                            Interest Rate:
-                          </span>
-                          <Rate
-                            disabled
-                            value={item.interest_rate || 0}
-                            style={{ fontSize: "12px", color: "#f59e0b" }}
-                          />
                         </div>
 
                         {item.next_follow_up_date &&
@@ -1399,46 +1445,22 @@ export default function FollowUpDrawerForm({
           </Row>
         </div>
 
-        {/* 5. Interest Rating & Add to today's follow-up */}
-        <Row gutter={12} align="middle" style={{ marginBottom: "14px" }}>
-          <Col span={12}>
-            <p
-              style={{
-                fontWeight: "500",
-                fontSize: "12px",
-                color: "#475569",
-              }}
-            >
-              Interest Rating
-            </p>
-            <Rate
-              style={{ fontSize: "18px", marginTop: "4px" }}
-              value={interestRate}
-              onChange={setInterestRate}
-              disabled={contactMode == 6 || followupType == 2}
-            />
-          </Col>
-        </Row>
-
-        {/* <div style={{ marginBottom: "16px" }}>
-          <Checkbox
-            checked={addTodayFollowup}
-            onChange={(e) => setAddTodayFollowup(e.target.checked)}
+        <div
+          style={{ marginBottom: "12px", position: "relative" }}
+          onFocusCapture={() => setRemarksFocused(true)}
+          onBlurCapture={() => setRemarksFocused(false)}
+        >
+          <SuggestedRemarksBar
+            value={newComment}
+            visible={remarksFocused}
+            onSelect={(text) => {
+              setNewComment(text);
+              if (validationTrigger) {
+                setNewCommentError(addressValidator(text));
+              }
+            }}
             disabled={contactMode == 6}
-          >
-            <span
-              style={{
-                fontSize: "13px",
-                color: "#475569",
-                fontWeight: 500,
-              }}
-            >
-              Add to today's follow-up list
-            </span>
-          </Checkbox>
-        </div> */}
-
-        <div style={{ marginBottom: "12px" }}>
+          />
           <CommonTextArea
             label={"Remarks"}
             placeholder="Enter remarks..."

@@ -93,6 +93,7 @@ import { useDispatch, useSelector } from "react-redux";
 import moment from "moment";
 import { CommonMessage } from "../Common/CommonMessage";
 import CommonSpinner from "../Common/CommonSpinner";
+import { SuggestedRemarksBar } from "./leadTypeVisuals";
 import { storeAreaList, storeCourseList } from "../Redux/Slice";
 import EllipsisTooltip from "../Common/EllipsisTooltip";
 import CommonDatePicker from "../Common/CommonDatePicker";
@@ -293,6 +294,7 @@ const AddNewLead = forwardRef(
     const [interestRate, setInterestRate] = useState(5);
     const [comments, setComments] = useState("");
     const [commentsError, setCommentsError] = useState("");
+    const [remarksFocused, setRemarksFocused] = useState(false);
     const [validationTrigger, setValidationTrigger] = useState(false);
 
     //add course usestates
@@ -2082,27 +2084,27 @@ const AddNewLead = forwardRef(
     const SectionHeader = ({ title }) => {
       const parts = title.split(". ");
       const number = parts[0];
-      const text = parts.slice(1).join(". ");
+      const rawText = parts.slice(1).join(". ");
+      const isMandatory = rawText.includes("(Mandatory)");
+      const cleanText = rawText.replace(/\s*\(Mandatory\)\s*/i, "").trim();
 
       return (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "10px",
-            marginBottom: "20px",
-          }}
-        >
-          <div className="addnewlead_card_heading_circleicon">{number}</div>
-          <span
-            className={
-              text.includes("Basic Information")
-                ? "addnewlead_basicinfo_card_headings"
-                : "addnewlead_card_headings"
-            }
-          >
-            {text || number}
-          </span>
+        <div className="addnewlead_section_header">
+          <div className="addnewlead_section_header_left">
+            <div className="addnewlead_card_heading_circleicon">{number}</div>
+            <span
+              className={
+                cleanText.includes("Basic Information")
+                  ? "addnewlead_basicinfo_card_headings"
+                  : "addnewlead_card_headings"
+              }
+            >
+              {cleanText || number}
+            </span>
+          </div>
+          {isMandatory && (
+            <span className="addnewlead_mandatory_pill">Mandatory</span>
+          )}
         </div>
       );
     };
@@ -3964,8 +3966,20 @@ const AddNewLead = forwardRef(
                     flex: 1,
                     display: "flex",
                     flexDirection: "column",
+                    position: "relative",
                   }}
+                  onFocusCapture={() => setRemarksFocused(true)}
+                  onBlurCapture={() => setRemarksFocused(false)}
                 >
+                  <SuggestedRemarksBar
+                    value={comments}
+                    visible={remarksFocused}
+                    onSelect={(text) => {
+                      setComments(text);
+                      setCommentsError(addressValidator(text));
+                    }}
+                    disabled={contactMode == 6}
+                  />
                   <CommonTextArea
                     label={""}
                     textAreaStyle={{

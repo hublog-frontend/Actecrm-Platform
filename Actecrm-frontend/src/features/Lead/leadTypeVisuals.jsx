@@ -547,3 +547,54 @@ export const FloatingScoreOverlay = ({ items = [] }) => {
     document.body,
   );
 };
+
+export const SUGGESTED_REMARKS = [
+  "Shared course details & syllabus on WhatsApp",
+  "Requested callback later today",
+  "Interested in weekend batch, will confirm",
+  "Asked for fee structure & EMI options",
+  "Demo class scheduled, awaiting confirmation",
+];
+
+export const SuggestedRemarksBar = ({
+  value = "",
+  visible = false,
+  onSelect,
+  disabled = false,
+}) => {
+  const isEmpty = String(value || "").trim() === "";
+  const isOpen = Boolean(visible && isEmpty && !disabled);
+
+  return (
+    <div
+      className={`lead_suggested_remarks_wrap ${isOpen ? "is-open" : ""}`}
+      aria-hidden={!isOpen}
+    >
+      <div className="lead_suggested_remarks_header">
+        <span className="lead_suggested_remarks_title">
+          <span className="lead_suggested_remarks_icon">
+            <FiMessageSquare size={11} color="#4f46e5" />
+          </span>
+          <span>Quick Suggestions</span>
+        </span>
+        <span className="lead_suggested_remarks_hint">Click to fill</span>
+      </div>
+      <div className="lead_suggested_remarks_chips">
+        {SUGGESTED_REMARKS.map((item, idx) => (
+          <button
+            key={item}
+            type="button"
+            tabIndex={isOpen ? 0 : -1}
+            style={{ "--chip-idx": idx }}
+            onMouseDown={(e) => e.preventDefault()}
+            className="lead_suggested_remark_chip"
+            onClick={() => onSelect?.(item)}
+          >
+            <span className="lead_suggested_remark_plus">+</span>
+            <span>{item}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};

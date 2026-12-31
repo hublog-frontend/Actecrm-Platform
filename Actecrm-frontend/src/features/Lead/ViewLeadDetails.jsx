@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Row, Col, Typography, Spin, Rate, Empty, Tooltip } from "antd";
+import { Row, Col, Typography, Spin, Empty, Tooltip } from "antd";
 import { Country, State } from "country-state-city";
 import moment from "moment";
 import { FaRegUser, FaRegEye } from "react-icons/fa";
@@ -12,6 +12,8 @@ import {
   MdSearch,
 } from "react-icons/md";
 import {
+  FiArrowDown,
+  FiArrowUp,
   FiBookOpen,
   FiCalendar,
   FiClock,
@@ -641,9 +643,23 @@ export default function ViewLeadDetails({ leadData: initialData }) {
               .sort(
                 (a, b) =>
                   new Date(b.updated_date || b.created_date) -
-                  new Date(a.updated_date || a.created_date),
+                    new Date(a.updated_date || a.created_date) ||
+                  (b.id || 0) - (a.id || 0),
               )
-              .map((item, index) => {
+              .map((item, index, sortedArr) => {
+                const prevItem = sortedArr[index + 1];
+                const hasScore =
+                  item.lead_score !== null && item.lead_score !== undefined;
+                const currentScore = hasScore ? Number(item.lead_score) : null;
+                const prevScore =
+                  prevItem?.lead_score !== null &&
+                  prevItem?.lead_score !== undefined
+                    ? Number(prevItem.lead_score)
+                    : null;
+                const scoreDiff =
+                  currentScore !== null && prevScore !== null
+                    ? currentScore - prevScore
+                    : 0;
                 const statusColors = {
                   "Sales Ready": "#dc2626",
                   "Highly Interested": "#f97316",
@@ -741,43 +757,88 @@ export default function ViewLeadDetails({ leadData: initialData }) {
                           </div>
                         </div>
 
-                        {item.lead_status_name &&
-                          (() => {
-                            const tempVisual = getLeadTempVisual(
-                              item.lead_status_id || item.lead_status_name,
-                            );
-                            const badgeColor = tempVisual?.color || baseColor;
-                            return (
-                              <div
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: "5px",
-                                  background:
-                                    item.lead_status_name === "Not Interested"
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "6px",
+                            flexWrap: "wrap",
+                            justifyContent: "flex-end",
+                          }}
+                        >
+                          {hasScore && (
+                            <span
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "3px",
+                                padding: "3px 9px",
+                                borderRadius: "20px",
+                                fontSize: "11px",
+                                fontWeight: 700,
+                                background:
+                                  scoreDiff > 0
+                                    ? "#ecfdf5"
+                                    : scoreDiff < 0
                                       ? "#fef2f2"
-                                      : `${badgeColor}18`,
-                                  color: badgeColor,
-                                  border:
-                                    item.lead_status_name === "Not Interested"
+                                      : "#f8fafc",
+                                color:
+                                  scoreDiff > 0
+                                    ? "#15803d"
+                                    : scoreDiff < 0
+                                      ? "#dc2626"
+                                      : "#475569",
+                                border:
+                                  scoreDiff > 0
+                                    ? "1px solid #bbf7d0"
+                                    : scoreDiff < 0
                                       ? "1px solid #fecaca"
-                                      : `1px solid ${badgeColor}45`,
-                                  padding: "4px 10px",
-                                  borderRadius: "20px",
-                                  fontSize: "11px",
-                                  fontWeight: 600,
-                                }}
-                              >
-                                {tempVisual?.icon}
-                                <span>
-                                  {item.lead_status_name === "Dormant" ||
-                                  item.lead_status_id == 4
-                                    ? "Junk"
-                                    : item.lead_status_name}
-                                </span>
-                              </div>
-                            );
-                          })()}
+                                      : "1px solid #e2e8f0",
+                              }}
+                            >
+                              {scoreDiff > 0 && <FiArrowUp size={12} />}
+                              {scoreDiff < 0 && <FiArrowDown size={12} />}
+                              <span>LS {currentScore}</span>
+                            </span>
+                          )}
+                          {item.lead_status_name &&
+                            (() => {
+                              const tempVisual = getLeadTempVisual(
+                                item.lead_status_id || item.lead_status_name,
+                              );
+                              const badgeColor = tempVisual?.color || baseColor;
+                              return (
+                                <div
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "5px",
+                                    background:
+                                      item.lead_status_name === "Not Interested"
+                                        ? "#fef2f2"
+                                        : `${badgeColor}18`,
+                                    color: badgeColor,
+                                    border:
+                                      item.lead_status_name === "Not Interested"
+                                        ? "1px solid #fecaca"
+                                        : `1px solid ${badgeColor}45`,
+                                    padding: "4px 10px",
+                                    borderRadius: "20px",
+                                    fontSize: "11px",
+                                    fontWeight: 600,
+                                  }}
+                                >
+                                  {tempVisual?.icon}
+                                  <span>
+                                    {item.lead_status_name === "Dormant" ||
+                                    item.lead_status_id == 4
+                                      ? "Junk"
+                                      : item.lead_status_name}
+                                  </span>
+                                </div>
+                              );
+                            })()}
+                        </div>
                       </div>
 
                       <div
@@ -846,27 +907,6 @@ export default function ViewLeadDetails({ leadData: initialData }) {
                           >
                             {item.contact_mode_name || "-"}
                           </span>
-                        </div>
-
-                        <div
-                          style={{
-                            display: "flex",
-                            gap: "6px",
-                            alignItems: "center",
-                          }}
-                        >
-                          <span className="viewlead_followup_history_sublabel">
-                            Interest Rate:
-                          </span>
-
-                          <Rate
-                            disabled
-                            value={item.interest_rate || 0}
-                            style={{
-                              fontSize: "12px",
-                              color: "#f59e0b",
-                            }}
-                          />
                         </div>
 
                         {item.next_follow_up_date &&
