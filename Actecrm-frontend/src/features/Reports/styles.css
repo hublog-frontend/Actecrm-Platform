@@ -261,63 +261,67 @@
 
 /* transaction report styles */
 .transactionreport_new_type {
-  background-color: #3c91111e;
+  background-color: #3c911116;
   color: #3c9111;
-  display: flex;
+  display: inline-flex;
   justify-content: center;
   align-items: center;
-  padding: 9px 12px !important;
+  padding: 4px 10px !important;
   width: max-content !important;
   font-weight: 600;
   font-size: 11px;
-  border-radius: 4px;
-  border: none;
-  height: 0px !important;
+  line-height: 1;
+  border-radius: 999px !important;
+  border: 1px solid #3c911138 !important;
+  height: auto !important;
   text-transform: uppercase;
 }
 .transactionreport_lmj_type {
-  background-color: #1e8fff1c;
+  background-color: #1e90ff16;
   color: #1e90ff;
-  display: flex;
+  display: inline-flex;
   justify-content: center;
   align-items: center;
-  padding: 9px 12px !important;
+  padding: 4px 10px !important;
   width: max-content !important;
   font-weight: 600;
   font-size: 11px;
-  border-radius: 4px;
-  border: none;
-  height: 0px !important;
+  line-height: 1;
+  border-radius: 999px !important;
+  border: 1px solid #1e90ff38 !important;
+  height: auto !important;
   text-transform: uppercase;
 }
 .transactionreport_cmj_type {
-  background-color: #ffa6021f;
-  color: #ffa502;
-  display: flex;
+  background-color: #ffa50216;
+  color: #ea580c;
+  display: inline-flex;
   justify-content: center;
   align-items: center;
-  padding: 9px 12px !important;
+  padding: 4px 10px !important;
   width: max-content !important;
   font-weight: 600;
   font-size: 11px;
-  border-radius: 4px;
-  border: none;
-  height: 0px !important;
+  line-height: 1;
+  border-radius: 999px !important;
+  border: 1px solid #ffa50238 !important;
+  height: auto !important;
   text-transform: uppercase;
 }
 .transactionreport_pmj_type {
-  background-color: #d32f2f1c;
+  background-color: #d32f2f16;
   color: #d32f2f;
-  display: flex;
+  display: inline-flex;
   justify-content: center;
   align-items: center;
-  padding: 9px 12px !important;
+  padding: 4px 10px !important;
   width: max-content !important;
   font-weight: 600;
   font-size: 11px;
-  border-radius: 4px;
-  border: none;
-  height: 0px !important;
+  line-height: 1;
+  border-radius: 999px !important;
+  border: 1px solid #d32f2f38 !important;
+  height: auto !important;
   text-transform: uppercase;
 }
 .total-row-bg td {

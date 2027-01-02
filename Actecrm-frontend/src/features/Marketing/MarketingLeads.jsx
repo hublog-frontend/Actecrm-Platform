@@ -26,6 +26,7 @@ import CommonMuiCustomDatePicker from "../Common/CommonMuiCustomDatePicker";
 import { CommonMessage } from "../Common/CommonMessage";
 import OverflowTooltip from "../Common/OverflowTooltip";
 import EllipsisTooltip from "../Common/EllipsisTooltip";
+import { getLeadTempVisual } from "../Lead/leadTypeVisuals";
 import moment from "moment";
 
 export default function MarketingLeads({ courseOptions }) {
@@ -198,19 +199,11 @@ export default function MarketingLeads({ courseOptions }) {
       sorter: (a, b) =>
         (a.lead_status || "").localeCompare(b.lead_status || ""),
       sortDirections: ["ascend", "descend"],
-      render: (text) => {
-        const statusClass =
-          text === "Super Hot"
-            ? "super_hot_priority"
-            : text === "Hot"
-              ? "hot_priority"
-              : text === "Medium"
-                ? "medium_priority"
-                : text === "Cold"
-                  ? "cold_priority"
-                  : text === "Junk" || text === "Dormant"
-                    ? "junk_priority"
-                    : "others";
+      render: (text, record) => {
+        const tempVisual = text
+          ? getLeadTempVisual(record?.lead_status_id || text)
+          : null;
+        const tagColor = tempVisual?.color || "#475569";
 
         return (
           <>
@@ -223,9 +216,19 @@ export default function MarketingLeads({ courseOptions }) {
                 }}
               >
                 <div
-                  className={`leadfollwup_table_status_container ${statusClass}`}
+                  className="leadfollwup_table_status_container"
+                  style={{
+                    background: tempVisual?.color
+                      ? `${tagColor}16`
+                      : "#f1f5f9",
+                    color: tagColor,
+                    border: tempVisual?.color
+                      ? `1px solid ${tagColor}38`
+                      : "1px solid #e2e8f0",
+                  }}
                 >
-                  <p>{text}</p>
+                  {tempVisual?.icon}
+                  <span>{text === "Dormant" ? "Junk" : text}</span>
                 </div>
               </div>
             ) : (

@@ -750,53 +750,10 @@ export default function LeadFollowups() {
         align: "center",
         isChecked: true,
         render: (text, record) => {
-          const tempConfig = {
-            "Super Hot": {
-              color: "#be123c",
-              bg: "#ffe4e6",
-              icon: <HiOutlineFire size={13} />,
-            },
-            Hot: {
-              color: "#c2410c",
-              bg: "#ffedd5",
-              icon: <HiOutlineFire size={13} />,
-            },
-            Warm: {
-              color: "#a16207",
-              bg: "#fef3c7",
-              icon: <FiSun size={13} />,
-            },
-            Cold: {
-              color: "#1d4ed8",
-              bg: "#dbeafe",
-              icon: <FaRegSnowflake size={12} />,
-            },
-            "Only Enquiry": {
-              color: "#0284c7",
-              bg: "#e0f2fe",
-              icon: <FiHelpCircle size={13} />,
-            },
-            "Not Interested": {
-              color: "#991b1b",
-              bg: "#991b1b13",
-              icon: <FiMinusCircle size={12} />,
-            },
-            Dormant: {
-              color: "#dc2626",
-              bg: "#fef2f2",
-              icon: <FiTrash2 size={12} />,
-            },
-            Junk: {
-              color: "#dc2626",
-              bg: "#fef2f2",
-              icon: <FiTrash2 size={12} />,
-            },
-          };
-          const theme = tempConfig[text] || {
-            color: "#475569",
-            bg: "#f1f5f9",
-            icon: null,
-          };
+          const tempVisual = text
+            ? getLeadTempVisual(record?.lead_status_id || text)
+            : null;
+          const tagColor = tempVisual?.color || "#475569";
           const hasScore =
             record?.lead_score !== null &&
             record?.lead_score !== undefined &&
@@ -810,14 +767,16 @@ export default function LeadFollowups() {
                   <div
                     className="leadfollwup_table_status_container"
                     style={{
-                      background: theme.bg,
-                      color: theme.color,
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "5px",
+                      background: tempVisual?.color
+                        ? `${tagColor}16`
+                        : "#f1f5f9",
+                      color: tagColor,
+                      border: tempVisual?.color
+                        ? `1px solid ${tagColor}38`
+                        : "1px solid #e2e8f0",
                     }}
                   >
-                    {theme.icon}
+                    {tempVisual?.icon}
                     <span>{text === "Dormant" ? "Junk" : text}</span>
                   </div>
                 ) : (

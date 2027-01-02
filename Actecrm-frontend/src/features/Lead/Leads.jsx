@@ -105,7 +105,7 @@ import CommonInputField from "../Common/CommonInputField";
 import OverflowTooltip from "../Common/OverflowTooltip";
 import FollowupCommHistoryPopover from "./FollowupCommHistoryPopover";
 import CandidateNumberWithWhatsApp from "../Common/CandidateNumberWithWhatsApp";
-import { LEAD_TEMP_OPTIONS } from "./leadTypeVisuals";
+import { LEAD_TEMP_OPTIONS, getLeadTempVisual } from "./leadTypeVisuals";
 
 export default function Leads({
   refreshLeadFollowUp,
@@ -470,11 +470,15 @@ export default function Leads({
   };
 
   const renderLeadTempCell = (text, record) => {
-    const theme = LEAD_TEMP_CONFIG[text] || {
+    const tempVisual = text
+      ? getLeadTempVisual(record?.lead_status_id || text)
+      : null;
+    const fallbackTheme = LEAD_TEMP_CONFIG[text] || {
       color: "#475569",
-      bg: "#f1f5f9",
       icon: null,
     };
+    const tagColor = tempVisual?.color || fallbackTheme.color;
+    const tagIcon = tempVisual?.icon || fallbackTheme.icon;
     const hasScore =
       record?.lead_score !== null &&
       record?.lead_score !== undefined &&
@@ -490,14 +494,14 @@ export default function Leads({
               <div
                 className="leadfollwup_table_status_container"
                 style={{
-                  background: theme.bg,
-                  color: theme.color,
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "5px",
+                  background: tagColor ? `${tagColor}16` : "#f1f5f9",
+                  color: tagColor || "#475569",
+                  border: tagColor
+                    ? `1px solid ${tagColor}38`
+                    : "1px solid #e2e8f0",
                 }}
               >
-                {theme.icon}
+                {tagIcon}
                 <span>{text === "Dormant" ? "Junk" : text}</span>
               </div>
               {(text === "Dormant" || text === "Not Interested") &&
@@ -818,8 +822,9 @@ export default function Leads({
                     <div
                       className="leadfollwup_table_status_container"
                       style={{
-                        background: `${baseColor}1A`,
+                        background: `${baseColor}16`,
                         color: baseColor,
+                        border: `1px solid ${baseColor}38`,
                       }}
                     >
                       {text}
