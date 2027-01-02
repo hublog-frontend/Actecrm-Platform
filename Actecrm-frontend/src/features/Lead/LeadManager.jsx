@@ -13,8 +13,10 @@ import {
   getRegions,
   getTechnologies,
   getLeadStatus,
+  assignDirectLead,
   assignLiveLead,
   getAllBranches,
+  getDirectLeads,
   getUsers,
 } from "../ApiService/action";
 import { useDispatch, useSelector } from "react-redux";
@@ -54,20 +56,30 @@ export default function LeadManager() {
   const [pickedFromLiveLeads, setPickedFromLiveLeads] = useState(false);
   const [allUsersList, setAllUsersList] = useState([]);
 
-  const releaseLead = async (lead_id) => {
+  const releaseLead = async (leadItem) => {
+    const leadId = typeof leadItem === "object" ? leadItem?.id : leadItem;
+    const isDirectLead =
+      typeof leadItem === "object" && Boolean(leadItem?.is_direct_lead);
+    if (!leadId) return;
+
     const getLoginUserDetails = localStorage.getItem("loginUserDetails");
-    const convertAsJson = JSON.parse(getLoginUserDetails);
+    const convertAsJson = JSON.parse(getLoginUserDetails || "{}");
     const payload = {
       user_id: convertAsJson?.user_id,
-      lead_id: lead_id,
+      lead_id: leadId,
       is_assigned: false,
       is_converted: false,
     };
     try {
-      await assignLiveLead(payload);
-      window.dispatchEvent(new Event("refreshLiveLeads"));
+      if (isDirectLead) {
+        await assignDirectLead(payload);
+        window.dispatchEvent(new Event("refreshDirectLeads"));
+      } else {
+        await assignLiveLead(payload);
+        window.dispatchEvent(new Event("refreshLiveLeads"));
+      }
     } catch (error) {
-      console.log("assign live lead error", error);
+      console.log("release lead error", error);
     }
   };
 
@@ -81,7 +93,7 @@ export default function LeadManager() {
     if (activePage !== "add_lead") {
       if (pickLeadItem) {
         if (!pickLeadItem.is_assign_lead) {
-          releaseLead(pickLeadItem.id);
+          releaseLead(pickLeadItem);
         }
         setPickLeadItem(null);
       }
@@ -93,9 +105,49 @@ export default function LeadManager() {
   }, [activePage, pickLeadItem, editLeadItem]);
 
   useEffect(() => {
+    const handleTabCloseRelease = () => {
+      const activePicked = pickLeadItemRef.current;
+      if (!activePicked || activePicked.is_assign_lead) return;
+
+      const token = localStorage.getItem("AccessToken");
+      const loginDetails = JSON.parse(
+        localStorage.getItem("loginUserDetails") || "{}",
+      );
+      if (!loginDetails?.user_id || !activePicked?.id) return;
+
+      const baseUrl = import.meta.env.VITE_API_URL || "";
+      const endpoint = activePicked.is_direct_lead
+        ? `${baseUrl}/api/assignDirectLead`
+        : `${baseUrl}/api/assignLiveLead`;
+
+      try {
+        fetch(endpoint, {
+          method: "PUT",
+          keepalive: true,
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            user_id: loginDetails.user_id,
+            lead_id: activePicked.id,
+            is_assigned: false,
+            is_converted: false,
+          }),
+        });
+      } catch (e) {
+        // Ignore unload errors; backend 5-min expiry also releases stale picks
+      }
+    };
+
+    window.addEventListener("pagehide", handleTabCloseRelease);
+    window.addEventListener("beforeunload", handleTabCloseRelease);
+
     return () => {
+      window.removeEventListener("pagehide", handleTabCloseRelease);
+      window.removeEventListener("beforeunload", handleTabCloseRelease);
       if (pickLeadItemRef.current && !pickLeadItemRef.current.is_assign_lead) {
-        releaseLead(pickLeadItemRef.current.id);
+        releaseLead(pickLeadItemRef.current);
       }
     };
   }, []);
@@ -110,9 +162,11 @@ export default function LeadManager() {
     open_leads: 0,
   });
   const [liveLeadCount, setLiveLeadCount] = useState(0);
+  const [directLeadCount, setDirectLeadCount] = useState(0);
   const [assignLeadCount, setAssignLeadCount] = useState(0);
   const [assignedPendingCount, setAssignedPendingCount] = useState(0);
   const [leadCountLoading, setLeadCountLoading] = useState(true);
+  const leadFilterValues = useSelector((state) => state.leadfiltervalues);
 
   const [leadTypeOptions, setLeadTypeOptions] = useState([]);
   const [allBranchesData, setAllBranchesData] = useState([]);
@@ -120,6 +174,30 @@ export default function LeadManager() {
   //quality tab section
   const [refreshToggle, setRefreshToggle] = useState(false);
   const [isReduxReset, setIsReduxReset] = useState(false);
+
+  useEffect(() => {
+    if (!isReduxReset) return;
+    const fetchDirectCount = async () => {
+      try {
+        const res = await getDirectLeads({
+          start_date: leadFilterValues?.start_date || "",
+          end_date: leadFilterValues?.end_date || "",
+          page: 1,
+          limit: 1,
+        });
+        setDirectLeadCount(res?.data?.data?.pagination?.total || 0);
+      } catch (err) {
+        console.error("Failed to fetch direct lead count:", err);
+      }
+    };
+    fetchDirectCount();
+  }, [
+    isReduxReset,
+    leadFilterValues?.start_date,
+    leadFilterValues?.end_date,
+    refreshToggle,
+    triggerApi,
+  ]);
   //permissions
   const permissions = useSelector((state) => state.userpermissions);
 
@@ -131,6 +209,7 @@ export default function LeadManager() {
     junk: false,
     assign_leads: true,
     add_lead: true,
+    direct: false,
   });
 
   // For forcing remount
@@ -678,7 +757,9 @@ export default function LeadManager() {
             }
             onClick={() => handleTabClick("direct")}
           >
-            <p style={{ margin: 0 }}>Direct</p>
+            <p
+              style={{ margin: 0 }}
+            >{`Direct Leads (${directLeadCount || 0})`}</p>
           </div>
           {/* <div
             className={
@@ -758,11 +839,22 @@ export default function LeadManager() {
         </div>
       )}
 
-      {activePage === "direct" && (
-        <DirectLeads
-          key={tabKeys.direct || 0}
-          refreshToggle={refreshToggle}
-        />
+      {loadedTabs.direct && (
+        <div
+          style={{
+            display: activePage === "direct" ? "block" : "none",
+          }}
+        >
+          <DirectLeads
+            key={tabKeys.direct || 0}
+            refreshToggle={refreshToggle}
+            setDirectLeadCount={setDirectLeadCount}
+            onPickLead={(itemData) => {
+              setPickLeadItem(itemData);
+              handleTabClick("add_lead");
+            }}
+          />
+        </div>
       )}
 
       {loadedTabs.assign_leads && (
@@ -804,13 +896,18 @@ export default function LeadManager() {
             updateLeadItem={editLeadItem}
             isReAssign={isReAssignLead}
             allUsersList={allUsersList}
-            callgetLeadsApi={(dontSwitchTab, isCancel, isReAssign) => {
+            callgetLeadsApi={async (dontSwitchTab, isCancel, isReAssign) => {
               console.log(
                 "callgetLeadsApi",
                 dontSwitchTab,
                 isCancel,
                 isReAssign,
               );
+              if (isCancel && pickLeadItem && !pickLeadItem.is_assign_lead) {
+                const releasingItem = pickLeadItem;
+                setPickLeadItem(null);
+                await releaseLead(releasingItem);
+              }
               if (isCancel && pickedFromLiveLeads) {
                 setPickLeadItem(null);
                 setPickedFromLiveLeads(false);
@@ -828,6 +925,7 @@ export default function LeadManager() {
               }
               if (!isCancel) {
                 refreshLeads();
+                window.dispatchEvent(new Event("refreshDirectLeads"));
               }
               if (isReAssign) {
                 refreshAssignLeads();

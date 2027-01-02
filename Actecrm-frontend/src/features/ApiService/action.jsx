@@ -946,6 +946,33 @@ export const getDirectLeads = async (payload) => {
   }
 };
 
+export const assignDirectLead = async (payload) => {
+  try {
+    const response = await api.put("/api/assignDirectLead", payload);
+    return response;
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const updateDirectLeadActivity = async (payload) => {
+  try {
+    const response = await api.put("/api/updateDirectLeadActivity", payload);
+    return response;
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const updateDirectLeadCounselling = async (payload) => {
+  try {
+    const response = await api.put("/api/updateDirectLeadCounselling", payload);
+    return response;
+  } catch (error) {
+    throw error;
+  }
+};
+
 export const assignLiveLead = async (payload) => {
   try {
     const response = await api.put("/api/assignLiveLead", payload);

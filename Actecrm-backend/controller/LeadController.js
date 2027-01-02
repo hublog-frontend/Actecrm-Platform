@@ -143,6 +143,7 @@ const insertLead = async (request, response) => {
     is_shared,
     preferred_branch_id,
     counsel_type,
+    direct_lead_id,
   } = request.body;
   try {
     const result = await LeadModel.insertLead(
@@ -194,6 +195,7 @@ const insertLead = async (request, response) => {
       is_shared,
       preferred_branch_id,
       counsel_type,
+      direct_lead_id,
     );
     return response.status(201).send({
       message: "Lead added successfully",

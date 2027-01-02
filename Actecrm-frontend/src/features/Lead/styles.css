@@ -3573,6 +3573,24 @@
   border: 1px solid #bbf7d0;
 }
 
+.directleads_status_tag--clickable {
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.directleads_status_tag--clickable:hover:not(:disabled) {
+  background: #bbf7d0;
+  border-color: #86efac;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 5px rgba(21, 128, 61, 0.16);
+}
+
+.directleads_status_tag--picked {
+  background: #fff7ed;
+  color: #c2410c;
+  border: 1px solid #fed7aa;
+}
+
 /* Suggested Remarks Bar (Floating above Remarks field with appear/disappear animation) */
 .lead_suggested_remarks_wrap {
   position: absolute;

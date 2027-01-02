@@ -223,6 +223,7 @@ const LeadModel = {
     is_shared = false,
     preferred_branch_id = null,
     counsel_type = null,
+    direct_lead_id = null,
   ) => {
     const connection = await pool.getConnection();
     try {
@@ -311,9 +312,10 @@ const LeadModel = {
                             assigned_branch_id,
                             assigned_count,
                             preferred_branch_id,
-                            counsel_type
+                            counsel_type,
+                            direct_lead_id
                         )
-                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`;
+                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`;
       const isSharedLead = Boolean(is_shared) || consigned_id != null;
 
       const values = [
@@ -358,6 +360,7 @@ const LeadModel = {
         isSharedLead ? 1 : 0,
         preferred_branch_id || null,
         counsel_type || null,
+        direct_lead_id || null,
       ];
 
       // Insert into lead master table
@@ -4949,8 +4952,16 @@ const LeadModel = {
         }
       } else if (bucket === "Open Leads") {
         mainNeedsCustomers = true;
-        mainNeedsLeadStatus = true;
-        mainBucketWhere += ` AND ((DATEDIFF(NOW(), COALESCE(l.re_assigned_date, l.created_date)) > 45 AND DATEDIFF(NOW(), l.next_follow_up_date) > 14) OR ls.name IN('Dormant', 'Not Interested')) AND c.id IS NULL AND l.is_self_assigned = 0`;
+        const missedFollowupCond = `(l.next_follow_up_date IS NOT NULL AND DATEDIFF(CURDATE(), DATE(l.next_follow_up_date)) >= 3)`;
+        const expectedJoiningNotTouchedCond = `(l.expected_join_date IS NOT NULL AND DATE(l.expected_join_date) < CURDATE() AND NOT EXISTS (SELECT 1 FROM lead_follow_up_history AS lfh_ej WHERE lfh_ej.lead_id = l.id AND lfh_ej.is_updated = 1 AND DATE(lfh_ej.updated_date) >= DATE(l.expected_join_date)))`;
+
+        if (actionStr === "missed followup") {
+          mainBucketWhere += ` AND ${missedFollowupCond} AND c.id IS NULL AND IFNULL(l.is_self_assigned, 0) = 0`;
+        } else if (actionStr === "expected joining not touched") {
+          mainBucketWhere += ` AND ${expectedJoiningNotTouchedCond} AND c.id IS NULL AND IFNULL(l.is_self_assigned, 0) = 0`;
+        } else {
+          mainBucketWhere += ` AND (${missedFollowupCond} OR ${expectedJoiningNotTouchedCond}) AND c.id IS NULL AND IFNULL(l.is_self_assigned, 0) = 0`;
+        }
       }
 
       if (actionStr) {
@@ -5412,10 +5423,14 @@ const LeadModel = {
         });
         followupSql += `\n${followupWhere.join("")}`;
 
-        // Query 3: Open Leads count (excludes user_ids just like original)
+        // Query 3: Open Leads count + category breakdown (excludes user_ids just like original)
         const openParams = [];
+        const openMissedCond = `(l.next_follow_up_date IS NOT NULL AND DATEDIFF(CURDATE(), DATE(l.next_follow_up_date)) >= 3)`;
+        const openExpectedCond = `(l.expected_join_date IS NOT NULL AND DATE(l.expected_join_date) < CURDATE() AND NOT EXISTS (SELECT 1 FROM lead_follow_up_history AS lfh_ej WHERE lfh_ej.lead_id = l.id AND lfh_ej.is_updated = 1 AND DATE(lfh_ej.updated_date) >= DATE(l.expected_join_date)))`;
         let openSql = `SELECT
-          IFNULL(SUM(CASE WHEN ((DATEDIFF(NOW(), COALESCE(l.re_assigned_date, l.created_date)) > 45 AND DATEDIFF(NOW(), l.next_follow_up_date) > 14) OR ls.name IN('Dormant', 'Not Interested')) AND c.id IS NULL THEN 1 ELSE 0 END), 0) as open_leads
+          IFNULL(SUM(CASE WHEN (${openMissedCond} OR ${openExpectedCond}) AND c.id IS NULL AND IFNULL(l.is_self_assigned, 0) = 0 THEN 1 ELSE 0 END), 0) AS open_leads,
+          IFNULL(SUM(CASE WHEN ${openMissedCond} AND c.id IS NULL AND IFNULL(l.is_self_assigned, 0) = 0 THEN 1 ELSE 0 END), 0) AS open_missed_followup,
+          IFNULL(SUM(CASE WHEN ${openExpectedCond} AND c.id IS NULL AND IFNULL(l.is_self_assigned, 0) = 0 THEN 1 ELSE 0 END), 0) AS open_expected_joining_not_touched
         FROM lead_master AS l
         ${needsBranchJoin ? getBranchJoins(true) : ""}
         ${needsCourseJoin ? getCourseJoin(true) : ""}
@@ -5739,6 +5754,15 @@ const LeadModel = {
           ),
           not_interested_leads: parseInt(
             bucketCountResult[0]?.not_interested_leads || 0,
+          ),
+        },
+        open_lead_actions: {
+          all: parseInt(openLeadsCountResult[0]?.open_leads || 0),
+          missed_followup: parseInt(
+            openLeadsCountResult[0]?.open_missed_followup || 0,
+          ),
+          expected_joining_not_touched: parseInt(
+            openLeadsCountResult[0]?.open_expected_joining_not_touched || 0,
           ),
         },
         pagination: {

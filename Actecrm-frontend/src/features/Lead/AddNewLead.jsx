@@ -70,6 +70,7 @@ import {
   selectValidator,
 } from "../Common/Validation";
 import {
+  assignDirectLead,
   assignLiveLead,
   createArea,
   createLead,
@@ -85,6 +86,7 @@ import {
   getUsersByTheirRole,
   leadEmailAndMobileValidator,
   leadReEntry,
+  updateDirectLeadActivity,
   updateLead,
   updateLiveLeadStatus,
   updateWebsiteLeadActivity,
@@ -636,12 +638,30 @@ const AddNewLead = forwardRef(
         setPreferredMode(isClassroom ? 2 : 1);
         if (isClassroom) {
           fetchClassroomBranches();
+          if (
+            liveLeadItem?.is_direct_lead &&
+            liveLeadItem?.preferred_branch_id
+          ) {
+            setPreferredBranchId(liveLeadItem.preferred_branch_id);
+          }
         }
-        setLeadSource(4);
-        // setLeadSubSource(
-        //   liveLeadItem?.domain_origin?.includes("Google") ? 8 : 3,
-        // );
-        getLeadSubSourceData(4);
+        if (liveLeadItem?.is_direct_lead) {
+          const directSource = leadTypeOptions?.find(
+            (item) =>
+              String(item?.name || "")
+                .trim()
+                .toLowerCase() === "direct",
+          );
+          const directSourceId = directSource?.id || 3;
+          setLeadSource(directSourceId);
+          getLeadSubSourceData(directSourceId);
+        } else {
+          setLeadSource(4);
+          // setLeadSubSource(
+          //   liveLeadItem?.domain_origin?.includes("Google") ? 8 : 3,
+          // );
+          getLeadSubSourceData(4);
+        }
         liveLeadEmailValidator(liveLeadItem.email, liveLeadItem.phone);
       }
     };
@@ -652,13 +672,18 @@ const AddNewLead = forwardRef(
       const updateActivity = async () => {
         const getLoginUserDetails = localStorage.getItem("loginUserDetails");
         const convertAsJson = JSON.parse(getLoginUserDetails);
+        const activityPayload = {
+          user_id: convertAsJson?.user_id || "",
+          lead_id: liveLeadItem.id,
+          last_activity_at: formatToBackendIST(new Date()),
+        };
 
         try {
-          await updateWebsiteLeadActivity({
-            user_id: convertAsJson?.user_id || "",
-            lead_id: liveLeadItem.id,
-            last_activity_at: formatToBackendIST(new Date()),
-          });
+          if (liveLeadItem?.is_direct_lead) {
+            await updateDirectLeadActivity(activityPayload);
+          } else {
+            await updateWebsiteLeadActivity(activityPayload);
+          }
         } catch (error) {
           console.error("Failed to update lead activity:", error);
         }
@@ -1818,6 +1843,7 @@ const AddNewLead = forwardRef(
             ? shareBranchId
             : leadOwnerBranch || defaultBranch || assignedBranchId,
         is_shared: saveType === "ShareConfirm",
+        direct_lead_id: liveLeadItem?.is_direct_lead ? liveLeadItem.id : null,
       };
 
       console.log("add leadd payload", payload);
@@ -1894,11 +1920,11 @@ const AddNewLead = forwardRef(
           if (saveType === "ShareConfirm") {
             setIsOpenShareModal(false);
           }
-          setTimeout(() => {
-            formReset(true, saveType === "ShareConfirm");
+          setTimeout(async () => {
             if (liveLeadItem) {
-              handleAssignLiveLead();
+              await handleAssignLiveLead();
             }
+            formReset(true, saveType === "ShareConfirm");
           }, 300);
         } catch (error) {
           console.log("lead create error", error);
@@ -1923,7 +1949,12 @@ const AddNewLead = forwardRef(
       };
 
       try {
-        await assignLiveLead(payload);
+        if (liveLeadItem?.is_direct_lead) {
+          await assignDirectLead(payload);
+          window.dispatchEvent(new Event("refreshDirectLeads"));
+        } else {
+          await assignLiveLead(payload);
+        }
       } catch (error) {
         console.log("assign live lead error", error);
       } finally {
@@ -2085,7 +2116,6 @@ const AddNewLead = forwardRef(
       const parts = title.split(". ");
       const number = parts[0];
       const rawText = parts.slice(1).join(". ");
-      const isMandatory = rawText.includes("(Mandatory)");
       const cleanText = rawText.replace(/\s*\(Mandatory\)\s*/i, "").trim();
 
       return (
@@ -2102,9 +2132,9 @@ const AddNewLead = forwardRef(
               {cleanText || number}
             </span>
           </div>
-          {isMandatory && (
+          {/* {isMandatory && (
             <span className="addnewlead_mandatory_pill">Mandatory</span>
-          )}
+          )} */}
         </div>
       );
     };
@@ -2180,28 +2210,78 @@ const AddNewLead = forwardRef(
               <span
                 style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b" }}
               >
-                Live Lead Details
+                {liveLeadItem?.is_direct_lead
+                  ? "Direct Lead Details"
+                  : "Live Lead Details"}
               </span>
             </div>
 
             <Row gutter={[16, 8]}>
-              {[
-                { label: "Name", value: liveLeadItem?.name || "-" },
-                { label: "Email", value: liveLeadItem?.email || "-" },
-                { label: "Mobile", value: liveLeadItem?.phone || "-" },
-                { label: "Location", value: liveLeadItem?.location || "-" },
-                { label: "Course", value: liveLeadItem?.course || "-" },
-                { label: "Training", value: liveLeadItem?.training || "-" },
-                {
-                  label: "Enrollment Timeline",
-                  value: liveLeadItem?.enrollment_timeline || "-",
-                },
-                {
-                  label: "Comments",
-                  value: liveLeadItem?.comments || "-",
-                  span: 16,
-                },
-              ].map((item, index) => (
+              {(liveLeadItem?.is_direct_lead
+                ? [
+                    { label: "Name", value: liveLeadItem?.name || "-" },
+                    { label: "Mobile", value: liveLeadItem?.phone || "-" },
+                    { label: "Email", value: liveLeadItem?.email || "-" },
+                    {
+                      label: "Course",
+                      value: liveLeadItem?.course
+                        ? Number(liveLeadItem.with_ai) === 1
+                          ? `${liveLeadItem.course} (With AI)`
+                          : liveLeadItem.course
+                        : "-",
+                    },
+                    { label: "Mode", value: liveLeadItem?.training || "-" },
+                    {
+                      label: "Region",
+                      value: liveLeadItem?.region_name || "-",
+                    },
+                    {
+                      label: "Branch",
+                      value: liveLeadItem?.branch_name || "-",
+                    },
+                    {
+                      label: "Preferred Branch",
+                      value: liveLeadItem?.preferred_branch_name || "-",
+                    },
+                    {
+                      label: "Source",
+                      value: liveLeadItem?.how_do_you_know_acte || "-",
+                    },
+                    {
+                      label: "Batch Type",
+                      value: liveLeadItem?.batch_timing_name || "-",
+                    },
+                    {
+                      label: "Batch Mode",
+                      value: liveLeadItem?.batch_type_name || "-",
+                    },
+                    {
+                      label: "Enquiry Type",
+                      value: liveLeadItem?.enquiry_type || "-",
+                    },
+                    {
+                      label: "Purpose",
+                      value: liveLeadItem?.prupose_of_doing_course || "-",
+                    },
+                  ]
+                : [
+                    { label: "Name", value: liveLeadItem?.name || "-" },
+                    { label: "Email", value: liveLeadItem?.email || "-" },
+                    { label: "Mobile", value: liveLeadItem?.phone || "-" },
+                    { label: "Location", value: liveLeadItem?.location || "-" },
+                    { label: "Course", value: liveLeadItem?.course || "-" },
+                    { label: "Training", value: liveLeadItem?.training || "-" },
+                    {
+                      label: "Enrollment Timeline",
+                      value: liveLeadItem?.enrollment_timeline || "-",
+                    },
+                    {
+                      label: "Comments",
+                      value: liveLeadItem?.comments || "-",
+                      span: 16,
+                    },
+                  ]
+              ).map((item, index) => (
                 <Col xs={24} sm={12} md={item.span || 8} key={index}>
                   <div
                     style={{
@@ -2214,7 +2294,7 @@ const AddNewLead = forwardRef(
                       style={{
                         fontSize: "12px",
                         color: "#64748b",
-                        width: "70px",
+                        width: liveLeadItem?.is_direct_lead ? "105px" : "70px",
                         flexShrink: 0,
                       }}
                     >
@@ -2299,13 +2379,14 @@ const AddNewLead = forwardRef(
                   countrySelectPadding={"6px 0px 8px 8px"}
                   countryFlagSize={20}
                   disabled={
-                    isReAssign
+                    Boolean(liveLeadItem?.is_direct_lead) ||
+                    (isReAssign
                       ? true
                       : permissions.includes("Edit Lead Mobile Number")
                         ? false
                         : updateLeadItem
                           ? true
-                          : false
+                          : false)
                   }
                 />
               </div>
@@ -2334,23 +2415,26 @@ const AddNewLead = forwardRef(
                   countrySelectPadding={"6px 0px 8px 8px"}
                   countryFlagSize={20}
                   disabled={
-                    isReAssign
+                    Boolean(liveLeadItem?.is_direct_lead) ||
+                    (isReAssign
                       ? true
                       : permissions.includes("Edit Lead Mobile Number")
                         ? false
                         : updateLeadItem
                           ? true
-                          : false
+                          : false)
                   }
                   endAdornment={
                     <div
                       onClick={(e) => {
                         e.stopPropagation();
-                        const isDisabled = isReAssign
-                          ? true
-                          : permissions.includes("Edit Lead Mobile Number")
-                            ? false
-                            : Boolean(updateLeadItem);
+                        const isDisabled =
+                          Boolean(liveLeadItem?.is_direct_lead) ||
+                          (isReAssign
+                            ? true
+                            : permissions.includes("Edit Lead Mobile Number")
+                              ? false
+                              : Boolean(updateLeadItem));
                         if (isDisabled) return;
                         const nextChecked = !useMobileForWhatsApp;
                         setUseMobileForWhatsApp(nextChecked);
@@ -2376,6 +2460,7 @@ const AddNewLead = forwardRef(
                         borderTopRightRadius: "4px",
                         borderBottomRightRadius: "4px",
                         cursor:
+                          Boolean(liveLeadItem?.is_direct_lead) ||
                           isReAssign ||
                           (!permissions.includes("Edit Lead Mobile Number") &&
                             updateLeadItem)
@@ -2419,6 +2504,7 @@ const AddNewLead = forwardRef(
                   }
                   onChange={handleEmail}
                   error={emailError}
+                  disabled={Boolean(liveLeadItem?.is_direct_lead)}
                   height={"35px"}
                   labelFontSize={"11.5px"}
                   errorFontSize={"9px"}

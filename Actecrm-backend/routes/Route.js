@@ -97,6 +97,21 @@ router.post(
   verifyToken,
   DirectLeadsController.getDirectLeads,
 );
+router.put(
+  "/assignDirectLead",
+  verifyToken,
+  DirectLeadsController.assignDirectLead,
+);
+router.put(
+  "/updateDirectLeadActivity",
+  verifyToken,
+  DirectLeadsController.updateDirectLeadActivity,
+);
+router.put(
+  "/updateDirectLeadCounselling",
+  verifyToken,
+  DirectLeadsController.updateDirectLeadCounselling,
+);
 router.get("/getAllBranches", LeadController.getAllBranches);
 router.post("/getWebsiteLead", LeadController.getWebsiteLead);
 router.put("/updateJunkValue", verifyToken, LeadController.updateJunkValue);

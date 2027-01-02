@@ -96,7 +96,91 @@ const getDirectLeads = async (request, response) => {
   }
 };
 
+const assignDirectLead = async (request, response) => {
+  const {
+    user_id,
+    lead_id,
+    is_assigned,
+    assigned_at,
+    last_activity_at,
+    is_converted = false,
+  } = request.body || {};
+
+  try {
+    const result = await DirectLeadsModel.assignDirectLead({
+      user_id,
+      lead_id,
+      is_assigned,
+      assigned_at,
+      last_activity_at,
+      is_converted,
+    });
+    return response.status(200).send({
+      message: "Direct lead updated successfully",
+      data: result,
+    });
+  } catch (error) {
+    return response.status(error.statusCode || 500).send({
+      message: error.statusCode
+        ? error.message
+        : "Error while assigning direct lead",
+      details: error.message,
+    });
+  }
+};
+
+const updateDirectLeadActivity = async (request, response) => {
+  const { user_id, lead_id, last_activity_at } = request.body || {};
+
+  try {
+    const result = await DirectLeadsModel.updateDirectLeadActivity({
+      user_id,
+      lead_id,
+      last_activity_at,
+    });
+    return response.status(200).send(result);
+  } catch (error) {
+    return response.status(error.statusCode || 500).send({
+      message: error.statusCode
+        ? error.message
+        : "Failed to update direct lead activity",
+      details: error.message,
+    });
+  }
+};
+
+const updateDirectLeadCounselling = async (request, response) => {
+  const { id, counselling_comments, user_id } = request.body || {};
+  if (!id) {
+    return response.status(400).send({
+      message: "Direct lead id is required",
+    });
+  }
+
+  try {
+    const result = await DirectLeadsModel.updateDirectLeadCounselling({
+      id,
+      counselling_comments,
+      user_id,
+    });
+    return response.status(200).send({
+      message: "Counselling comment updated successfully",
+      data: result,
+    });
+  } catch (error) {
+    return response.status(error.statusCode || 500).send({
+      message: error.statusCode
+        ? error.message
+        : "Error while updating counselling comment",
+      details: error.message,
+    });
+  }
+};
+
 module.exports = {
   insertDirectLead,
   getDirectLeads,
+  assignDirectLead,
+  updateDirectLeadActivity,
+  updateDirectLeadCounselling,
 };

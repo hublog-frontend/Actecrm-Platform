@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   Col,
   Row,
@@ -103,6 +103,7 @@ import ScrollableTabContainer from "../Common/ScrollableTabContainer";
 import MakeAsCustomer from "./MakeAsCustomer";
 import CommonInputField from "../Common/CommonInputField";
 import OverflowTooltip from "../Common/OverflowTooltip";
+import FollowupCommHistoryPopover from "./FollowupCommHistoryPopover";
 import CandidateNumberWithWhatsApp from "../Common/CandidateNumberWithWhatsApp";
 import { LEAD_TEMP_OPTIONS } from "./leadTypeVisuals";
 
@@ -130,6 +131,7 @@ export default function Leads({
   const [validLeadActions, setValidLeadActions] = useState({});
   const [eligibleLeadActions, setEligibleLeadActions] = useState({});
   const [followupLeadActions, setFollowupLeadActions] = useState({});
+  const [openLeadActions, setOpenLeadActions] = useState({});
   const [communicationActions, setCommunicationActions] = useState({});
   const [notCommunicationActions, setNotCommunicationActions] = useState({});
   const [leadTempCounts, setLeadTempCounts] = useState({});
@@ -386,11 +388,11 @@ export default function Leads({
     const isCommunicated = commStatus === 1;
     const isNotCommunicated = commStatus === 2;
 
-    const badgeClass = isCommunicated
-      ? "fu_comm_badge--communicated"
+    const commRowClass = isCommunicated
+      ? "fu_combined_comm_row--communicated"
       : isNotCommunicated
-        ? "fu_comm_badge--not-communicated"
-        : "fu_comm_badge--unknown";
+        ? "fu_combined_comm_row--not-communicated"
+        : "fu_combined_comm_row--unknown";
     const dotColor = isCommunicated
       ? "#16a34a"
       : isNotCommunicated
@@ -402,115 +404,36 @@ export default function Leads({
         ? "Not Communicated"
         : "Unknown";
 
-    const detailRows = [
-      {
-        key: "status",
-        icon: isCommunicated ? (
-          <FiCheckCircle size={12} color="#16a34a" />
-        ) : isNotCommunicated ? (
-          <FiClock size={12} color="#ea580c" />
-        ) : (
-          <FiHelpCircle size={12} color="#64748b" />
-        ),
-        label: "Status",
-        value: statusLabel,
-      },
-      record.contact_mode_name && {
-        key: "mode",
-        icon: <FiPhone size={12} />,
-        label: isNotCommunicated ? "Reason" : "Mode",
-        value: record.contact_mode_name,
-      },
-      isCommunicated &&
-        record.lead_status && {
-          key: "temp",
-          icon: <HiOutlineFire size={12} />,
-          label: "Lead Temp",
-          value: record.lead_status,
-        },
-      isCommunicated &&
-        record.expected_join_date && {
-          key: "joining",
-          icon: <FiCalendar size={12} />,
-          label: "Expected Joining",
-          value: moment(record.expected_join_date).format("DD MMM YYYY"),
-        },
-      record.next_follow_up_date && {
-        key: "next",
-        icon: <FiCalendar size={12} />,
-        label: "Next Follow-Up",
-        value: moment(record.next_follow_up_date).format("DD MMM YYYY"),
-      },
-      record.comments && {
-        key: "remarks",
-        icon: <FiMessageSquare size={12} />,
-        label: "Remarks",
-        value: record.comments,
-      },
-      (record.updated_by_name || record.updated_by) && {
-        key: "by",
-        icon: <FiUser size={12} />,
-        label: "Updated By",
-        value: record.updated_by_name || record.updated_by,
-      },
-      record.updated_date && {
-        key: "at",
-        icon: <FiClock size={12} />,
-        label: "Updated At",
-        value: moment(record.updated_date).format("DD MMM YYYY, hh:mm A"),
-      },
-    ].filter(Boolean);
+    const leadId = record.lead_id || record.id;
+    const followupCount =
+      record?.completed_followup_count ??
+      record?.followup_count ??
+      record?.history?.length ??
+      0;
 
     return (
-      <Popover
-        trigger={["hover", "click"]}
-        placement="left"
-        overlayClassName="fu_details_popover"
-        title={<div className="fu_popover_title">Follow-Up Details</div>}
-        content={
-          <div className="fu_popover_content">
-            {detailRows.map((item) => (
-              <div key={item.key} className="fu_popover_row">
-                <span className="fu_popover_label">
-                  {item.icon}
-                  <span>{item.label}</span>
-                </span>
-                <span
-                  className={`fu_popover_value ${
-                    item.key === "status"
-                      ? isCommunicated
-                        ? "fu_popover_value--communicated"
-                        : isNotCommunicated
-                          ? "fu_popover_value--not-communicated"
-                          : ""
-                      : ""
-                  }`}
-                >
-                  {item.value}
-                </span>
-              </div>
-            ))}
-          </div>
-        }
-      >
-        <span
-          role="button"
-          tabIndex={0}
-          className={`fu_comm_badge ${badgeClass}`}
-        >
-          {isCommunicated ? (
-            <FiPhoneCall size={12} color="#059669" />
-          ) : isNotCommunicated ? (
-            <FiPhoneMissed size={12} color="#ea580c" />
-          ) : (
-            <span
-              className="fu_comm_badge_dot"
-              style={{ backgroundColor: dotColor }}
-            />
-          )}
-          <span>{statusLabel}</span>
-        </span>
-      </Popover>
+      <div className="fu_combined_card">
+        <div className="fu_combined_date_row" style={{ cursor: "default" }}>
+          <span className="fu_combined_date_left">
+            <FiCalendar size={11} color="#4f46e5" />
+            <span>
+              {record.next_follow_up_date
+                ? moment(record.next_follow_up_date).format("DD/MM/YYYY")
+                : "-"}
+            </span>
+          </span>
+          <span className="fu_combined_count_badge">{followupCount}</span>
+        </div>
+
+        <FollowupCommHistoryPopover
+          leadId={leadId}
+          statusLabel={statusLabel}
+          commRowClass={commRowClass}
+          dotColor={dotColor}
+          isCommunicated={isCommunicated}
+          isNotCommunicated={isNotCommunicated}
+        />
+      </div>
     );
   };
 
@@ -636,8 +559,70 @@ export default function Leads({
     );
   };
 
-  const renderCandidateNameCell = (text) => {
-    return <EllipsisTooltip text={text} />;
+  const renderCandidateNameCell = (text, record) => {
+    if (leadBucketNameRef.current !== "Open Leads") {
+      return <EllipsisTooltip text={text} />;
+    }
+
+    const todayStart = moment().startOf("day");
+    const isMissedFollowup =
+      Boolean(record?.next_follow_up_date) &&
+      todayStart.diff(
+        moment(record.next_follow_up_date).startOf("day"),
+        "days",
+      ) >= 3;
+    const isExpectedJoiningNotTouched =
+      Boolean(record?.expected_join_date) &&
+      moment(record.expected_join_date).startOf("day").isBefore(todayStart) &&
+      !(record?.history || []).some(
+        (h) =>
+          h?.updated_date &&
+          !moment(h.updated_date)
+            .startOf("day")
+            .isBefore(moment(record.expected_join_date).startOf("day")),
+      );
+
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+        <EllipsisTooltip text={text} />
+        {(isMissedFollowup || isExpectedJoiningNotTouched) && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>
+            {isMissedFollowup && (
+              <span
+                style={{
+                  fontSize: "9.5px",
+                  fontWeight: 600,
+                  padding: "1px 7px",
+                  borderRadius: "999px",
+                  background: "#fef2f2",
+                  color: "#dc2626",
+                  border: "1px solid #fecaca",
+                  lineHeight: 1.4,
+                }}
+              >
+                Missed Follow-up
+              </span>
+            )}
+            {isExpectedJoiningNotTouched && (
+              <span
+                style={{
+                  fontSize: "9.5px",
+                  fontWeight: 600,
+                  padding: "1px 7px",
+                  borderRadius: "999px",
+                  background: "#fff7ed",
+                  color: "#c2410c",
+                  border: "1px solid #fed7aa",
+                  lineHeight: 1.4,
+                }}
+              >
+                Expected Joining – Not Touched
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    );
   };
 
   const nonChangeColumns = [
@@ -862,11 +847,12 @@ export default function Leads({
           },
         ]),
     {
-      title: "Comm. Status",
+      title: "Next Follow Up",
       key: "communication_status",
       dataIndex: "communication_status",
       fixed: "right",
-      width: 160,
+      width: 170,
+      align: "center",
       render: (_, record) => renderCommStatusCell(record),
     },
     {
@@ -1578,6 +1564,12 @@ export default function Leads({
             .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
             .join(" "),
         }),
+      ...(bucket === "Open Leads" &&
+        ["missed_followup", "expected_joining_not_touched"].includes(
+          currentAction,
+        ) && {
+          lead_action: currentAction,
+        }),
       ...(bucket === "Valid Leads" &&
         ["validated", "need_screening", "junk"].includes(currentAction) && {
           lead_action:
@@ -1659,6 +1651,7 @@ export default function Leads({
       setValidLeadActions(valid_actions);
       setEligibleLeadActions(eligible_actions);
       setFollowupLeadActions(followup_actions);
+      setOpenLeadActions(response?.data?.data?.open_lead_actions || {});
       setCommunicationActions(
         response?.data?.data?.communication_actions || {},
       );
@@ -3490,6 +3483,92 @@ export default function Leads({
                 </button>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {leadBucketName === "Open Leads" && (
+        <div className="leads_stage_card">
+          <div className="leads_stage_tabs_row">
+            <div className="leads_stage_tabs_left">
+              {[
+                {
+                  key: "all",
+                  label: "All",
+                  count: openLeadActions.all || 0,
+                  color: "#0959d9",
+                  icon: null,
+                },
+                {
+                  key: "missed_followup",
+                  label: "Missed Follow-up",
+                  count: openLeadActions.missed_followup || 0,
+                  color: "#dc2626",
+                  icon: <FiClock size={13} />,
+                },
+                {
+                  key: "expected_joining_not_touched",
+                  label: "Expected Joining – Not Touched",
+                  count: openLeadActions.expected_joining_not_touched || 0,
+                  color: "#d97706",
+                  icon: <FiCalendar size={13} />,
+                },
+              ].map((cat) => {
+                const isActive = leadActionFilter === cat.key;
+                return (
+                  <button
+                    key={cat.key}
+                    type="button"
+                    className={`adm_filter_pill ${isActive ? "active" : ""}`}
+                    style={{ "--pill-color": cat.color }}
+                    onClick={() => {
+                      if (leadActionFilter === cat.key) return;
+                      setLeadActionFilter(cat.key);
+                      dispatch(
+                        storeLeadFilterValues({
+                          pageNumber: 1,
+                          pageLimit: pagination.limit,
+                        }),
+                      );
+                      fetchAllLeadsData({
+                        bucket: "Open Leads",
+                        pageNumber: 1,
+                        actionOverride: cat.key,
+                      });
+                    }}
+                  >
+                    {cat.icon}
+                    <span>{`${cat.label} (${cat.count})`}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="adm_summary_right">
+              {leadActionFilter && leadActionFilter !== "all" && (
+                <button
+                  type="button"
+                  className="adm_summary_clear_btn"
+                  onClick={() => {
+                    setLeadActionFilter("all");
+                    dispatch(
+                      storeLeadFilterValues({
+                        pageNumber: 1,
+                        pageLimit: pagination.limit,
+                      }),
+                    );
+                    fetchAllLeadsData({
+                      bucket: "Open Leads",
+                      pageNumber: 1,
+                      actionOverride: "all",
+                    });
+                  }}
+                >
+                  Clear filter
+                </button>
+              )}
+              <span className="adm_summary_hint">Click any pill to filter</span>
+            </div>
           </div>
         </div>
       )}

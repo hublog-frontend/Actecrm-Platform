@@ -297,7 +297,24 @@ const DirectLeadsModel = {
           bs.name AS batch_timing_name,
           dl.enquiry_type,
           dl.prupose_of_doing_course,
-          dl.created_date
+          dl.created_date,
+          dl.assigned_to,
+          au.user_name AS assigned_to_name,
+          dl.assigned_at,
+          dl.last_activity_at,
+          dl.is_converted,
+          dl.counselling_comments,
+          dl.counselling_by,
+          cu.user_name AS counselling_by_name,
+          dl.counselling_at,
+          CASE
+            WHEN dl.assigned_to IS NOT NULL
+              AND dl.last_activity_at IS NOT NULL
+              AND CONVERT_TZ(dl.last_activity_at, '+05:30', '+00:00')
+                  < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 5 MINUTE)
+            THEN 1
+            ELSE 0
+          END AS is_pick_expired
         FROM direct_leads AS dl
         LEFT JOIN class_mode AS cm ON cm.id = dl.mode_of_class
         LEFT JOIN branches AS b ON b.id = dl.branch_id
@@ -305,6 +322,8 @@ const DirectLeadsModel = {
         LEFT JOIN region AS r ON r.id = dl.region_id
         LEFT JOIN batch_track AS bt ON bt.id = dl.batch_type
         LEFT JOIN batches AS bs ON bs.id = dl.batch_timing
+        LEFT JOIN users AS au ON au.user_id = dl.assigned_to
+        LEFT JOIN users AS cu ON cu.user_id = dl.counselling_by
         ${whereSql}
         ORDER BY dl.id DESC
         LIMIT ? OFFSET ?
@@ -364,56 +383,86 @@ const DirectLeadsModel = {
           ),
         ];
 
-        const matchedEmails = new Set();
-        const matchedPhones = new Set();
-        const lookupPromises = [];
+        const matchedLeadEmails = new Set();
+        const matchedLeadPhones = new Set();
+        const customerEmailMap = new Map();
+        const customerPhoneMap = new Map();
+        const leadWhereParts = [];
+        const leadQueryParams = [];
+        const custWhereParts = [];
+        const custQueryParams = [];
 
         if (emails.length > 0) {
           const ph = emails.map(() => "?").join(", ");
-          lookupPromises.push(
-            pool
-              .query(
-                `SELECT DISTINCT email FROM lead_master WHERE email IN (${ph})`,
-                emails,
-              )
-              .then(([res]) => {
-                (res || []).forEach((r) => {
-                  if (r.email) {
-                    matchedEmails.add(String(r.email).trim().toLowerCase());
-                  }
-                });
-              }),
-          );
+          const lowerEmails = emails.map((e) => e.toLowerCase());
+          leadWhereParts.push(`LOWER(TRIM(email)) IN (${ph})`);
+          leadQueryParams.push(...lowerEmails);
+          custWhereParts.push(`LOWER(TRIM(email)) IN (${ph})`);
+          custQueryParams.push(...lowerEmails);
         }
 
         if (phones.length > 0) {
           const ph = phones.map(() => "?").join(", ");
-          lookupPromises.push(
-            pool
-              .query(
-                `SELECT DISTINCT phone FROM lead_master WHERE phone IN (${ph})`,
-                phones,
-              )
-              .then(([res]) => {
-                (res || []).forEach((r) => {
-                  if (r.phone) {
-                    matchedPhones.add(String(r.phone).trim());
-                  }
-                });
-              }),
-          );
+          leadWhereParts.push(`TRIM(phone) IN (${ph})`);
+          leadQueryParams.push(...phones);
+          custWhereParts.push(`TRIM(phone) IN (${ph})`);
+          custQueryParams.push(...phones);
         }
 
-        if (lookupPromises.length > 0) {
-          await Promise.all(lookupPromises);
+        if (leadWhereParts.length > 0) {
+          const [[leadRows], [custRows]] = await Promise.all([
+            pool.query(
+              `SELECT
+                 LOWER(TRIM(email)) AS email_key,
+                 TRIM(phone) AS phone_key
+               FROM lead_master
+               WHERE ${leadWhereParts.join(" OR ")}`,
+              leadQueryParams,
+            ),
+            pool.query(
+              `SELECT
+                 id,
+                 LOWER(TRIM(email)) AS email_key,
+                 TRIM(phone) AS phone_key,
+                 date_of_joining
+               FROM customers
+               WHERE ${custWhereParts.join(" OR ")}
+               ORDER BY id DESC`,
+              custQueryParams,
+            ),
+          ]);
+
+          (leadRows || []).forEach((lr) => {
+            if (lr.email_key) matchedLeadEmails.add(lr.email_key);
+            if (lr.phone_key) matchedLeadPhones.add(lr.phone_key);
+          });
+
+          (custRows || []).forEach((cr) => {
+            if (cr.email_key && !customerEmailMap.has(cr.email_key)) {
+              customerEmailMap.set(cr.email_key, cr);
+            }
+            if (cr.phone_key && !customerPhoneMap.has(cr.phone_key)) {
+              customerPhoneMap.set(cr.phone_key, cr);
+            }
+          });
         }
 
         rows.forEach((r) => {
           const e = r.email ? String(r.email).trim().toLowerCase() : "";
           const p = r.phone ? String(r.phone).trim() : "";
-          const exists =
-            (e && matchedEmails.has(e)) || (p && matchedPhones.has(p));
-          r.is_lead_alreadyExists = exists ? "Yes" : "No";
+          const existsInLeads =
+            (e && matchedLeadEmails.has(e)) || (p && matchedLeadPhones.has(p));
+          const customerMatch =
+            (e && customerEmailMap.get(e)) ||
+            (p && customerPhoneMap.get(p)) ||
+            null;
+          const isConvertedFromDirect = Number(r.is_converted) === 1;
+          r.is_lead_alreadyExists =
+            !isConvertedFromDirect && (existsInLeads || customerMatch)
+              ? "Yes"
+              : "No";
+          r.is_customer = customerMatch ? 1 : 0;
+          r.customer_date_of_joining = customerMatch?.date_of_joining || null;
         });
       }
 
@@ -428,6 +477,221 @@ const DirectLeadsModel = {
         },
       };
     } catch (error) {
+      throw new Error(error.message);
+    }
+  },
+
+  assignDirectLead: async ({
+    user_id,
+    lead_id,
+    is_assigned,
+    assigned_at,
+    last_activity_at,
+    is_converted = false,
+  }) => {
+    const conn = await pool.getConnection();
+
+    try {
+      await conn.beginTransaction();
+
+      const [rows] = await conn.query(
+        `SELECT
+          assigned_to,
+          assigned_at,
+          last_activity_at,
+          is_converted,
+          CASE
+            WHEN assigned_to IS NOT NULL
+              AND last_activity_at IS NOT NULL
+              AND CONVERT_TZ(last_activity_at, '+05:30', '+00:00')
+                  < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 5 MINUTE)
+            THEN 1
+            ELSE 0
+          END AS is_expired
+         FROM direct_leads
+         WHERE id = ?
+         FOR UPDATE`,
+        [lead_id],
+      );
+
+      if (rows.length === 0) {
+        const err = new Error("Invalid lead id");
+        err.statusCode = 404;
+        throw err;
+      }
+
+      const {
+        assigned_to: currentAssigned,
+        is_converted: currentIsConverted,
+        is_expired: isExpired,
+      } = rows[0];
+
+      if (is_converted === true) {
+        if (Number(currentIsConverted) === 1) {
+          const err = new Error("Lead is already converted.");
+          err.statusCode = 409;
+          throw err;
+        }
+
+        if (currentAssigned !== user_id) {
+          const err = new Error("Lead is not assigned to you.");
+          err.statusCode = 403;
+          throw err;
+        }
+
+        const nowIst = formatToBackendIST(new Date());
+        const [result] = await conn.query(
+          `UPDATE direct_leads
+           SET
+             is_converted = 1,
+             assigned_at = COALESCE(assigned_at, ?),
+             last_activity_at = NULL
+           WHERE id = ?
+             AND assigned_to = ?
+             AND is_converted = 0`,
+          [nowIst, lead_id, user_id],
+        );
+
+        if (result.affectedRows === 0) {
+          throw new Error("Failed to convert lead.");
+        }
+      } else if (is_assigned === true) {
+        if (Number(currentIsConverted) === 1) {
+          const err = new Error("This lead has already been converted.");
+          err.statusCode = 409;
+          throw err;
+        }
+
+        if (currentAssigned && !isExpired) {
+          const err = new Error("The lead has already been chosen by someone.");
+          err.statusCode = 409;
+          throw err;
+        }
+
+        const nowIst = formatToBackendIST(new Date());
+        const [result] = await conn.query(
+          `UPDATE direct_leads
+           SET
+             assigned_to = ?,
+             assigned_at = ?,
+             last_activity_at = ?
+           WHERE id = ?
+             AND is_converted = 0`,
+          [user_id, assigned_at || nowIst, last_activity_at || nowIst, lead_id],
+        );
+
+        if (result.affectedRows === 0) {
+          throw new Error("Failed to assign lead.");
+        }
+      } else if (is_assigned === false) {
+        if (Number(currentIsConverted) === 1) {
+          const err = new Error("Converted lead cannot be released.");
+          err.statusCode = 409;
+          throw err;
+        }
+
+        const [result] = await conn.query(
+          `UPDATE direct_leads
+           SET
+             assigned_to = NULL,
+             assigned_at = NULL,
+             last_activity_at = NULL
+           WHERE id = ?
+             AND assigned_to = ?
+             AND is_converted = 0`,
+          [lead_id, user_id],
+        );
+
+        if (result.affectedRows === 0) {
+          const err = new Error("Lead is not assigned to you.");
+          err.statusCode = 403;
+          throw err;
+        }
+      } else {
+        const err = new Error("Invalid lead action.");
+        err.statusCode = 400;
+        throw err;
+      }
+
+      await conn.commit();
+
+      return {
+        success: true,
+        is_converted: is_converted === true,
+      };
+    } catch (error) {
+      await conn.rollback();
+      if (error.statusCode) throw error;
+      throw new Error(error.message);
+    } finally {
+      conn.release();
+    }
+  },
+
+  updateDirectLeadActivity: async ({ user_id, lead_id, last_activity_at }) => {
+    try {
+      const [result] = await pool.query(
+        `UPDATE direct_leads
+         SET last_activity_at = ?
+         WHERE id = ?
+           AND assigned_to = ?`,
+        [last_activity_at, lead_id, user_id],
+      );
+
+      if (result.affectedRows === 0) {
+        const err = new Error("Lead is no longer assigned to you.");
+        err.statusCode = 403;
+        throw err;
+      }
+
+      return {
+        success: true,
+        message: "Lead activity updated successfully",
+      };
+    } catch (error) {
+      if (error.statusCode) throw error;
+      throw new Error(error.message);
+    }
+  },
+
+  updateDirectLeadCounselling: async ({
+    id,
+    counselling_comments,
+    user_id,
+  }) => {
+    try {
+      const updatedAt = formatToBackendIST(new Date());
+      const [result] = await pool.query(
+        `UPDATE direct_leads
+         SET
+           counselling_comments = ?,
+           counselling_by = ?,
+           counselling_at = ?
+         WHERE id = ?`,
+        [
+          counselling_comments ? String(counselling_comments).trim() : null,
+          user_id || null,
+          updatedAt,
+          id,
+        ],
+      );
+
+      if (result.affectedRows === 0) {
+        const err = new Error("Direct lead not found");
+        err.statusCode = 404;
+        throw err;
+      }
+
+      return {
+        success: true,
+        counselling_comments: counselling_comments
+          ? String(counselling_comments).trim()
+          : null,
+        counselling_by: user_id || null,
+        counselling_at: updatedAt,
+      };
+    } catch (error) {
+      if (error.statusCode) throw error;
       throw new Error(error.message);
     }
   },
