@@ -383,8 +383,8 @@ const DirectLeadsModel = {
           ),
         ];
 
-        const matchedLeadEmails = new Set();
-        const matchedLeadPhones = new Set();
+        const leadEmailMap = new Map();
+        const leadPhoneMap = new Map();
         const customerEmailMap = new Map();
         const customerPhoneMap = new Map();
         const leadWhereParts = [];
@@ -395,7 +395,7 @@ const DirectLeadsModel = {
         if (emails.length > 0) {
           const ph = emails.map(() => "?").join(", ");
           const lowerEmails = emails.map((e) => e.toLowerCase());
-          leadWhereParts.push(`LOWER(TRIM(email)) IN (${ph})`);
+          leadWhereParts.push(`LOWER(TRIM(lm.email)) IN (${ph})`);
           leadQueryParams.push(...lowerEmails);
           custWhereParts.push(`LOWER(TRIM(email)) IN (${ph})`);
           custQueryParams.push(...lowerEmails);
@@ -403,7 +403,7 @@ const DirectLeadsModel = {
 
         if (phones.length > 0) {
           const ph = phones.map(() => "?").join(", ");
-          leadWhereParts.push(`TRIM(phone) IN (${ph})`);
+          leadWhereParts.push(`TRIM(lm.phone) IN (${ph})`);
           leadQueryParams.push(...phones);
           custWhereParts.push(`TRIM(phone) IN (${ph})`);
           custQueryParams.push(...phones);
@@ -413,10 +413,16 @@ const DirectLeadsModel = {
           const [[leadRows], [custRows]] = await Promise.all([
             pool.query(
               `SELECT
-                 LOWER(TRIM(email)) AS email_key,
-                 TRIM(phone) AS phone_key
-               FROM lead_master
-               WHERE ${leadWhereParts.join(" OR ")}`,
+                 lm.id,
+                 LOWER(TRIM(lm.email)) AS email_key,
+                 TRIM(lm.phone) AS phone_key,
+                 lm.assigned_to,
+                 u.view_user_id AS assigned_to_view_id,
+                 u.user_name AS assigned_to_name
+               FROM lead_master AS lm
+               LEFT JOIN users AS u ON u.user_id = lm.assigned_to
+               WHERE ${leadWhereParts.join(" OR ")}
+               ORDER BY lm.id DESC`,
               leadQueryParams,
             ),
             pool.query(
@@ -433,8 +439,12 @@ const DirectLeadsModel = {
           ]);
 
           (leadRows || []).forEach((lr) => {
-            if (lr.email_key) matchedLeadEmails.add(lr.email_key);
-            if (lr.phone_key) matchedLeadPhones.add(lr.phone_key);
+            if (lr.email_key && !leadEmailMap.has(lr.email_key)) {
+              leadEmailMap.set(lr.email_key, lr);
+            }
+            if (lr.phone_key && !leadPhoneMap.has(lr.phone_key)) {
+              leadPhoneMap.set(lr.phone_key, lr);
+            }
           });
 
           (custRows || []).forEach((cr) => {
@@ -450,17 +460,31 @@ const DirectLeadsModel = {
         rows.forEach((r) => {
           const e = r.email ? String(r.email).trim().toLowerCase() : "";
           const p = r.phone ? String(r.phone).trim() : "";
-          const existsInLeads =
-            (e && matchedLeadEmails.has(e)) || (p && matchedLeadPhones.has(p));
+          const leadMatch =
+            (e && leadEmailMap.get(e)) ||
+            (p && leadPhoneMap.get(p)) ||
+            null;
           const customerMatch =
             (e && customerEmailMap.get(e)) ||
             (p && customerPhoneMap.get(p)) ||
             null;
           const isConvertedFromDirect = Number(r.is_converted) === 1;
           r.is_lead_alreadyExists =
-            !isConvertedFromDirect && (existsInLeads || customerMatch)
+            !isConvertedFromDirect && (leadMatch || customerMatch)
               ? "Yes"
               : "No";
+          r.existing_assigned_to =
+            !isConvertedFromDirect && leadMatch
+              ? leadMatch.assigned_to || null
+              : null;
+          r.existing_assigned_to_view_id =
+            !isConvertedFromDirect && leadMatch
+              ? leadMatch.assigned_to_view_id || null
+              : null;
+          r.existing_assigned_to_name =
+            !isConvertedFromDirect && leadMatch
+              ? leadMatch.assigned_to_name || null
+              : null;
           r.is_customer = customerMatch ? 1 : 0;
           r.customer_date_of_joining = customerMatch?.date_of_joining || null;
         });

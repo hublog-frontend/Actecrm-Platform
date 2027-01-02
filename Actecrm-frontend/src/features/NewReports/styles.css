@@ -2622,18 +2622,10 @@
 }
 
 .accounts_main_tab_btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 16px;
-  border-radius: 7px;
   border: none;
   background: transparent;
   color: #64748b;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  font-size: 12px;
   outline: none;
 }
 

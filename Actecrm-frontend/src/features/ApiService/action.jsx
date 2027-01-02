@@ -123,6 +123,15 @@ export const updateUser = async (payload) => {
   }
 };
 
+export const updateProfileImage = async (payload) => {
+  try {
+    const response = await api.put("/api/updateProfileImage", payload);
+    return response;
+  } catch (error) {
+    throw error;
+  }
+};
+
 export const setUserTarget = async (payload) => {
   try {
     const response = await api.post("/api/setTarget", payload);

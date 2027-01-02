@@ -1429,6 +1429,62 @@ const UserModel = {
       throw new Error(error.message);
     }
   },
+  updateProfileImage: async (id, userId, profileImage, actorId = null) => {
+    try {
+      const normalizedImage = profileImage || "";
+      let existingRows = [];
+      if (id) {
+        [existingRows] = await pool.query(
+          `SELECT id, user_id, profile_image FROM users WHERE id = ?`,
+          [id],
+        );
+      } else if (userId) {
+        [existingRows] = await pool.query(
+          `SELECT id, user_id, profile_image FROM users WHERE user_id = ?`,
+          [userId],
+        );
+      } else {
+        throw new Error("User identifier is required");
+      }
+
+      if (!existingRows || existingRows.length === 0) {
+        throw new Error("User not found");
+      }
+
+      const existingUser = existingRows[0];
+      const [result] = await pool.query(
+        `UPDATE users SET profile_image = ? WHERE id = ?`,
+        [normalizedImage, existingUser.id],
+      );
+
+      if (!result || result.affectedRows === 0) {
+        throw new Error("User not found");
+      }
+
+      await insertUserTrack({
+        user_id: existingUser.user_id,
+        target_id: Number(existingUser.id),
+        action_type: "UPDATED",
+        status: "Profile Photo Updated",
+        details: {
+          summary: "Profile photo updated",
+          changes: [
+            {
+              field: "profile_image",
+              label: "Profile Photo",
+              old_value: existingUser.profile_image ? "Existing Photo" : "None",
+              new_value: normalizedImage ? "Updated Photo" : "Removed",
+            },
+          ],
+        },
+        actor_id: actorId || existingUser.user_id,
+      });
+
+      return { profile_image: normalizedImage };
+    } catch (error) {
+      throw new Error(error.message);
+    }
+  },
 };
 
 module.exports = UserModel;

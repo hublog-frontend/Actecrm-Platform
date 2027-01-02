@@ -49,6 +49,35 @@ import {
   getOptionVisualByIdOrName,
   TRAINING_MODE_OPTIONS,
 } from "./leadTypeVisuals";
+
+const DIRECT_COURSE_OPTIONS = [
+  {
+    id: "Data Analytics",
+    name: "Data Analytics",
+  },
+  {
+    id: "Data Science",
+    name: "Data Science",
+  },
+  { id: "Cloud Computing", name: "Cloud Computing" },
+  {
+    id: "Full Stack Development – Java",
+    name: "Full Stack Development – Java",
+  },
+  {
+    id: "Full Stack Development – Python",
+    name: "Full Stack Development – Python",
+  },
+  { id: "Generative AI (Gen AI)", name: "Generative AI (Gen AI)" },
+  {
+    id: "Software Testing – Playwright & Selenium",
+    name: "Software Testing – Playwright & Selenium",
+  },
+  { id: "UI/UX Design", name: "UI/UX Design" },
+  { id: "SAP – MM & FICO", name: "SAP – MM & FICO" },
+  { id: "Cybersecurity", name: "Cybersecurity" },
+  { id: "__OTHER__", name: "Others" },
+];
 import "./styles.css";
 
 const HOW_DID_YOU_KNOW_OPTIONS = [
@@ -211,6 +240,7 @@ export default function DirectLeadForm() {
   );
   const [preferredBranchId, setPreferredBranchId] = useState(null);
   const [preferredBranchError, setPreferredBranchError] = useState("");
+  const [selectedCourseOption, setSelectedCourseOption] = useState(null);
   const [course, setCourse] = useState("");
   const [courseError, setCourseError] = useState("");
   const [withAi, setWithAi] = useState(false);
@@ -277,6 +307,7 @@ export default function DirectLeadForm() {
     );
     setPreferredBranchId(null);
     setPreferredBranchError("");
+    setSelectedCourseOption(null);
     setCourse("");
     setCourseError("");
     setWithAi(false);
@@ -304,7 +335,10 @@ export default function DirectLeadForm() {
     const eErr = emailValidator(email);
     const pErr = mobileValidator(phone, "in");
     const pbErr = isClassroom ? selectValidator(preferredBranchId) : "";
-    const cErr = nameValidator(course);
+    const cErr =
+      selectedCourseOption === "__OTHER__"
+        ? nameValidator(course)
+        : selectValidator(selectedCourseOption);
     const mErr = selectValidator(modeOfClass);
     const hErr = selectValidator(howDoYouKnow);
     const btErr = selectValidator(batchTiming);
@@ -645,111 +679,190 @@ export default function DirectLeadForm() {
                 </Col>
 
                 <Col xs={24} sm={12}>
-                  <CommonInputField
-                    label="Course"
-                    required
-                    startAdornment={
-                      <InputAdornment
-                        position="start"
-                        sx={{ mr: "8px", color: "#64748b" }}
+                  {(() => {
+                    const withAiToggle = (
+                      <div
+                        style={{
+                          position: "relative",
+                          display: "inline-flex",
+                        }}
                       >
-                        <FiBookOpen size={15} />
-                      </InputAdornment>
-                    }
-                    endAdornment={
-                      <InputAdornment
-                        position="end"
-                        sx={{ ml: "6px", mr: "-4px" }}
-                      >
-                        <div
-                          style={{
-                            position: "relative",
-                            display: "inline-flex",
-                          }}
-                        >
-                          {courseFocused && !withAi && (
-                            <div
-                              style={{
-                                position: "absolute",
-                                bottom: "calc(100% + 9px)",
-                                right: "0",
-                                backgroundColor: "#1e293b",
-                                color: "#ffffff",
-                                fontSize: "11px",
-                                fontWeight: 500,
-                                padding: "5px 9px",
-                                borderRadius: "6px",
-                                whiteSpace: "nowrap",
-                                boxShadow: "0 4px 12px rgba(15, 23, 42, 0.18)",
-                                pointerEvents: "none",
-                                zIndex: 20,
-                              }}
-                            >
-                              Click to include AI
-                              <span
-                                style={{
-                                  position: "absolute",
-                                  top: "100%",
-                                  right: "18px",
-                                  width: 0,
-                                  height: 0,
-                                  borderLeft: "5px solid transparent",
-                                  borderRight: "5px solid transparent",
-                                  borderTop: "5px solid #1e293b",
-                                }}
-                              />
-                            </div>
-                          )}
-                          <button
-                            type="button"
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => setWithAi((prev) => !prev)}
-                            aria-pressed={withAi}
+                        {courseFocused && !withAi && (
+                          <div
                             style={{
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: "4px",
-                              height: "24px",
-                              padding: "0 9px",
-                              borderRadius: "999px",
+                              position: "absolute",
+                              bottom: "calc(100% + 9px)",
+                              right: "0",
+                              backgroundColor: "#1e293b",
+                              color: "#ffffff",
                               fontSize: "11px",
-                              fontWeight: 600,
+                              fontWeight: 500,
+                              padding: "5px 9px",
+                              borderRadius: "6px",
                               whiteSpace: "nowrap",
-                              cursor: "pointer",
-                              border: withAi
-                                ? "1px solid #6366f1"
-                                : "1px solid #cbd5e1",
-                              background: withAi
-                                ? "linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%)"
-                                : "#f8fafc",
-                              color: withAi ? "#4338ca" : "#475569",
-                              boxShadow: withAi
-                                ? "0 1px 3px rgba(99, 102, 241, 0.18)"
-                                : "none",
-                              transition: "all 0.18s ease",
+                              boxShadow: "0 4px 12px rgba(15, 23, 42, 0.18)",
+                              pointerEvents: "none",
+                              zIndex: 20,
                             }}
                           >
-                            {withAi ? (
-                              <FiCheckCircle size={12} color="#4f46e5" />
-                            ) : (
-                              <FiZap size={12} color="#64748b" />
-                            )}
-                            <span>With AI</span>
+                            Click to include AI
+                            <span
+                              style={{
+                                position: "absolute",
+                                top: "100%",
+                                right: "18px",
+                                width: 0,
+                                height: 0,
+                                borderLeft: "5px solid transparent",
+                                borderRight: "5px solid transparent",
+                                borderTop: "5px solid #1e293b",
+                              }}
+                            />
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => setWithAi((prev) => !prev)}
+                          aria-pressed={withAi}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "4px",
+                            height: "24px",
+                            padding: "0 9px",
+                            borderRadius: "999px",
+                            fontSize: "11px",
+                            fontWeight: 600,
+                            whiteSpace: "nowrap",
+                            cursor: "pointer",
+                            border: withAi
+                              ? "1px solid #6366f1"
+                              : "1px solid #cbd5e1",
+                            background: withAi
+                              ? "linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%)"
+                              : "#f8fafc",
+                            color: withAi ? "#4338ca" : "#475569",
+                            boxShadow: withAi
+                              ? "0 1px 3px rgba(99, 102, 241, 0.18)"
+                              : "none",
+                            transition: "all 0.18s ease",
+                          }}
+                        >
+                          {withAi ? (
+                            <FiCheckCircle size={12} color="#4f46e5" />
+                          ) : (
+                            <FiZap size={12} color="#64748b" />
+                          )}
+                          <span>With AI</span>
+                        </button>
+                      </div>
+                    );
+
+                    return selectedCourseOption === "__OTHER__" ? (
+                      <>
+                        <CommonInputField
+                          label="Course (Others)"
+                          required
+                          placeholder="Type your course name"
+                          startAdornment={
+                            <InputAdornment
+                              position="start"
+                              sx={{ mr: "8px", color: "#64748b" }}
+                            >
+                              <FiBookOpen size={15} />
+                            </InputAdornment>
+                          }
+                          endAdornment={
+                            <InputAdornment
+                              position="end"
+                              sx={{ ml: "6px", mr: "-4px" }}
+                            >
+                              {withAiToggle}
+                            </InputAdornment>
+                          }
+                          value={course}
+                          onFocus={() => setCourseFocused(true)}
+                          onBlur={() => setCourseFocused(false)}
+                          onChange={(e) => {
+                            setCourse(e.target.value);
+                            if (validationTrigger) {
+                              setCourseError(nameValidator(e.target.value));
+                            }
+                          }}
+                          error={courseError}
+                        />
+                        <div style={{ marginTop: "5px" }}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedCourseOption(null);
+                              setCourse("");
+                              setCourseError("");
+                            }}
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              padding: 0,
+                              fontSize: "11px",
+                              fontWeight: 600,
+                              color: "#4f46e5",
+                              cursor: "pointer",
+                            }}
+                          >
+                            ← Choose from course list
                           </button>
                         </div>
-                      </InputAdornment>
-                    }
-                    value={course}
-                    onFocus={() => setCourseFocused(true)}
-                    onBlur={() => setCourseFocused(false)}
-                    onChange={(e) => {
-                      setCourse(e.target.value);
-                      if (validationTrigger) {
-                        setCourseError(nameValidator(e.target.value));
-                      }
-                    }}
-                    error={courseError}
-                  />
+                      </>
+                    ) : (
+                      <div style={{ position: "relative" }}>
+                        <CommonSelectField
+                          label="Course"
+                          required
+                          disableClearable
+                          startAdornment={
+                            <InputAdornment
+                              position="start"
+                              sx={{ mr: "8px", color: "#64748b" }}
+                            >
+                              <FiBookOpen size={15} />
+                            </InputAdornment>
+                          }
+                          options={DIRECT_COURSE_OPTIONS}
+                          value={selectedCourseOption}
+                          onFocus={() => setCourseFocused(true)}
+                          onBlur={() => setCourseFocused(false)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setSelectedCourseOption(val);
+                            if (val === "__OTHER__") {
+                              setCourse("");
+                              setCourseError("");
+                            } else {
+                              setCourse(val || "");
+                              if (validationTrigger) {
+                                setCourseError(selectValidator(val));
+                              }
+                            }
+                          }}
+                          error={courseError}
+                        />
+                        <div
+                          style={{
+                            position: "absolute",
+                            top: "18px",
+                            transform: "translateY(-50%)",
+                            right: "34px",
+                            zIndex: 5,
+                            display: "inline-flex",
+                            alignItems: "center",
+                          }}
+                        >
+                          {withAiToggle}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </Col>
 
                 <Col xs={24} sm={12}>

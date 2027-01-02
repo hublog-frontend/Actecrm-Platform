@@ -425,11 +425,44 @@ const getUserTrack = async (request, response) => {
   }
 };
 
+const updateProfileImage = async (request, response) => {
+  const actorId = getActorIdFromRequest(request);
+  const targetId = request.user?.id || request.body?.id || null;
+  const targetUserId =
+    request.user?.user_id || actorId || request.body?.user_id || null;
+  const { profile_image } = request.body || {};
+
+  if (typeof profile_image !== "string" || !profile_image.trim()) {
+    return response.status(400).json({
+      message: "Please select a valid profile image",
+    });
+  }
+
+  try {
+    const result = await userModel.updateProfileImage(
+      targetId,
+      targetUserId,
+      profile_image,
+      actorId,
+    );
+    response.status(200).json({
+      message: "Profile image updated successfully",
+      data: result,
+    });
+  } catch (error) {
+    response.status(500).json({
+      message: "Error while updating profile image",
+      details: error.message,
+    });
+  }
+};
+
 module.exports = {
   addUser,
   getUsers,
   getUsersByRoleId,
   updateUser,
+  updateProfileImage,
   setTarget,
   getUserTrack,
   getAllDownlines,

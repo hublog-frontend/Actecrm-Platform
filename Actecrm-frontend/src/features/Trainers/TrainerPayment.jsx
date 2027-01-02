@@ -27,7 +27,7 @@ import { RedoOutlined } from "@ant-design/icons";
 import { GiCheckMark } from "react-icons/gi";
 import { FaXmark } from "react-icons/fa6";
 import { FaRegEye } from "react-icons/fa";
-import { FaRegCopy } from "react-icons/fa6";
+import { FaRegCopy, FaCheck } from "react-icons/fa6";
 import { LuFileClock } from "react-icons/lu";
 import { RiDeleteBinLine } from "react-icons/ri";
 import { DownloadOutlined } from "@ant-design/icons";
@@ -74,6 +74,71 @@ import CommonSelectField from "../Common/CommonSelectField";
 import DownloadTableAsCSV from "../Common/DownloadTableAsCSV";
 import TrainerPaymentDirectPaid from "./TrainerPaymentDirectPaid";
 import OverflowTooltip from "../Common/OverflowTooltip";
+
+const CopyLinkIcon = ({
+  link,
+  title = "Copy link",
+  size = 14,
+  color,
+  className = "",
+  style = {},
+}) => {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const handleCopy = (e) => {
+    e?.stopPropagation?.();
+    if (!link) return;
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(link);
+    } else {
+      const textArea = document.createElement("textarea");
+      textArea.value = link;
+      document.body.appendChild(textArea);
+      textArea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textArea);
+    }
+    CommonMessage("success", "Link Copied");
+    setCopied(true);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      setCopied(false);
+    }, 1500);
+  };
+
+  return (
+    <Tooltip
+      placement="top"
+      title={copied ? "Link Copied!" : title}
+      trigger={["hover"]}
+    >
+      <span
+        onClick={handleCopy}
+        style={{
+          cursor: "pointer",
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          lineHeight: 1,
+          ...style,
+        }}
+      >
+        {copied ? (
+          <FaCheck size={size} color="#16a34a" className={className} />
+        ) : (
+          <FaRegCopy size={size} color={color} className={className} />
+        )}
+      </span>
+    </Tooltip>
+  );
+};
 
 export const calculateDeadlineDate = (startDate, students, hasPermission) => {
   if (!startDate) return null;
@@ -402,7 +467,7 @@ export default function TrainerPayment() {
   const renderCellWithBackground = (
     status,
     extraProps = {},
-    { showCopy = false, onCopy } = {},
+    { showCopy = false, copyLink = "" } = {},
   ) => {
     return {
       children: (
@@ -422,22 +487,14 @@ export default function TrainerPayment() {
           ) : (
             <>
               <FaXmark size={14} />
-              {showCopy && (
-                <Tooltip
-                  placement="top"
+              {showCopy && copyLink && (
+                <CopyLinkIcon
+                  link={copyLink}
                   title="Copy Acknowledgement Link"
-                  trigger={["hover", "click"]}
-                >
-                  <FaRegCopy
-                    size={13}
-                    color="#33333398"
-                    style={{ cursor: "pointer", marginLeft: "6px" }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onCopy?.();
-                    }}
-                  />
-                </Tooltip>
+                  size={13}
+                  color="#33333398"
+                  style={{ marginLeft: "6px" }}
+                />
               )}
             </>
           )}
@@ -826,15 +883,7 @@ export default function TrainerPayment() {
           {},
           {
             showCopy: true,
-            onCopy: () => {
-              navigator.clipboard.writeText(
-                `${
-                  import.meta.env.VITE_EMAIL_URL
-                }/acknowledge-class-completion/${record?.customer_id}`,
-              );
-              CommonMessage("success", "Link Copied");
-              console.log("Copied: eeee");
-            },
+            copyLink: `${import.meta.env.VITE_EMAIL_URL}/acknowledge-class-completion/${record?.customer_id}`,
           },
         ),
     },
@@ -946,26 +995,12 @@ export default function TrainerPayment() {
               </>
 
               {record?.status == "Link Sent" ? (
-                <Tooltip
-                  placement="top"
+                <CopyLinkIcon
+                  link={`${import.meta.env.VITE_EMAIL_URL}/trainer-payment-claim/${record.trainer_id}/${record.payment_master_id}`}
                   title="Copy form link"
-                  trigger={["hover", "click"]}
-                >
-                  <FaRegCopy
-                    size={14}
-                    className="customers_formlink_copybutton"
-                    style={{ cursor: "pointer" }}
-                    onClick={() => {
-                      navigator.clipboard.writeText(
-                        `${
-                          import.meta.env.VITE_EMAIL_URL
-                        }/trainer-payment-claim/${record.trainer_id}/${record.payment_master_id}`,
-                      );
-                      CommonMessage("success", "Link Copied");
-                      console.log("Copied: eeee");
-                    }}
-                  />
-                </Tooltip>
+                  size={14}
+                  className="customers_formlink_copybutton"
+                />
               ) : (
                 ""
               )}

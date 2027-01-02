@@ -1098,7 +1098,7 @@ export default function Received({
               {
                 label: "Repayment",
                 value: "REPAYMENT",
-                baseColor: "#ffa502",
+                baseColor: "#d97706",
                 count: statusCount?.re_payment || 0,
               },
               {

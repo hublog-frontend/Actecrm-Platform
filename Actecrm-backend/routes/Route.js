@@ -34,6 +34,7 @@ router.post("/addUser", UserController.addUser);
 router.post("/getUsers", verifyToken, UserController.getUsers);
 router.post("/getUsersByRoleId", verifyToken, UserController.getUsersByRoleId);
 router.put("/updateUser", verifyToken, UserController.updateUser);
+router.put("/updateProfileImage", verifyToken, UserController.updateProfileImage);
 router.get("/getUserTrack", verifyToken, UserController.getUserTrack);
 router.put("/changePassword", verifyToken, LoginController.changePassword);
 // User end

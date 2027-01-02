@@ -7,42 +7,16 @@
 }
 
 .settings_tab_inactivebutton {
-  border-radius: 6px;
   border: 1px solid #64748b2a;
   background-color: #f1f5f9;
   color: #64748b;
-  padding: 5px 18px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
   font-weight: 500;
-  cursor: pointer;
 }
 
 .settings_tab_activebutton {
-  border-radius: 6px;
   border: 1px solid #5b69ca;
   background-color: #5b69ca;
   color: #ffffff;
-  padding: 5px 18px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.courses_bucket_button {
-  border-radius: 6px;
-  padding: 5px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 12px;
-  cursor: pointer;
-  transition: all 0.2s ease;
 }
 
 .courses_approved_bucket {

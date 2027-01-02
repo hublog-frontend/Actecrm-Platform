@@ -543,6 +543,32 @@ export default function DirectLeads({
                 <span>{pickedByLabel}</span>
               </div>
             )}
+            {isExisting &&
+              (record.existing_assigned_to_view_id ||
+                record.existing_assigned_to_name ||
+                record.existing_assigned_to) && (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "4px",
+                    fontSize: "10.5px",
+                    color: "#dc2626",
+                    fontWeight: 500,
+                    marginTop: "1px",
+                  }}
+                >
+                  <FiUser size={10} />
+                  <span>
+                    {record.existing_assigned_to_view_id &&
+                    record.existing_assigned_to_name
+                      ? `${record.existing_assigned_to_view_id} - ${record.existing_assigned_to_name}`
+                      : record.existing_assigned_to_name ||
+                        record.existing_assigned_to_view_id ||
+                        record.existing_assigned_to}
+                  </span>
+                </div>
+              )}
           </div>
         );
       },
@@ -736,16 +762,12 @@ export default function DirectLeads({
             <button
               type="button"
               onClick={() => openCounsellingModal(record)}
-              className="directleads_status_tag directleads_status_tag--clickable"
-              style={{
-                background: "#eef2ff",
-                color: "#4338ca",
-                border: "1px solid #c7d2fe",
-                gap: "4px",
-              }}
+              className="directleads_counselling_btn"
             >
-              <FiMessageSquare size={11} />
-              <span>+ Add Counselling</span>
+              <span className="directleads_counselling_icon_badge">
+                <FiMessageSquare size={10} />
+              </span>
+              <span>Add Counselling</span>
             </button>
           );
         }

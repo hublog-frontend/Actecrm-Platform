@@ -29,7 +29,7 @@ import { IoCallOutline, IoChevronDown } from "react-icons/io5";
 import { FaWhatsapp } from "react-icons/fa";
 import { IoLocationOutline } from "react-icons/io5";
 import { FaRegUser } from "react-icons/fa";
-import { MdOutlineDateRange } from "react-icons/md";
+import { MdOutlineDateRange, MdAddAPhoto } from "react-icons/md";
 import { FcManager } from "react-icons/fc";
 import { AiOutlineLogout } from "react-icons/ai";
 import { MdAutorenew } from "react-icons/md";
@@ -48,6 +48,7 @@ import {
   getUsers,
   globalFilter,
   readNotification,
+  updateProfileImage,
 } from "../ApiService/action";
 import { BiCommentDetail } from "react-icons/bi";
 import { FaRegEye } from "react-icons/fa";
@@ -71,11 +72,13 @@ import { CommonMessage } from "../Common/CommonMessage";
 import NotificationImage from "../../assets/bell-colored.svg";
 import { NotificationContext } from "../../Context/NotificationContext";
 import EllipsisTooltip from "../Common/EllipsisTooltip";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
+import { storeloginUserProfileBase64 } from "../Redux/Slice";
 
 export default function CustomHeader() {
   const location = useLocation();
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const loginUserProfileImage = useSelector(
     (state) => state.loginuserprofilebase64,
   );
@@ -133,6 +136,7 @@ export default function CustomHeader() {
   //profile image usestates
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewImage, setPreviewImage] = useState("");
+  const [profileImageLoading, setProfileImageLoading] = useState(false);
 
   // Share Modal states
   const [isOpenShareModal, setIsOpenShareModal] = useState(false);
@@ -188,6 +192,57 @@ export default function CustomHeader() {
     } catch (error) {
       console.log("login user details error");
     }
+  };
+
+  const handleProfileImageChange = (file) => {
+    const isJpgOrPng = file.type === "image/jpeg" || file.type === "image/png";
+    if (!isJpgOrPng) {
+      CommonMessage("error", "You can only upload JPG/PNG file!");
+      return false;
+    }
+    const isLt5M = file.size / 1024 / 1024 < 5;
+    if (!isLt5M) {
+      CommonMessage("error", "Image must smaller than 5MB!");
+      return false;
+    }
+
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = async () => {
+      const base64Image = reader.result;
+      setProfileImageLoading(true);
+      try {
+        const storedUser = JSON.parse(
+          localStorage.getItem("loginUserDetails") || "{}",
+        );
+        await updateProfileImage({
+          id: loginUserDetails?.id || storedUser?.id,
+          user_id: loginUserDetails?.user_id || storedUser?.user_id,
+          profile_image: base64Image,
+        });
+        dispatch(storeloginUserProfileBase64(base64Image));
+        setLoginUserDetails((prev) =>
+          prev ? { ...prev, profile_image: base64Image } : prev,
+        );
+        if (storedUser && typeof storedUser === "object") {
+          localStorage.setItem(
+            "loginUserDetails",
+            JSON.stringify({ ...storedUser, profile_image: base64Image }),
+          );
+        }
+        CommonMessage("success", "Profile image updated successfully");
+      } catch (error) {
+        CommonMessage(
+          "error",
+          error?.response?.data?.details ||
+            error?.response?.data?.message ||
+            "Failed to update profile image",
+        );
+      } finally {
+        setProfileImageLoading(false);
+      }
+    };
+    return false;
   };
 
   const handleLogout = () => {
@@ -1680,36 +1735,46 @@ Course Advisor
         className="premium_profile_drawer"
       >
         <div className="pp_top_card">
-          <div className="pp_avatar_wrapper">
-            {loginUserProfileImage ? (
-              <Upload
-                listType="picture-circle"
-                fileList={[
-                  {
-                    uid: "-1",
-                    name: "profile.jpg",
-                    status: "done",
-                    url:
-                      loginUserProfileImage.startsWith("data:image") ||
-                      loginUserProfileImage.startsWith("http")
-                        ? loginUserProfileImage
-                        : `${import.meta.env.VITE_API_URL}/${loginUserProfileImage}`,
-                  },
-                ]}
-                onPreview={(file) => {
-                  setPreviewImage(file.url);
-                  setPreviewOpen(true);
-                }}
-                onRemove={false}
-                showUploadList={{ showRemoveIcon: false }}
-                beforeUpload={() => false}
-                accept=".png,.jpg,.jpeg"
-              />
-            ) : (
-              <div className="pp_avatar_placeholder">
-                <FcManager size={60} />
-              </div>
-            )}
+          <div className="pp_avatar_container">
+            <div className="pp_avatar_wrapper">
+              {loginUserProfileImage ? (
+                <img
+                  src={
+                    loginUserProfileImage.startsWith("data:image") ||
+                    loginUserProfileImage.startsWith("http")
+                      ? loginUserProfileImage
+                      : `${import.meta.env.VITE_API_URL}/${loginUserProfileImage}`
+                  }
+                  alt="Profile"
+                  className="pp_avatar_img"
+                />
+              ) : (
+                <div className="pp_avatar_placeholder">
+                  <FcManager size={60} />
+                </div>
+              )}
+              {profileImageLoading && (
+                <div className="pp_avatar_loading_overlay">
+                  <Spin size="small" />
+                </div>
+              )}
+            </div>
+            <Upload
+              showUploadList={false}
+              accept=".png,.jpg,.jpeg"
+              beforeUpload={handleProfileImageChange}
+              disabled={profileImageLoading}
+            >
+              <Tooltip title="Update Profile Photo" placement="bottom">
+                <button
+                  type="button"
+                  className="pp_avatar_edit_btn"
+                  disabled={profileImageLoading}
+                >
+                  <MdAddAPhoto size={14} />
+                </button>
+              </Tooltip>
+            </Upload>
           </div>
           <div className="pp_info_section">
             <h2 className="pp_name">{loginUserDetails?.user_name || "-"}</h2>

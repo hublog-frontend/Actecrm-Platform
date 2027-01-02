@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Button, Tooltip, Row, Col, Popover, Badge, Grid } from "antd";
 import { CiSearch } from "react-icons/ci";
 import { IoIosClose } from "react-icons/io";
-import { FiFilter } from "react-icons/fi";
+import { FiFilter, FiPlus } from "react-icons/fi";
 import { IoFilter } from "react-icons/io5";
 import { FaWhatsapp, FaPlus } from "react-icons/fa";
 import { RedoOutlined } from "@ant-design/icons";
@@ -833,12 +833,12 @@ export default function MarketingLeads({ courseOptions }) {
             </button>
           )}
           <button
-            className={"create_whatsapp_template_button"}
+            type="button"
+            className="tickets_add_btn"
             onClick={() => setIsTemplateModalOpen(true)}
-            style={{ width: "160px" }}
           >
-            <FaPlus style={{ marginRight: "6px" }} />
-            Create Template
+            <FiPlus size={14} />
+            <span>Create Template</span>
           </button>
         </Col>
       </Row>

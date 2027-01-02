@@ -570,17 +570,82 @@ button:focus-visible {
 .accounts_refund_container,
 .accounts_active_refund_container,
 .server_active_readytopay_container,
-.server_readytopay_container {
-  display: flex;
+.server_readytopay_container,
+.addlead_tab_inactivebutton,
+.addlead_tab_activebutton,
+.livelead_tab_inactivebutton,
+.livelead_tab_activebutton,
+.assignleads_tab_inactivebutton,
+.assignleads_tab_activebutton,
+.allleads_tab_inactivebutton,
+.allleads_tab_activebutton,
+.directleads_tab_inactivebutton,
+.directleads_tab_activebutton,
+.validleads_tab_inactivebutton,
+.validleads_tab_activebutton,
+.eligibleleads_tab_inactivebutton,
+.eligibleleads_tab_activebutton,
+.interestedleads_tab_inactivebutton,
+.interestedleads_tab_activebutton,
+.joinings_tab_inactivebutton,
+.joinings_tab_activebutton,
+.open_leads_tab_inactivebutton,
+.open_leads_tab_activebutton,
+.followupleads_tab_inactivebutton,
+.followupleads_tab_activebutton,
+.settings_tab_inactivebutton,
+.settings_tab_activebutton,
+.courses_bucket_button,
+.accounts_main_tab_btn,
+.leadmanager_bucket {
+  display: inline-flex;
   justify-content: center;
   align-items: center;
-  padding: 5px 16px;
-  border-radius: 7px;
-  font-size: 12px;
+  gap: 6px;
+  padding: 6px 14px;
+  /* min-height: 30px; */
+  border-radius: 999px;
+  font-size: 11.5px;
   font-weight: 600;
+  line-height: 1.3;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   user-select: none;
+  white-space: nowrap;
+}
+
+.customers_student_onboarding_container:hover,
+.customers_trainer_coordination_container:hover,
+.customers_progress_monitoring_container:hover,
+.customers_course_completion_container:hover,
+.customers_review_and_cert_container:hover,
+.customers_formpending_container:hover,
+.customers_paymentreject_container:hover,
+.customers_awaitfinance_container:hover,
+.customers_studentvefity_container:hover,
+.customers_assigntrainers_container:hover,
+.customers_verifytrainers_container:hover,
+.customers_trainerapproval_container:hover,
+.customers_awaitingclass_container:hover,
+.customers_classschedule_container:hover,
+.customers_classgoing_container:hover,
+.customers_pendingfees_container:hover,
+.customers_escalated_container:hover,
+.customers_feedback_container:hover,
+.customers_completed_container:hover,
+.customers_others_container:hover,
+.trainers_all_container:hover,
+.trainers_rejected_container:hover,
+.trainers_stage1_container:hover,
+.trainers_stage2_container:hover,
+.trainers_stage3_container:hover,
+.trainers_stage4_container:hover,
+.trainers_ongoing_existing_container:hover,
+.trainers_ongoing_new_container:hover,
+.accounts_refund_container:hover,
+.server_readytopay_container:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.08);
 }
 
 /* Active press-down feedback for inactive/clickable status tabs */
@@ -662,7 +727,9 @@ button:focus-visible {
 .accounts_refund_container p,
 .accounts_active_refund_container p,
 .server_active_readytopay_container p,
-.server_readytopay_container p {
+.server_readytopay_container p,
+.addlead_tab_inactivebutton p,
+.addlead_tab_activebutton p {
   margin: 0 !important;
 }
 /* Global Ant Design Collapse Beautiful UI Overrides */
@@ -718,4 +785,35 @@ button:focus-visible {
 .ant-collapse > .ant-collapse-item:last-child {
   border-radius: 8px !important;
   margin-bottom: 0;
+}
+
+.tickets_add_btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid #4f46e5;
+  background: linear-gradient(135deg, #5b69ca 0%, #4f46e5 100%);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(79, 70, 229, 0.25);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.tickets_add_btn:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
+}
+
+.tickets_add_btn:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 4px rgba(79, 70, 229, 0.25);
 }

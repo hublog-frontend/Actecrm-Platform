@@ -41,11 +41,11 @@ const AdmissionModel = {
       const baseParams = [];
       let baseWhere = "";
 
-      // Handle user_ids parameter
+      // Handle user_ids parameter (match Sale, RA, and HR just like Post Sales)
       if (user_ids && Array.isArray(user_ids) && user_ids.length > 0) {
         const placeholders = user_ids.map(() => "?").join(", ");
-        baseWhere += ` AND lm.assigned_to IN (${placeholders})`;
-        baseParams.push(...user_ids);
+        baseWhere += ` AND (lm.assigned_to IN (${placeholders}) OR lm.ra_id IN (${placeholders}) OR lm.hr_id IN (${placeholders}))`;
+        baseParams.push(...user_ids, ...user_ids, ...user_ids);
       }
 
       // SARGable date range filter (logically identical to COALESCE(c.date_of_joining, c.created_date))

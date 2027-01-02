@@ -89,20 +89,28 @@
 }
 .customer_statusscroll_button {
   border-radius: 50%;
-  padding: 5px 5px !important;
+  width: 24px;
+  height: 24px;
+  padding: 0 !important;
   display: flex;
   justify-content: center;
   align-items: center;
-  background-color: transparent;
-  color: #333;
-  background-color: #e0e3e8;
+  background-color: #f8fafc;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+  transition: all 0.15s ease;
+}
+.customer_statusscroll_button:hover {
+  background-color: #eef2ff;
+  color: #4f46e5;
+  border-color: #c7d2fe;
 }
 .customers_status_mainContainer {
   display: flex;
   overflow-x: auto;
   scroll-behavior: smooth;
-  gap: 16px;
-  padding: 10px;
+  gap: 8px;
+  padding: 4px 2px;
   scrollbar-width: none; /* Firefox */
   white-space: nowrap;
   /* margin-top: 18px;
@@ -111,19 +119,20 @@
 /* bucket status css */
 /* ============================================================== */
 .customers_student_onboarding_container {
-  border: 1px solid #4590da4f;
-  background-color: #4590da1a;
-  color: #458fda;
+  border: 1px solid #2563eb38;
+  background-color: #2563eb16;
+  color: #2563eb;
 }
 .customers_active_student_onboarding_container {
-  border: 1px solid #458fda;
-  background-color: #458fda;
+  border: 1px solid #2563eb;
+  background-color: #2563eb;
   font-weight: 600;
   color: #fff;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.28);
 }
 .customers_trainer_coordination_container {
-  border: 1px solid #0478574d;
-  background-color: #04785718;
+  border: 1px solid #04785738;
+  background-color: #04785716;
   color: #047857;
 }
 .customers_active_trainer_coordination_container {
@@ -131,213 +140,232 @@
   background-color: #047857;
   font-weight: 600;
   color: #fff;
+  box-shadow: 0 2px 6px rgba(4, 120, 87, 0.28);
 }
 .customers_progress_monitoring_container {
-  border: 1px solid #f2b3155b;
-  background-color: #f2b31517;
-  color: #f2b415;
+  border: 1px solid #d9770638;
+  background-color: #f59e0b16;
+  color: #b45309;
 }
 .customers_active_progress_monitoring_container {
-  border: 1px solid #f2b415;
-  background-color: #f2b415;
+  border: 1px solid #d97706;
+  background-color: #d97706;
   font-weight: 600;
   color: #fff;
+  box-shadow: 0 2px 6px rgba(217, 119, 6, 0.28);
 }
 .customers_course_completion_container {
-  border: 1px solid #f06b2354;
-  background-color: #f06b2317;
-  color: #f06c23;
+  border: 1px solid #ea580c38;
+  background-color: #f9731616;
+  color: #c2410c;
 }
 .customers_active_course_completion_container {
-  border: 1px solid #f06c23;
-  background-color: #f06c23;
+  border: 1px solid #ea580c;
+  background-color: #ea580c;
   font-weight: 600;
   color: #fff;
+  box-shadow: 0 2px 6px rgba(234, 88, 12, 0.28);
 }
 .customers_review_and_cert_container {
-  border: 1px solid #7d61bb56;
-  background-color: #7d61bb18;
-  color: #7e61bb;
+  border: 1px solid #7c3aed38;
+  background-color: #7c3aed16;
+  color: #6d28d9;
 }
 .customers_active_review_and_cert_container {
-  border: 1px solid #7e61bb;
-  background-color: #7e61bb;
+  border: 1px solid #7c3aed;
+  background-color: #7c3aed;
   font-weight: 600;
   color: #fff;
+  box-shadow: 0 2px 6px rgba(124, 58, 237, 0.28);
 }
 /* ============================================================== */
 .customers_status_mainContainer::-webkit-scrollbar {
   display: none; /* Chrome, Safari */
 }
 .customers_formpending_container {
-  border: 1px solid #ff6b6b82;
-  background-color: #ff6b6b11;
-  color: #ff6b6b;
+  border: 1px solid #ef444438;
+  background-color: #ef444416;
+  color: #dc2626;
 }
 .customers_active_formpending_container {
-  border: 1px solid #ff6b6b;
-  background-color: #ff6b6b;
+  border: 1px solid #dc2626;
+  background-color: #dc2626;
   font-weight: 600;
   color: #fff;
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.28);
 }
 .customers_paymentreject_container {
-  border: 1px solid #eb6e4b77;
-  background-color: #eb6e4b11;
-  color: #eb6d4b;
+  border: 1px solid #ea580c38;
+  background-color: #ea580c16;
+  color: #c2410c;
   gap: 4px;
 }
 .customers_active_paymentreject_container {
-  border: 1px solid #eb6d4b;
-  background-color: #eb6d4b;
+  border: 1px solid #c2410c;
+  background-color: #c2410c;
   font-weight: 600;
   color: #fff;
   gap: 4px;
+  box-shadow: 0 2px 6px rgba(194, 65, 12, 0.28);
 }
 .customers_awaitfinance_container {
-  border: 1px solid #ffbf008a;
-  background-color: #ffbf000d;
-  color: #ffbf00;
+  border: 1px solid #f59e0b42;
+  background-color: #f59e0b16;
+  color: #b45309;
   gap: 4px;
 }
 .customers_active_awaitfinance_container {
-  border: 1px solid #ffbf00;
-  background-color: #ffbf00;
+  border: 1px solid #d97706;
+  background-color: #d97706;
   font-weight: 600;
   color: #fff;
   gap: 4px;
+  box-shadow: 0 2px 6px rgba(217, 119, 6, 0.28);
 }
 .customers_studentvefity_container {
-  border: 1px solid #ffa50278;
-  background-color: #ffa6020e;
-  color: #ffa502;
+  border: 1px solid #f9731638;
+  background-color: #f9731616;
+  color: #c2410c;
 }
 .customers_active_studentvefity_container {
-  border: 1px solid #ffa502;
-  background-color: #ffa502;
+  border: 1px solid #ea580c;
+  background-color: #ea580c;
   font-weight: 600;
   color: #fff;
+  box-shadow: 0 2px 6px rgba(234, 88, 12, 0.28);
 }
 .customers_assigntrainers_container {
-  border: 1px solid #2ed57366;
-  background-color: #2ed5740e;
-  color: #2ed573;
+  border: 1px solid #16a34a38;
+  background-color: #16a34a16;
+  color: #15803d;
 }
 .customers_active_assigntrainers_container {
-  border: 1px solid #2ed573;
-  background-color: #2ed573;
+  border: 1px solid #16a34a;
+  background-color: #16a34a;
   font-weight: 600;
   color: #fff;
+  box-shadow: 0 2px 6px rgba(22, 163, 74, 0.28);
 }
 .customers_verifytrainers_container {
-  border: 1px solid #1e90ff61;
-  background-color: #1e8fff11;
-  color: #1e90ff;
+  border: 1px solid #2563eb38;
+  background-color: #2563eb16;
+  color: #1d4ed8;
 }
 .customers_active_verifytrainers_container {
-  border: 1px solid #1e90ff;
-  background-color: #1e90ff;
+  border: 1px solid #2563eb;
+  background-color: #2563eb;
   font-weight: 600;
   color: #fff;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.28);
 }
 .customers_trainerapproval_container {
-  border: 1px solid #8e44ad61;
-  background-color: #8e44ad11;
-  color: #8e44ad;
+  border: 1px solid #9333ea38;
+  background-color: #9333ea16;
+  color: #7e22ce;
 }
 .customers_active_trainerapproval_container {
-  border: 1px solid #8e44ad;
-  background-color: #8e44ad;
+  border: 1px solid #7e22ce;
+  background-color: #7e22ce;
   font-weight: 600;
   color: #fff;
+  box-shadow: 0 2px 6px rgba(126, 34, 206, 0.28);
 }
 .customers_awaitingclass_container {
-  border: 1px solid #607d8b85;
-  background-color: #607d8b11;
-  color: #607d8b;
+  border: 1px solid #64748b38;
+  background-color: #64748b16;
+  color: #475569;
 }
 .customers_active_awaitingclass_container {
-  border: 1px solid #607d8b;
-  background-color: #607d8b;
+  border: 1px solid #475569;
+  background-color: #475569;
   font-weight: 600;
   color: #fff;
+  box-shadow: 0 2px 6px rgba(71, 85, 105, 0.28);
 }
 .customers_classschedule_container {
-  border: 1px solid #a29bfe82;
-  background-color: #a29bfe15;
-  color: #a29bfe;
+  border: 1px solid #7c3aed38;
+  background-color: #7c3aed16;
+  color: #6d28d9;
 }
 .customers_active_classschedule_container {
-  border: 1px solid #a29bfe;
-  background-color: #a29bfe;
+  border: 1px solid #6d28d9;
+  background-color: #6d28d9;
   font-weight: 600;
   color: #fff;
+  box-shadow: 0 2px 6px rgba(109, 40, 217, 0.28);
 }
 .customers_classgoing_container {
-  border: 1px solid #00cecb5e;
-  background-color: #00cecb10;
-  color: #00cec9;
+  border: 1px solid #0d948838;
+  background-color: #0d948816;
+  color: #0f766e;
 }
 .customers_active_classgoing_container {
-  border: 1px solid #00cec9;
-  background-color: #00cec9;
+  border: 1px solid #0d9488;
+  background-color: #0d9488;
   font-weight: 600;
   color: #fff;
+  box-shadow: 0 2px 6px rgba(13, 148, 136, 0.28);
 }
 .customers_pendingfees_container {
-  border: 1px solid #e17055;
-  background-color: #e1715513;
-  color: #e17055;
+  border: 1px solid #ea580c38;
+  background-color: #ea580c16;
+  color: #c2410c;
 }
 .customers_active_pendingfees_container {
-  border: 1px solid #e17055;
-  background-color: #e17055;
+  border: 1px solid #c2410c;
+  background-color: #c2410c;
   font-weight: 600;
   color: #fff;
+  box-shadow: 0 2px 6px rgba(194, 65, 12, 0.28);
 }
 .customers_escalated_container {
-  border: 1px solid #d32f2f7a;
-  background-color: #d32f2f13;
-  color: #d32f2f;
+  border: 1px solid #dc262638;
+  background-color: #dc262616;
+  color: #b91c1c;
 }
 .customers_active_escalated_container {
-  border: 1px solid #d32f2f;
-  background-color: #d32f2f;
+  border: 1px solid #dc2626;
+  background-color: #dc2626;
   font-weight: 600;
   color: #fff;
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.28);
 }
 .customers_feedback_container {
-  border: 1px solid #fd79a880;
-  background-color: #fd79a711;
-  color: #fd79a8;
+  border: 1px solid #db277738;
+  background-color: #db277716;
+  color: #be185d;
 }
 .customers_active_feedback_container {
-  border: 1px solid #fd79a8;
-  background-color: #fd79a8;
+  border: 1px solid #db2777;
+  background-color: #db2777;
   font-weight: 600;
   color: #fff;
+  box-shadow: 0 2px 6px rgba(219, 39, 119, 0.28);
 }
 .customers_completed_container {
-  border: 1px solid #3c911175;
-  background-color: #3c911111;
-  color: #3c9111;
+  border: 1px solid #15803d38;
+  background-color: #15803d16;
+  color: #15803d;
 }
 .customers_active_completed_container {
-  border: 1px solid #3c9111;
-  background-color: #3c9111;
+  border: 1px solid #15803d;
+  background-color: #15803d;
   font-weight: 600;
   color: #fff;
+  box-shadow: 0 2px 6px rgba(21, 128, 61, 0.28);
 }
 .customers_others_container {
-  border: 1px solid #0984e37a;
-  background-color: #0985e30e;
-  color: #0984e3;
+  border: 1px solid #0284c738;
+  background-color: #0284c716;
+  color: #0369a1;
 }
 
 .customers_active_others_container {
-  border: 1px solid #0984e3;
-  background-color: #0984e3;
+  border: 1px solid #0284c7;
+  background-color: #0284c7;
   font-weight: 600;
   color: #fff;
+  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.28);
 }
 .customers_status_formpending_button {
   background: #ff6b6b16;

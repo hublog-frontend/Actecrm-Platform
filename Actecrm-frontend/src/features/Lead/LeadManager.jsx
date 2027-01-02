@@ -585,6 +585,23 @@ export default function LeadManager() {
           pageLimit: 10,
         }),
       );
+    } else if (activePage === "direct") {
+      dispatch(
+        storeLeadFilterValues({
+          searchValue: null,
+          filterType: 1,
+          start_date: todayFormatted,
+          end_date: todayFormatted,
+          user_id: null,
+          mode_of_training: null,
+          lead_source: null,
+          lead_sub_source: null,
+          origin: null,
+          lead_status_id: null,
+          pageNumber: 1,
+          pageLimit: 10,
+        }),
+      );
     } else if (activePage === "live_leads") {
       dispatch(storeLiveLeadSelectedDates([todayFormatted, todayFormatted]));
       dispatch(storeLiveLeadSearchValue(null));

@@ -23,7 +23,7 @@ import { RiDeleteBinLine } from "react-icons/ri";
 import { LuIndianRupee } from "react-icons/lu";
 import "./styles.css";
 import CommonInputField from "../Common/CommonInputField";
-import { FiEyeOff, FiEye } from "react-icons/fi";
+import { FiEyeOff, FiEye, FiPlus } from "react-icons/fi";
 import {
   addressValidator,
   confirmPasswordValidator,
@@ -1257,14 +1257,16 @@ export default function Users({
         >
           {permissions.includes("Add User") && isShowAddTarget === false && (
             <button
-              className="leadmanager_addleadbutton"
+              type="button"
+              className="tickets_add_btn"
               onClick={() => {
                 setIsOpenAddDrawer(true);
                 setRegionId(3);
                 setBranchId(10);
               }}
             >
-              Add User
+              <FiPlus size={14} />
+              <span>Add User</span>
             </button>
           )}
 

@@ -13,6 +13,7 @@ import {
 import { useLocation } from "react-router-dom";
 import CommonMuiCustomDatePicker from "../Common/CommonMuiCustomDatePicker";
 import { RedoOutlined } from "@ant-design/icons";
+import { FiPlus } from "react-icons/fi";
 import { BsPatchCheckFill } from "react-icons/bs";
 import { IoMdArrowDropleft, IoMdArrowDropright } from "react-icons/io";
 import {
@@ -1231,12 +1232,14 @@ export default function Tickets() {
         >
           {permissions.includes("Add Ticket") && (
             <button
-              className="leadmanager_addleadbutton"
+              type="button"
+              className="tickets_add_btn"
               onClick={() => {
                 setIsOpenAddDrawer(true);
               }}
             >
-              Add Ticket
+              <FiPlus size={14} />
+              <span>Add Ticket</span>
             </button>
           )}
         </Col>
